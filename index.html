@@ -61,7 +61,9 @@ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene();
 S.fog=new THREE.FogExp2(0x16202b,0.03);S.background=new THREE.Color(0x0d131b);
 const cam=new THREE.PerspectiveCamera(36,W/H,0.1,300);
-cam.position.set(0.4,3.3,15.5);cam.lookAt(0.4,1.9,-1.5);
+cam.position.set(0.4,3.3,15.5);cam.lookAt(0.4,1.15,-1.5);
+// frame the street fight: keep the same width on every screen (tan 0.475), never taller than needed
+function fitFov(){const a=innerWidth/innerHeight;cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.max(0.2,0.43/a)));cam.updateProjectionMatrix()}
 
 const TL=new THREE.TextureLoader();
 const T=(n,rep=[1,1],srgb=false)=>{const t=TL.load('assets/tex/'+n+'.webp');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
@@ -180,14 +182,14 @@ const hv=new THREE.Vector3();heavy.getWorldPosition(hv);hv.y+=2.6;const [tx,ty]=
 
 const src=new THREE.Vector3(4.0,1.75,0.6),dst=new THREE.Vector3(-3.6,1.6,1.9),offs=bs.map(b=>b.position.clone().sub(bolt));
 const clock=new THREE.Clock();let T0=0;
-function onResize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();R.setSize(w,h);comp.setSize(w,h)}
+function onResize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;fitFov();R.setSize(w,h);comp.setSize(w,h)}
 addEventListener('resize',onResize);onResize();
 function frame(){const dt=Math.min(clock.getDelta(),0.05);T0+=dt;
   mixers.forEach(m=>m.update(dt));
   const ph=(T0%0.5)/0.5;const on=ph<0.12;mf1.visible=mf2.visible=on;mf.intensity=on?10:0;
   const bp=((T0+0.4)%1.6)/1.6;const p=src.clone().lerp(dst,bp);bs.forEach((b,i)=>b.position.copy(p).add(offs[i]));bl.position.copy(p);
   const [wx,wy]=scr(p);w.style.left=wx+'px';w.style.top=wy+'px';const k=1-bp;w.style.transform='scale('+(0.6+k*0.9)+')';w.style.opacity=bp>0.92?0:1;
-  cam.position.x=0.4+Math.sin(T0*0.25)*0.25;cam.lookAt(0.4,1.9,-1.5);
+  cam.position.x=0.4+Math.sin(T0*0.25)*0.25;cam.lookAt(0.4,1.15,-1.5);
   const [cx2,cy2]=scr(gp);xh.style.left=cx2+'px';xh.style.top=cy2+'px';
   comp.render();requestAnimationFrame(frame)}
 frame();
