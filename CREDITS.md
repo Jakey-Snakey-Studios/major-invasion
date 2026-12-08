@@ -9,3 +9,12 @@
 - Fonts: Big Shoulders Stencil Display and IBM Plex Sans Condensed, SIL Open Font License 1.1.
 - three.js, MIT licence (lib/THREE-LICENSE.txt).
 - Inspired by Major Mayhem (Rocket Jump) and XCOM 2 (Firaxis). No assets from either game are used.
+
+## Sound Effects (CC0)
+- BigSoundBank.com by Joseph Sardin: gun shots, reload, rack, shell, impacts, alien shots, beam, explosion, sub boom, swish, UFO hum. CC0 public domain.
+
+## Music (CC0, OpenGameArt.org)
+- "Alien Invasion Track" by EZduzziteh
+- "Urban Battle" by MintoDog
+- "Intense Fight" by Pro Sensory
+- "Planetary Assault" by vitalezzz (trimmed)
