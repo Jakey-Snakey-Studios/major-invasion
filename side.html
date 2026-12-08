@@ -25,6 +25,7 @@ canvas{display:block;width:100vw;height:100vh}
 <div class="hud plate" id="obj"><b>Sector 7 · Canal Street</b>Push Through The Alley</div>
 <div class="hud plate" id="br"><b>27 / 30</b><small>AR-7 Rifle · 90 Reserve</small></div>
 <div id="load">Loading Sector 7…</div>
+<script>addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='Error: '+(e.message||e.type)});addEventListener('unhandledrejection',e=>{const l=document.getElementById('load');if(l)l.textContent='Error: '+(e.reason&&e.reason.message||e.reason)})</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -38,7 +39,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 const $=id=>document.getElementById(id);
 // ---------- renderer ----------
-const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});const TOUCH=matchMedia('(pointer:coarse)').matches;R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.5:2));R.setSize(innerWidth,innerHeight);
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.95;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene();
 // dusk sky: deep teal-navy overhead to a sodium-orange city glow at the horizon
@@ -60,7 +61,8 @@ const curb=new THREE.Mesh(new THREE.BoxGeometry(W,0.18,0.3),PBR('Concrete046',[W
 const road=new THREE.Mesh(new THREE.PlaneGeometry(W,12),PBR('Asphalt031',[W/4,3],{rough:0.35}));road.rotation.x=-Math.PI/2;road.position.set(XC,-0.17,7.4);road.receiveShadow=true;road.material.envMapIntensity=1.4;S.add(road);
 // ---------- loading ----------
 const GL=new GLTFLoader();const cache={};
-const load=p=>cache[p]||(cache[p]=GL.loadAsync(p));
+let nReq=0,nDone=0;const prog=()=>{const l=$('load');if(l)l.textContent='Loading Sector 7… '+Math.round(nDone/Math.max(1,nReq)*100)+'%'};
+const load=p=>cache[p]||(nReq++,prog(),cache[p]=GL.loadAsync(p).then(g=>{nDone++;prog();return g}));
 const env=n=>load('assets/env/'+n+'.glb');
 function prep(o,shadow=true){o.traverse(m=>{if(m.isMesh){m.castShadow=shadow;m.receiveShadow=true;if(m.material){m.material.envMapIntensity=0.8}}});return o}
 function place(g,x,y,z,ry=0,s=1){const o=prep(g.scene.clone(true));o.position.set(x,y,z);o.rotation.y=ry;o.scale.setScalar(s);S.add(o);return o}
@@ -120,7 +122,7 @@ const sky=[];for(let layer=0;layer<3;layer++){const z=-40-layer*45,n=26-layer*4;
  ship.position.set(30,72,-170);ship.rotation.x=0.08;S.add(ship)}
 // ---------- lighting: cool moon key, warm practicals, teal alien accent ----------
 S.add(new THREE.HemisphereLight(0x4a6a92,0x120e0b,0.28));
-const moon=new THREE.DirectionalLight(0x9fbcff,1.15);moon.position.set(-14,22,14);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+const moon=new THREE.DirectionalLight(0x9fbcff,1.15);moon.position.set(-14,22,14);moon.castShadow=true;moon.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);
 Object.assign(moon.shadow.camera,{left:-30,right:30,top:18,bottom:-6,near:1,far:80});moon.shadow.bias=-0.0004;moon.target.position.set(4,0,-1);S.add(moon,moon.target);
 for(const x of lamps){const l=new THREE.PointLight(0xffb066,15,9,1.8);l.position.set(x-0.05,3.6,0.6);S.add(l);
  const glow=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffc27a,map:glowTex,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(1.2,1.2,1);glow.position.set(x-0.05,3.75,0.75);S.add(glow)}
