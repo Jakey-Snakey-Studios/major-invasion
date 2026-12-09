@@ -69,7 +69,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="title" class="scr"><div class="card plate" style="position:relative">
   <h1>Major Invasion</h1><p>Sector 7 · Hold The Street Against The Occupation</p>
   <button class="btn" id="bPlay">Deploy</button><br>
-  <button class="btn alt" id="bHow">How To Play</button><button class="btn alt" id="bMusic">Music</button><button class="btn alt" onclick="location.href='../'">Arcade</button>
+  <button class="btn alt" id="bHow">How To Play</button><button class="btn alt" id="bMusic">Music</button><button class="btn alt" onclick="location.href='../showcase/#major-invasion'">Showcase</button>
 </div></div>
 <div id="how" class="scr"><div class="card plate" style="position:relative"><h2>How To Play</h2>
   <div class="how"><b>Tap an alien</b> to shoot it. Tap with two fingers for faster fire.<br><b>Keep a finger down</b> to stay up out of cover.<br><b>Let go</b> to duck behind the car and reload.<br>Shots with a <b style="color:#ff3b30">red ring</b> will hit you: duck, or shoot them out of the air.</div>
@@ -79,7 +79,7 @@ canvas{display:block;width:100%;height:100%}
   <div class="how"><b>Tap an alien</b> to shoot · <b>Hold</b> to stay up · <b>Let go</b> to duck and reload</div>
   <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart</button><button class="btn alt" id="bQuit">Quit</button></div></div>
 <div id="end" class="scr"><div class="card plate" style="position:relative"><h2 id="eT">Street Cleared</h2><div class="stars" id="eS"></div>
-  <div class="stats" id="eStats"></div><button class="btn" id="bAgain">Play Again</button><button class="btn alt" onclick="location.href='../'">Arcade</button></div></div>
+  <div class="stats" id="eStats"></div><button class="btn" id="bAgain">Play Again</button><button class="btn alt" onclick="location.href='../showcase/#major-invasion'">Showcase</button></div></div>
 <div id="turn">Turn Your Phone Sideways To Play</div>
 <script type="module">
 import * as THREE from 'three';
@@ -445,4 +445,14 @@ if(/showcase/.test(location.hash)){document.documentElement.classList.add('showc
     else{const e=live.sort((a,b)=>a.cd-b.cd)[0];const p=e.c.m.position.clone();p.y+=e.c.h*0.62;[x,y]=scr(p);x+=(Math.random()-.5)*14;y+=(Math.random()-.5)*14}
     shootAt(x,y);xhAt(x,y);shotT=0.2+Math.random()*0.12},50);
   function b2p(b){return b.pos}}
-</script></body></html>
+</script><script>
+/* Back to the studio showcase (Jacob, Dec 9: the showcase replaces the arcade). Shown on the title screen only, on the studio
+   site only (not inside the App Store builds), and never during the showcase demo itself. */
+(function(){if(!/github\.io$|^localhost$|^127\./.test(location.hostname)||/showcase/.test(location.hash))return;
+ const a=document.createElement('a');a.id='jssBack';a.href='../showcase/#major-invasion';a.setAttribute('aria-label','Back to the showcase');
+ a.innerHTML='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Showcase</span>';
+ a.style.cssText='position:fixed;z-index:2147483000;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;padding:8px 13px 8px 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent';
+ const go=()=>{document.body.appendChild(a);setInterval(()=>{const e=document.querySelector('#title.on');a.style.display=e&&e.getClientRects().length&&!e.closest('.hide')&&getComputedStyle(e).visibility!=='hidden'?'flex':'none'},400)};
+ document.body?go():addEventListener('DOMContentLoaded',go)})();
+</script>
+</body></html>
