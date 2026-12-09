@@ -162,8 +162,13 @@ function updFX(dt){for(let i=FX.length-1;i>=0;i--){const e=FX[i];e.t+=dt;if(e.li
   if(e.life>0){const k=e.t/e.life;e.sp.material.opacity=e.op*(1-k*k);if(e.grow){const s=e.scale*(1+e.grow*k);e.sp.scale.set(e.sx?e.sx:s,s,1)}}
   if(e.vel){e.sp.position.addScaledVector(e.vel,dt);e.vel.y-=4*dt}
   if(e.frames){e.setF(Math.min(8,Math.floor(e.t*e.fps)))}}}
-const lights=[];function flashLight(pos,color,int,dist,life){const l=new THREE.PointLight(color,int,dist,2);l.position.copy(pos);S.add(l);lights.push({l,t:0,life,int})}
-function updLights(dt){for(let i=lights.length-1;i>=0;i--){const o=lights[i];o.t+=dt;if(o.t>=o.life){S.remove(o.l);lights.splice(i,1)}else o.l.intensity=o.int*(1-o.t/o.life)}}
+// Flash lights come from a fixed pool that always stays in the scene. Adding and removing lights changes the light count,
+// which makes three.js recompile every material's shader: that was the stutter on every shot.
+const LPOOL=[];for(let i=0;i<10;i++){const l=new THREE.PointLight(0xffffff,0,1,2);S.add(l);LPOOL.push({l,t:1,life:1,int:0,on:false})}let lpI=0;
+function flashLight(pos,color,int,dist,life){let o=LPOOL.find(q=>!q.on);if(!o){o=LPOOL[lpI];lpI=(lpI+1)%LPOOL.length}
+  o.l.color.set(color);o.l.distance=dist;o.l.position.copy(pos);o.l.intensity=int;Object.assign(o,{t:0,life,int,on:true})}
+function holdLight(color,int,dist){let o=LPOOL.find(q=>!q.on)||LPOOL[lpI++%LPOOL.length];o.l.color.set(color);o.l.distance=dist;o.l.intensity=int;Object.assign(o,{t:0,life:1e9,int,on:true});return o}
+function updLights(dt){for(const o of LPOOL){if(!o.on)continue;o.t+=dt;if(o.t>=o.life){o.on=false;o.l.intensity=0}else o.l.intensity=o.int*(1-o.t/o.life)}}
 function tracer(a,b,color){const sa=a.clone().project(cam),sb=b.clone().project(cam);const ang=Math.atan2((sb.y-sa.y)*innerHeight,(sb.x-sa.x)*innerWidth);
   const mid=a.clone().lerp(b,0.5),len=a.distanceTo(b);sprite(fxT.flash,4,color,0.07,mid,{life:0.07,rot:ang,sx:len})}
 function sparks(pos,color,n=6){for(let i=0;i<n;i++)sprite(fxT.flash,4,color,0.12,pos.clone(),{life:0.35,vel:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*2)})}
@@ -235,12 +240,12 @@ function enemyFire(e){const isH=e.type==='heavy';const n=isH?3:1;
   for(let k=0;k<n;k++){setTimeout(()=>{if(e.state==='dead'||G.state!=='play')return;
     const from=e.c.m.position.clone().add(new THREE.Vector3(-0.35,e.c.h*(isH?0.6:0.7),0.2));
     const el=document.createElement('div');el.className='warn';el.innerHTML='<b>!</b>';hud.appendChild(el);
-    const b={pos:from.clone(),from,t:0,dur:isH?1.15:1.35,el,big:isH,spr:[sprite(fxT.flash,4,0x40ffd0,isH?1.6:1.2,from,{life:0}),sprite(fxT.flash,4,0xe8fff8,0.5,from,{life:0})],l:new THREE.PointLight(0x40ffd0,16,5,1.8)};
-    S.add(b.l);bolts.push(b);snd(isH?'bigshot':(Math.random()<.5?'ashot':'ashot2'),{vol:0.8});sparks(from,0x40ffd0,4);
+    const b={pos:from.clone(),from,t:0,dur:isH?1.15:1.35,el,big:isH,spr:[sprite(fxT.flash,4,0x40ffd0,isH?1.6:1.2,from,{life:0}),sprite(fxT.flash,4,0xe8fff8,0.5,from,{life:0})],lo:holdLight(0x40ffd0,16,5)};b.l=b.lo.l;b.l.position.copy(from);
+    bolts.push(b);snd(isH?'bigshot':(Math.random()<.5?'ashot':'ashot2'),{vol:0.8});sparks(from,0x40ffd0,4);
     if(!G.tut.duck&&G.up){G.slow=1.2;hint('Let Go To Duck!',true,2.4)}
   },k*260)}
   if(isH){play(e.c,'Pose3',{fade:0.08});setTimeout(()=>e.state!=='dead'&&play(e.c,'Pose1',{fade:0.3}),900)}}
-function removeBolt(i){const b=bolts[i];b.el.remove();b.spr.forEach(s=>{s.life=0.001});S.remove(b.l);bolts.splice(i,1)}
+function removeBolt(i){const b=bolts[i];b.el.remove();b.spr.forEach(s=>{s.life=0.001});b.lo.on=false;b.lo.l.intensity=0;bolts.splice(i,1)}
 // ================= waves =================
 const WAVES=[
   {name:'Wave 1 / 3',sub:'Clear The Street',seq:[['grunt',0],['grunt',1],['grunt',2]],max:1},
@@ -349,16 +354,31 @@ $('bPlay').onclick=()=>{unlock();hideDemo();newGame()};$('bAgain').onclick=()=>{
 $('hud').style.visibility='hidden';drawHP();drawAmmo();drawScore();
 frame();show('title');
 window.__mi={G,enemies,bolts,shootAt,setUp,newGame,scr,spawn,cam};window.__ready=true;
-// Showcase mode (#showcase): used by the studio's Game Showcase page. The computer pops up, shoots, ducks the incoming bolts and reloads.
-if(/showcase/.test(location.hash)){document.documentElement.classList.add('showcase');hideDemo();Object.assign(G.tut||{},{shoot:true,duck:true,reload:true});newGame();
-  let shotT=0,waitEnd=0;
-  setInterval(()=>{
-    if(G.state==='end'&&!waitEnd){waitEnd=1;setTimeout(()=>{waitEnd=0;newGame()},3500);return}
-    if(G.state!=='play'||G.dead)return;Object.assign(G.tut,{shoot:true,duck:true,reload:true});
-    const danger=bolts.some(b=>b.t/b.dur>0.62);
+// Showcase mode (#showcase): used by the studio's Game Showcase page. An arcade-style attract demo: the computer pops up,
+// shoots, shoots incoming bolts out of the air, ducks into cover, reloads and takes on the heavy, with a caption for each move.
+if(/showcase/.test(location.hash)){document.documentElement.classList.add('showcase');hideDemo();Object.assign(G.tut||{},{shoot:true,duck:true,reload:true});
+  const cap=(t,s='')=>{try{if(parent!==window)parent.postMessage({jssCap:{t,s}},'*')}catch(e){}};
+  let seen={},shotT=0,coverT=0,waitEnd=0;const once=(k,t,s)=>{if(!seen[k]){seen[k]=1;cap(t,s)}};
+  const start=()=>{seen={};newGame();setTimeout(()=>once('pop','Pop Up And Shoot','Hold to aim, tap aliens to fire'),900)};start();
+  setInterval(()=>{const dt=0.05;
+    if(G.state==='end'&&!waitEnd){waitEnd=1;setTimeout(()=>{waitEnd=0;start()},3500);return}
+    if(G.state!=='play'||G.dead)return;Object.assign(G.tut,{shoot:true,duck:true,reload:true});if(G.hp<3)G.hp=3;
+    coverT-=dt;shotT-=dt;
+    // incoming bolts: shoot some out of the air, duck the rest
+    for(const b of bolts){if(b.plan===undefined)b.plan=Math.random()<.55?'shoot':'duck'}
+    const shootB=bolts.find(b=>b.plan==='shoot'&&b.t/b.dur>.22&&b.t/b.dur<.6);
+    const danger=bolts.some(b=>b.t/b.dur>.6);
+    if(danger){if(G.up)once('cover','Take Cover','Let go to duck behind the car'),setUp(false);coverT=.45;return}
+    if(G.ammo<=0||G.reloading>0){if(G.up||G.reloading>0)once('reload','Reload In Cover','Duck to reload, eight rounds a clip');setUp(false);coverT=.3;return}
+    if(coverT>0)return;
     const live=enemies.filter(e=>e.state==='idle'||(e.state==='beam'&&e.t>0.5));
-    if(danger||G.ammo<=0||G.reloading>0||!live.length){setUp(false);return}
-    setUp(true);shotT-=0.05;if(shotT>0)return;
-    const e=live.sort((a,b)=>a.cd-b.cd)[0];const p=e.c.m.position.clone();p.y+=e.c.h*0.62;
-    const [x,y]=scr(p);const jx=(Math.random()-.5)*14,jy=(Math.random()-.5)*14;shootAt(x+jx,y+jy);xhAt(x+jx,y+jy);shotT=0.18+Math.random()*0.12},50)}
+    if(enemies.some(e=>e.type==='heavy'&&e.state!=='dead'))once('heavy','Heavy Alien','Eighteen hits to drop, slow-motion finish');
+    if(G.combo>=3)once('combo','Combo','Quick kills multiply your score');
+    if(!live.length&&!shootB){setUp(false);return}
+    setUp(true);if(shotT>0)return;
+    let x,y;
+    if(shootB){const [sx,sy]=scr(b2p(shootB));x=sx;y=sy;once('bolt','Shoot It Down','Blast incoming bolts out of the air')}
+    else{const e=live.sort((a,b)=>a.cd-b.cd)[0];const p=e.c.m.position.clone();p.y+=e.c.h*0.62;[x,y]=scr(p);x+=(Math.random()-.5)*14;y+=(Math.random()-.5)*14}
+    shootAt(x,y);xhAt(x,y);shotT=0.2+Math.random()*0.12},50);
+  function b2p(b){return b.pos}}
 </script></body></html>
