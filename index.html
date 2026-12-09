@@ -349,4 +349,16 @@ $('bPlay').onclick=()=>{unlock();hideDemo();newGame()};$('bAgain').onclick=()=>{
 $('hud').style.visibility='hidden';drawHP();drawAmmo();drawScore();
 frame();show('title');
 window.__mi={G,enemies,bolts,shootAt,setUp,newGame,scr,spawn,cam};window.__ready=true;
+// Showcase mode (#showcase): used by the studio's Game Showcase page. The computer pops up, shoots, ducks the incoming bolts and reloads.
+if(/showcase/.test(location.hash)){document.documentElement.classList.add('showcase');hideDemo();Object.assign(G.tut||{},{shoot:true,duck:true,reload:true});newGame();
+  let shotT=0,waitEnd=0;
+  setInterval(()=>{
+    if(G.state==='end'&&!waitEnd){waitEnd=1;setTimeout(()=>{waitEnd=0;newGame()},3500);return}
+    if(G.state!=='play'||G.dead)return;Object.assign(G.tut,{shoot:true,duck:true,reload:true});
+    const danger=bolts.some(b=>b.t/b.dur>0.62);
+    const live=enemies.filter(e=>e.state==='idle'||(e.state==='beam'&&e.t>0.5));
+    if(danger||G.ammo<=0||G.reloading>0||!live.length){setUp(false);return}
+    setUp(true);shotT-=0.05;if(shotT>0)return;
+    const e=live.sort((a,b)=>a.cd-b.cd)[0];const p=e.c.m.position.clone();p.y+=e.c.h*0.62;
+    const [x,y]=scr(p);const jx=(Math.random()-.5)*14,jy=(Math.random()-.5)*14;shootAt(x+jx,y+jy);xhAt(x+jx,y+jy);shotT=0.18+Math.random()*0.12},50)}
 </script></body></html>
