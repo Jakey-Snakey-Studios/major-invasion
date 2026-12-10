@@ -85,6 +85,37 @@ canvas{display:block;width:100%;height:100%}
 .trk{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(160,190,205,.14);font:600 14px Plex}.trk small{display:block;color:#9fb3bf;font-weight:500}
 .trk .btn{padding:6px 12px;min-height:36px;font-size:13px}
 #frag{left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));pointer-events:auto;display:flex;align-items:center;gap:10px;font:700 13px Plex;letter-spacing:.16em;text-transform:uppercase;color:#e8eef2;cursor:pointer;min-height:48px;min-width:96px}#frag b{font:900 26px BSS;color:#ffb347}#frag.arm{border-color:#ffb347;box-shadow:0 0 0 2px rgba(255,179,71,.6),0 0 18px rgba(255,179,71,.5)}#frag.out{opacity:.35}
+/* ---- menus (Dec 9 polish): XCOM-style left column over the live scene, one panel style everywhere ---- */
+#jssBack{display:none!important}
+.scr.menu{justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,rgba(3,6,9,.94) 0%,rgba(3,6,9,.72) 34%,rgba(3,6,9,.12) 62%,transparent 80%)}
+.mside{display:flex;flex-direction:column;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 24px max(16px,env(safe-area-inset-bottom)) max(34px,calc(env(safe-area-inset-left) + 18px));width:min(470px,62vw);box-sizing:border-box}
+.kick{font:700 11px Plex;letter-spacing:.32em;text-transform:uppercase;color:#3cffd2}
+.logo{font:900 clamp(46px,8.4vw,98px)/.86 BSS;margin:8px 0 0;letter-spacing:.01em;color:#eef3f6;text-shadow:0 0 30px rgba(60,255,210,.18)}
+.rule{width:84px;height:3px;background:#3cffd2;margin:14px 0 10px;box-shadow:0 0 12px rgba(60,255,210,.6)}
+.sub{font:600 13px Plex;letter-spacing:.18em;text-transform:uppercase;color:#9fb3bf}
+.mlist{display:flex;flex-direction:column;gap:2px;margin:clamp(12px,3.5vh,30px) 0 10px}
+.mi{pointer-events:auto;display:flex;align-items:baseline;gap:14px;background:none;border:0;border-left:3px solid transparent;padding:6px 0 6px 14px;text-align:left;cursor:pointer;color:#cfdae0;transition:border-color .15s,transform .15s,color .15s;min-height:42px}
+.mi span{font:800 clamp(22px,3.4vw,32px)/1 BSS;letter-spacing:.02em}.mi i{font:600 11px Plex;font-style:normal;letter-spacing:.16em;text-transform:uppercase;color:#6f8692}
+.mi:hover,.mi:active,.mi:focus-visible{border-color:#3cffd2;color:#fff;transform:translateX(4px);outline:none}.mi.pri span{color:#7fe9ff}.mi.pri{border-color:rgba(60,255,210,.55)}
+.mstat{font:600 12px Plex;color:#8fa6b2;letter-spacing:.06em;margin-top:6px}.mstat b{color:#e8eef2;font-weight:700}
+.panel{position:relative;pointer-events:auto;min-width:300px;max-width:min(520px,92vw);max-height:calc(100% - 24px);overflow:auto;box-sizing:border-box;text-align:left;padding:18px 24px 18px;background:linear-gradient(180deg,rgba(14,22,28,.96),rgba(7,11,15,.97));border:1px solid rgba(160,190,205,.18);border-top:2px solid #3cffd2;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.panel.wide{max-width:min(760px,94vw)}
+.panel h2{font:900 clamp(30px,4.4vw,44px)/1 BSS;margin:6px 0 8px}.panel p{font:500 14px/1.45 Plex;color:#b8cdd8;margin:4px 0 12px}
+.panel .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.panel .acts.col{flex-direction:column;align-items:stretch}.panel .acts .btn{margin:0}
+.fm{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.fm div{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;background:rgba(255,255,255,.03);border:1px solid rgba(160,190,205,.12);padding:10px}
+.fm svg{grid-row:span 2;width:36px;height:36px}.fm b{font:800 18px BSS;color:#e8eef2}.fm span{font:500 12px Plex;color:#8fa6b2}
+.sh{font:700 11px Plex;letter-spacing:.28em;text-transform:uppercase;color:#3cffd2;margin:16px 0 6px}.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;font:500 14px Plex;color:#b8cdd8}.srow .btn{margin:0;min-height:38px;padding:7px 16px}
+.panel.deb{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.deb .stats{margin:8px 0 0;max-width:none}.deb .rew{margin:6px 0 0;max-width:none}
+.ld{text-align:left;min-width:min(360px,86vw)}.lbarw{height:3px;background:#1c2730;margin:10px 0 8px}#lbar{height:100%;width:0;background:#3cffd2;box-shadow:0 0 10px rgba(60,255,210,.7);transition:width .25s}#ldTip{font:500 13px Plex;color:#8fa6b2;margin:0}
+.menu-load{background:#05080b}
+@media (max-height:500px){.panel{padding:12px 16px}.panel h2{font-size:28px;margin:4px 0 6px}.fm{grid-template-columns:repeat(3,1fr);gap:6px}.fm div{padding:6px}.fm b{font-size:15px}.fm span{font-size:11px}
+  .mi{min-height:36px;padding:4px 0 4px 12px}.mi span{font-size:22px}.logo{font-size:44px}.rule{margin:8px 0 6px}.mlist{margin:8px 0 4px}
+  #banner{font-size:40px;top:34%}#banner small{font-size:13px}.deb .stats{font-size:12px;gap:2px 14px}.rew div{padding:1px 0;font-size:12px}.stars{font-size:24px}
+  #map .side{width:min(300px,40vw);padding:10px 14px}#map .side h2{font-size:26px}#map .side p{font-size:12px;line-height:1.35}#map .row{font-size:11px;padding:3px 0}#map .side .btn{min-height:38px;padding:7px 12px;font-size:14px}
+  #map .hd{font-size:20px}.pin span{font-size:13px}.pin{padding:10px}
+  #base .top{padding-top:max(6px,env(safe-area-inset-top));gap:10px}#base .top h2{font-size:20px}#base .tabs button{min-height:34px;padding:6px 10px;font-size:11px}#base .body{padding-top:8px}}
+#map .row2{display:flex;gap:6px}#map .row2 .btn{flex:1;margin:0}#map .side .btn{margin:3px 0}.pin.lft span{left:auto;right:38px;text-align:right}
+#base .top .tb{display:flex;gap:6px;margin-left:10px}#base .top .tb .btn{margin:0;min-height:36px;padding:7px 14px;font-size:13px}
 #turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#05070a;z-index:9;font:700 18px Plex;text-align:center;padding:20px}
 
 </style>
@@ -102,21 +133,37 @@ canvas{display:block;width:100%;height:100%}
   <button id="pause" aria-label="Pause">II</button>
   <button id="frag" class="plate" aria-label="Frag grenade"><span>Frag</span><b id="fragN">2</b></button>
 </div>
-<div id="load" class="scr on"><div class="card"><h1>Major Invasion</h1><p>Loading The Street…</p><div style="width:240px;height:6px;background:#1c2730;margin:0 auto"><div id="lbar" style="height:100%;width:0;background:#7fd3e6"></div></div></div></div>
-<div id="title" class="scr"><div class="card plate" style="position:relative">
-  <h1>Major Invasion</h1><p>Night 3 Of The Occupation · Take Back The City</p>
-  <button class="btn" id="bPlay">Deploy</button><button class="btn alt" id="bBase">Base</button><br>
-  <button class="btn alt" id="bHow">How To Play</button><button class="btn alt" id="bMusic">Music</button><button class="btn alt" onclick="location.href='../showcase/#major-invasion'">Showcase</button>
+<div id="load" class="scr on menu-load"><div class="panel ld"><div class="kick">Major Invasion</div><h2 id="ldT">Loading</h2><div class="lbarw"><div id="lbar"></div></div><p id="ldTip">Headshots hit harder.</p></div></div>
+<div id="title" class="scr menu"><div class="mside">
+  <div class="kick">Jakey Snakey Studios</div>
+  <h1 class="logo">Major<br>Invasion</h1><div class="rule"></div>
+  <div class="sub">Night 3 Of The Occupation</div>
+  <nav class="mlist">
+    <button id="bPlay" class="mi pri"><span>Deploy</span><i>Operations Map</i></button>
+    <button id="bBase" class="mi"><span>Base</span><i>Squad · Gear · Research</i></button>
+    <button id="bHow" class="mi"><span>Field Manual</span><i>How To Fight</i></button>
+    <button id="bMusic" class="mi"><span>Settings</span><i>Music · Campaign</i></button>
+    <button id="bShow" class="mi" onclick="location.href='../showcase/#major-invasion'"><span>Showcase</span><i>All Games</i></button>
+  </nav>
+  <div class="mstat" id="mstat"></div>
 </div></div>
-<div id="how" class="scr"><div class="card plate" style="position:relative"><h2>How To Play</h2>
-  <div class="how"><b>Tap an alien</b> to shoot it. Tap with two fingers for faster fire.<br><b>Keep a finger down</b> to stay up out of cover.<br><b>Let go</b> to duck behind the car and reload.<br>Shots with a <b style="color:#ff3b30">red ring</b> will hit you: duck, or shoot them out of the air.</div>
-  <button class="btn" data-back>Got It</button></div></div>
-<div id="music" class="scr"><div class="card plate" style="position:relative"><h2>Music</h2><p>Play each track, keep the ones you like. Only kept tracks play in the game.</p><div id="trk"></div><button class="btn" data-back>Done</button></div></div>
-<div id="paused" class="scr"><div class="card plate" style="position:relative"><h2>Paused</h2>
-  <div class="how"><b>Tap an alien</b> to shoot · <b>Hold</b> to stay up · <b>Let go</b> to duck and reload</div>
-  <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart</button><button class="btn alt" id="bQuit">Quit</button></div></div>
-<div id="end" class="scr"><div class="card plate" style="position:relative"><h2 id="eT">Street Cleared</h2><div class="stars" id="eS"></div>
-  <div class="stats" id="eStats"></div><div class="rew" id="eRew"></div><button class="btn" id="bAgain">Play Again</button><button class="btn alt" id="bMap">Return To Base</button></div></div>
+<div id="how" class="scr"><div class="panel wide"><div class="kick">Field Manual</div><h2>How To Fight</h2>
+  <div class="fm">
+   <div><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" fill="none" stroke="#7fd3e6" stroke-width="2.5"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8" stroke="#7fd3e6" stroke-width="2.5"/></svg><b>Tap To Shoot</b><span>Headshots hit harder</span></div>
+   <div><svg viewBox="0 0 40 40"><rect x="13" y="6" width="14" height="22" rx="7" fill="none" stroke="#7fd3e6" stroke-width="2.5"/><path d="M20 28v8" stroke="#7fd3e6" stroke-width="2.5"/></svg><b>Hold To Stay Up</b><span>Up to aim and fire</span></div>
+   <div><svg viewBox="0 0 40 40"><path d="M8 26h24M12 26V16h16v10" fill="none" stroke="#7fd3e6" stroke-width="2.5"/><path d="M20 4v8M16 8l4 4 4-4" fill="none" stroke="#7fd3e6" stroke-width="2.5"/></svg><b>Let Go To Duck</b><span>Cover and reload</span></div>
+   <div><svg viewBox="0 0 40 40"><path d="M4 30L36 10" stroke="#ff3b30" stroke-width="2.5"/><circle cx="36" cy="10" r="3" fill="#ff3b30"/></svg><b>Red Laser</b><span>Duck, or hit them first</span></div>
+   <div><svg viewBox="0 0 40 40"><path d="M6 26h28l-4-8H12z" fill="none" stroke="#ffb347" stroke-width="2.5"/><circle cx="13" cy="28" r="3" fill="#ffb347"/><circle cx="27" cy="28" r="3" fill="#ffb347"/><path d="M20 4l3 7-3 3-3-3z" fill="#ffb347"/></svg><b>Shoot Cars</b><span>They take enemies with them</span></div>
+   <div><svg viewBox="0 0 40 40"><circle cx="20" cy="23" r="10" fill="none" stroke="#ffb347" stroke-width="2.5"/><path d="M20 13V7h6" fill="none" stroke="#ffb347" stroke-width="2.5"/></svg><b>Frag</b><span>Tap Frag, then the street</span></div>
+  </div>
+  <div class="acts"><button class="btn" data-back>Got It</button></div></div></div>
+<div id="music" class="scr"><div class="panel wide"><div class="kick">Settings</div><h2>Music</h2><div id="trk"></div>
+  <h3 class="sh">Campaign</h3><div class="srow"><span>Start over with a fresh squad</span><button class="btn alt" id="bReset">Reset</button></div>
+  <div class="acts"><button class="btn" data-back>Done</button></div></div></div>
+<div id="paused" class="scr"><div class="panel"><div class="kick" id="pK">Mission Paused</div><h2 id="pT">Paused</h2><p id="pO"></p>
+  <div class="acts col"><button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart</button><button class="btn alt" id="bQuit">Abort Mission</button></div></div></div>
+<div id="end" class="scr"><div class="panel wide deb"><div class="dl"><div class="kick" id="eK">Debrief</div><h2 id="eT">Street Cleared</h2><div class="stars" id="eS"></div><div class="stats" id="eStats"></div></div>
+  <div class="dr"><div class="rew" id="eRew"></div><div class="acts"><button class="btn" id="bMap">Return To Base</button><button class="btn alt" id="bAgain">Play Again</button></div></div></div></div>
 <div id="turn">Turn Your Phone Sideways To Play</div>
 <script type="module">
 import * as THREE from 'three';
@@ -132,7 +179,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 const $=id=>document.getElementById(id);
 // ================= renderer / scene =================
 const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
-const TOUCH=matchMedia('(pointer:coarse)').matches;let PR=Math.min(devicePixelRatio,TOUCH?1.5:2);R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight);
+const TOUCH=matchMedia('(pointer:coarse)').matches,PHONE=TOUCH&&Math.min(screen.width,screen.height)<=500;let PR=Math.min(devicePixelRatio,PHONE?1.25:TOUCH?1.5:2);R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight);
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x16202b,0.03);S.background=new THREE.Color(0x0d131b);
@@ -141,7 +188,7 @@ const cam=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,0.1,300);
 const CAM0=new THREE.Vector3(0.4,3.3,15.5),LOOK=new THREE.Vector3(0.4,1.15,-1.5);cam.position.copy(CAM0);cam.lookAt(LOOK);
 function fitFov(){const a=innerWidth/innerHeight;cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.max(0.2,0.43/a)));cam.aspect=a;cam.updateProjectionMatrix()}
 const TL=new THREE.TextureLoader();
-const T=(n,rep=[1,1],srgb=false)=>{const t=TL.load('assets/tex/'+n+'.webp');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+const TEXC={},TEXSET=new Set();const T=(n,rep=[1,1],srgb=false)=>{const k=n+(srgb?'|s':'');let b=TEXC[k];if(!b){b=TEXC[k]=TL.load('assets/tex/'+n+'.webp');b.wrapS=b.wrapT=THREE.RepeatWrapping;if(srgb)b.colorSpace=THREE.SRGBColorSpace;b.anisotropy=PHONE?4:8}const t=b.clone();t.repeat.set(...rep);TEXSET.add(t);TEXSET.add(b);return t};
 const PBR=(n,rep,o={})=>new THREE.MeshStandardMaterial({map:T(n+'_c',rep,true),normalMap:T(n+'_n',rep),roughnessMap:o.r?T(n+'_r',rep):null,roughness:o.rough??1,metalness:o.metal??0,...(o.extra||{})});
 const pm=new THREE.PMREMGenerator(R);
 new EXRLoader().load('../crumple-zone/assets/hdri/night.exr',t=>{S.environment=pm.fromEquirectangular(t).texture;S.environmentIntensity=0.55;t.dispose();});
@@ -155,7 +202,7 @@ decal('AsphaltDamage001',5,5,1.5,1.2,0.6);decal('AsphaltDamage001',4,4,-8,-3,2.1
 // Street frontage: an HD backdrop baked from Poly Haven facade modules (tools/bake.html), two 4096x2048 tiles of 40 m x 20 m.
 // Flat and unlit, so it costs almost nothing to draw, and it holds about 100 pixels per metre of wall.
 const fac=['Facade009','Facade012','Facade016','Facade017','Facade024A'];
-for(const i of [0,1]){const tx=TL.load('assets/tex/backdrop_'+i+'.webp');tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
+for(const i of [0,1]){const tx=TL.load('assets/tex/backdrop_'+i+(PHONE?'_m':'')+'.webp');tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
   const m=new THREE.MeshBasicMaterial({map:tx,color:0xa8a8b0,transparent:true,alphaTest:0.02,toneMapped:false});const p=new THREE.Mesh(new THREE.PlaneGeometry(40,20),m);p.position.set(i?20:-20,10,-12.4);SET7.add(p)}
 for(let i=0;i<26;i++){const w=6+(i*7)%9,h=30+(i*29)%40;const m=new THREE.MeshStandardMaterial({color:0x101820,emissive:0xffffff,emissiveMap:T(fac[i%4]+'_c',[w/9,h/9],true),emissiveIntensity:0.35,map:T(fac[i%4]+'_c',[w/9,h/9],true),roughness:1});const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,6),m);b.position.set(-60+i*5.2,h/2,-34-(i%4)*5);S.add(b)}
 const moon=new THREE.DirectionalLight(0x9db8d8,1.5);moon.position.set(-10,16,8);moon.castShadow=true;moon.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);Object.assign(moon.shadow.camera,{left:-16,right:16,top:10,bottom:-8,near:1,far:50});moon.shadow.bias=-0.0004;S.add(moon,moon.target);
@@ -395,7 +442,7 @@ function buildMusic(){const box=$('trk');box.innerHTML='';TRACKS.forEach(t=>{con
   row.querySelector('[data-k]').onclick=e=>{keep[t.id]=!keep[t.id];localStorage.setItem('mi_music',JSON.stringify(keep));buildMusic()};box.appendChild(row)})}
 // ================= post =================
 const comp=new EffectComposer(R);comp.addPass(new RenderPass(S,cam));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),0.55,0.45,0.82);comp.addPass(bloom);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),0.55,0.45,0.82);if(!PHONE)comp.addPass(bloom);
 comp.addPass(new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`uniform sampler2D tDiffuse;varying vec2 v;void main(){vec4 c=texture2D(tDiffuse,v);float l=dot(c.rgb,vec3(.299,.587,.114));
  vec3 sh=vec3(.86,.98,1.08),hi=vec3(1.06,1.0,.92);c.rgb*=mix(sh,hi,smoothstep(.15,.7,l));c.rgb=mix(vec3(l),c.rgb,0.9);
@@ -485,7 +532,7 @@ const SECTORS={
  3:{code:'Sector 3',name:'Union Station',area:'Downtown Transit',threat:'High',mission:'evac',enemies:'Alien soldiers · Shield troopers · Drones · Snipers · Marauder',brief:'Evac. Civilians are boarding the last trains out. Hold the station plaza for 100 seconds until the drop ship can land, in the rain at dusk.',x:28,y:30},
  21:{code:'Sector 21',name:'Crash Site',area:'Riverside',threat:'Severe',enemies:'Drones · Stalkers · Alien soldiers · Warden Walker',brief:'One of their ships came down on the river flats. Secure the wreck. Command reports a war machine waking up inside it.',x:78,y:24},
  9:{code:'Sector 9',name:'St. Mary\'s',area:'Hospital',threat:'High',mission:'vip',enemies:'Infected · Stalkers · Alien soldiers · Marauder',brief:'VIP. Dr. Shen has a cure sample. Keep her alive behind your cover through a thunderstorm: aliens will try to snipe her. Break their aim.',x:20,y:72},
- 1:{code:'Sector 1',name:'The Mothership',area:'Orbit',locked:1,x:88,y:50}};
+ 1:{code:'Sector 1',name:'The Mothership',area:'Orbit',locked:1,x:86,y:50}};
 let SEC=7;let cleared;try{cleared=JSON.parse(localStorage.getItem('mi_cleared')||'[]')}catch(e){cleared=[]}
 const SECW={7:null,
  9:[{name:'Wave 1 / 3',sub:'Get Dr. Shen Out',seq:[['zombie',0],['zombie',2],['grunt',3],['stalker',4],['zombie',1]],max:2},
@@ -502,7 +549,7 @@ let gZ=null,built12=false;const FIRES=[];
 const FIRE_L=[new THREE.PointLight(0xff8a30,0,9,1.6),new THREE.PointLight(0xff8a30,0,9,1.6)];S.add(...FIRE_L);
 const envLoad=n=>GL.loadAsync('assets/env/'+n+'.glb');
 function envPrep(o){o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;if(m.material)m.material.envMapIntensity=0.8}});return o}
-async function build12(){if(built12)return;$('load').querySelector('p').textContent='Loading Foundry Row…';$('lbar').style.width='0%';show('load');
+async function build12(){if(built12)return;$('lbar').style.width='0%';loadScr('Foundry Row');
   const names=['modular_factory_facade','modular_chainlink_fence','concrete_road_barrier','concrete_road_barrier_02','barrel_stove','security_light','old_tyre','utility_box_01','covered_car','metal_trash_can'];let n=0;
   const tick2=()=>{n++;$('lbar').style.width=(n/(names.length+4)*100)+'%'};
   const [gFac,gFence,gBar,gBar2,gStove,gSec,gTyre,gBox,gCov,gTrash]=await Promise.all(names.map(x=>envLoad(x).then(g=>{tick2();return g})));
@@ -565,15 +612,19 @@ function cityArt(){let s='';let seed=11;const r=()=>(seed=(seed*16807)%214748364
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">${s}</svg>`}
 let mapSel=7;
 function drawMap(){const S_=SECTORS[mapSel];
-  mapEl.innerHTML=`<div class="geo">${cityArt()}<div class="sweep"></div><div class="hd">Operations Map<small>The City · Night 3 Of The Occupation</small></div>${Object.entries(SECTORS).map(([id,q])=>`<button class="pin ${q.locked?'lock':''} ${[12,21].includes(+id)?'hot':''} ${id==mapSel?'sel':''} ${cleared.includes(+id)?'done':''}" data-id="${id}" style="left:${q.x}%;top:${q.y}%"><i></i><span>${q.code}<small>${q.locked?'Intel Pending':q.name}</small></span></button>`).join('')}</div>
+  mapEl.innerHTML=`<div class="geo">${cityArt()}<div class="sweep"></div><div class="hd">Operations Map<small>The City · Night 3 Of The Occupation</small></div>${Object.entries(SECTORS).map(([id,q])=>`<button class="pin ${q.x>72?'lft':''} ${q.locked?'lock':''} ${[12,21].includes(+id)?'hot':''} ${id==mapSel?'sel':''} ${cleared.includes(+id)?'done':''}" data-id="${id}" style="left:${q.x}%;top:${q.y}%"><i></i><span>${q.code}<small>${q.locked?'Intel Pending':q.name}</small></span></button>`).join('')}</div>
   <div class="side"><div class="k">${S_.code} · ${S_.area} · ${({evac:'Evac',vip:'VIP Escort'})[S_.mission]||'Defend'}</div><h2>${S_.name}</h2><p>${S_.brief}</p>
    <div class="row"><span>Threat</span><b class="${S_.threat==='High'||S_.threat==='Severe'?'r':'y'}">${S_.threat}</b></div><div class="row"><span>Hostiles</span><b>${S_.enemies}</b></div><div class="row"><span>Squad</span><b>${squadLine()}</b></div><div class="row"><span>Loadout</span><b>${WEAPONS[SV.eq.w].n} · ${ARMOUR[SV.eq.a].n}</b></div>
-   <div style="flex:1"></div><button class="btn" id="mDeploy">Deploy To ${S_.code}</button><button class="btn alt" id="mBase">Base · Squad And Gear</button><button class="btn alt" id="mBack">Back</button></div>`;
+   <div style="flex:1"></div><button class="btn" id="mDeploy">Deploy To ${S_.code}</button><div class="row2"><button class="btn alt" id="mBase">Base</button><button class="btn alt" id="mBack">Back</button></div></div>`;
   mapEl.querySelectorAll('.pin').forEach(b=>b.onclick=()=>{const id=+b.dataset.id;if(SECTORS[id].locked)return;mapSel=id;snd('ping',{vol:0.35,rate:1.6});drawMap()});
   $('mDeploy').onclick=()=>deploy(mapSel);$('mBack').onclick=()=>show('title');$('mBase').onclick=()=>openBase()}
 function squadLine(){ensureSquad();const a=sol(SV.leader),b=sol(SV.partner);return RANKS[rankOf(a)][1]+' '+a.l+(b?' · '+RANKS[rankOf(b)][1]+' '+b.l:'')}
 function openMap(){unlock();drawMap();show('map')}
-async function deploy(id){unlock();if(id===12)await build12();if([3,9,21].includes(id))await buildX(id);useSector(id);hideDemo();newGame()}
+function disposeSet(id){const set=SETS[id];if(!set||!set.children.length)return;
+  for(let i=HAZ.length-1;i>=0;i--)if(HAZ[i].set===set)HAZ.splice(i,1);
+  set.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture&&!TEXSET.has(v))v.dispose()}m.dispose()}});
+  set.clear();set.userData={};if(id===12)built12=false;else BUILT[id]=false}
+async function deploy(id){unlock();if(PHONE)for(const k of [12,3,9,21])if(k!==id)disposeSet(k);if(id===12)await build12();if([3,9,21].includes(id))await buildX(id);useSector(id);hideDemo();newGame()}
 // ================= the base (XCOM 2 Avenger layer) =================
 // Between missions: a squad of named soldiers who rank up and can be killed, engineering to buy and fit gear, research that
 // takes missions to finish, and a memorial wall. Every mission pays out supplies and alien alloys (plenty of loot, steady
@@ -629,12 +680,13 @@ function missionRewards(win,why){const s=sol(SV.leader),p=sol(SV.partner);const 
   saveGame();return out}
 // portraits rendered once from the real models
 const PORT=[];
-function makePortraits(){try{const W=220,H=260,r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;r.outputColorSpace=THREE.SRGBColorSpace;
+function makePortraits(){try{const W=220,H=260,rt=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace}),px=new Uint8Array(W*H*4),cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx2=cv.getContext('2d');
   for(const g of [gHero,gSwat]){const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xbfd8ff,0x202020,1.4));const k=new THREE.DirectionalLight(0xffffff,2.6);k.position.set(1.5,2,2.5);sc.add(k);const rl=new THREE.DirectionalLight(0x3cffd2,2);rl.position.set(-2,1,-1.5);sc.add(rl);
     const m=SU.clone(g.scene);sc.add(m);const mx=new THREE.AnimationMixer(m);const cl=g.animations.find(a=>/Idle/.test(a.name))||g.animations[0];if(cl){mx.clipAction(cl).play();mx.update(0.4)}
     m.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(m,true),h=b.max.y-b.min.y,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
-    const c=new THREE.PerspectiveCamera(22,W/H,0.01,100);c.position.set(cx+h*0.22,b.max.y-h*0.1,cz+h*0.85);c.lookAt(cx,b.max.y-h*0.16,cz);r.render(sc,c);PORT.push(r.domElement.toDataURL())}
-  r.dispose();r.forceContextLoss()}catch(e){}}
+    const c=new THREE.PerspectiveCamera(22,W/H,0.01,100);c.position.set(cx+h*0.22,b.max.y-h*0.1,cz+h*0.85);c.lookAt(cx,b.max.y-h*0.16,cz);sc.background=new THREE.Color(0x0b141a);
+    R.setRenderTarget(rt);R.render(sc,c);R.readRenderTargetPixels(rt,0,0,W,H,px);R.setRenderTarget(null);const id=cx2.createImageData(W,H);for(let y=0;y<H;y++)id.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);cx2.putImageData(id,0,0);PORT.push(cv.toDataURL('image/jpeg',0.85))}
+  rt.dispose()}catch(e){}}
 // ---- the base screen ----
 const baseCss=document.createElement('style');baseCss.textContent=`#base{display:none;flex-direction:column;align-items:stretch;justify-content:flex-start;background:radial-gradient(120% 80% at 30% 0%,#0f1c25,#04070a 70%);overflow:hidden}#base.on{display:flex}
 #base .top{display:flex;align-items:center;gap:14px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));border-bottom:1px solid rgba(160,190,205,.18);flex-wrap:wrap}
@@ -681,9 +733,9 @@ function drawBase(){ensureSquad();const T=(k,l)=>`<button data-t="${k}" class="$
         return `<div class="item ${done?'eq':''}"><h4>${r.n}</h4><p>${r.d}</p>${done?'<div class="lock" style="color:#3cffd2">Complete</div>':lock?`<div class="lock">Needs ${RESEARCH[r.req].n}</div>`:cur===k?'<div class="lock">Researching</div>':`<div class="cost">${r.a} Alloys · ${r.m} mission${r.m>1?'s':''}</div><button data-res="${k}" ${cur||SV.alloys<r.a?'disabled':''}>Start</button>`}</div>`}).join('')}</div>
       <p style="font:500 13px Plex;color:#8fa6b2">Alloys are salvaged from every alien you kill. Research finishes while your squad is out on missions.</p>`}
   else{body='<h3>Memorial · Lost In Action</h3>'+(SV.memorial.length?SV.memorial.map(m=>`<div class="mem"><div><b>${m.name}</b><span>${m.rank} · ${m.cls}</span></div><div style="text-align:right"><span>${m.where}</span><br>${m.kills} kills · ${m.missions} missions</div></div>`).join(''):'<p style="font:500 14px Plex;color:#8fa6b2">No one has fallen yet. If your squad leader goes down in a mission, they are gone for good.</p>')}
-  baseEl.innerHTML=`<div class="top"><h2>Forward Operating Base<small>Night 3 · ${SV.missions} missions flown</small></h2><div class="res"><span>${SV.supplies}<i>Supplies</i></span><span style="color:#9fe9ff">${SV.alloys}<i>Alien Alloys</i></span></div></div>
+  baseEl.innerHTML=`<div class="top"><h2>Forward Operating Base<small>Night 3 · ${SV.missions} missions flown</small></h2><div class="res"><span>${SV.supplies}<i>Supplies</i></span><span style="color:#9fe9ff">${SV.alloys}<i>Alloys</i></span></div><div class="tb"><button class="btn alt" id="bBaseBack">Title</button><button class="btn" id="bBaseMap">Map</button></div></div>
     <div class="tabs">${T('squad','Squad')}${T('eng','Engineering')}${T('lab','Research')}${T('mem','Memorial')}</div><div class="body">${body}</div>
-    <div class="foot"><button class="btn alt" id="bBaseBack">Title</button><button class="btn" id="bBaseMap">Operations Map</button></div>`;
+`;
   const on=(sel,f)=>baseEl.querySelectorAll(sel).forEach(b=>b.onclick=()=>{f(b);snd('ping',{vol:0.3,rate:1.5});saveGame();drawBase()});
   on('[data-t]',b=>baseTab=b.dataset.t);
   on('[data-lead]',b=>{const id=b.dataset.lead;if(SV.partner===id)SV.partner=SV.leader;SV.leader=id});
@@ -700,15 +752,15 @@ function openBase(tab){unlock();if(tab)baseTab=tab;if(!PORT.length)makePortraits
 // New enemies (shield troopers, rooftop snipers, drones, stalkers, the Warden walker), new mission types (evac, VIP),
 // weather and time of day, and three new sectors. Models come from Jacob's Game Assets library, slimmed in Blender:
 // K07 drone, insectoid (stalker), Heavy Evil Mech (walker), Drop Ship (evac), Death Row Spaceship (crashed alien craft).
-const XG={};const loadX=n=>XG[n]||(XG[n]=GL.loadAsync('assets/x/'+n+'.glb').then(g=>(XG[n]=g,g)));
+const XG={};const loadX=n=>XG[n]||(XG[n]=GL.loadAsync('assets/x/'+(PHONE&&(n==='mech'||n==='dropship')?'m/':'')+n+'.glb').then(g=>(XG[n]=g,g)));
 // ---- a shipping container: a sniper perch in every sector ----
 const contMat=new THREE.MeshStandardMaterial({map:T('Metal054A_c',[3,1],true),normalMap:T('Metal054A_n',[3,1]),color:0x7a3a2a,roughness:0.7,metalness:0.5});
 const CONT=new THREE.Mesh(new THREE.BoxGeometry(6.1,2.6,2.44),contMat);CONT.castShadow=CONT.receiveShadow=true;S.add(CONT);
 const PERCH={7:[11.2,-6.6],12:[12.2,-6.2],3:[10.6,-6.4],9:[11.4,-6.6],21:[12.6,-6.0]};
 function placePerch(){const p=PERCH[SEC]||PERCH[7];CONT.position.set(p[0],1.3,p[1]);CONT.rotation.y=0.05}
 // ---- rain, wet streets and lightning ----
-const RN=900,rainM=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.012,0.55),new THREE.MeshBasicMaterial({color:0xaec8e0,transparent:true,opacity:0.32,depthWrite:false,blending:THREE.AdditiveBlending,fog:true}),RN);
-rainM.frustumCulled=false;rainM.visible=false;S.add(rainM);const RP=new Float32Array(RN*3);for(let i=0;i<RN;i++){RP[i*3]=rnd(-14,18);RP[i*3+1]=rnd(0,12);RP[i*3+2]=rnd(-9,9)}
+const RN=PHONE?360:900,rainM=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.012,0.55),new THREE.MeshBasicMaterial({color:0xaec8e0,transparent:true,opacity:0.32,depthWrite:false,blending:THREE.AdditiveBlending,fog:true}),RN);
+rainM.frustumCulled=false;rainM.visible=false;rainM.count=PHONE?360:RN;S.add(rainM);const RP=new Float32Array(RN*3);for(let i=0;i<RN;i++){RP[i*3]=rnd(-14,18);RP[i*3+1]=rnd(0,12);RP[i*3+2]=rnd(-9,9)}
 const WX={rain:0,storm:0,flashT:0,next:6};
 function weatherStep(dt){if(!WX.rain)return;for(let i=0;i<RN;i++){let y=RP[i*3+1]-dt*(16+(i%7));let x=RP[i*3]-dt*2.2;if(y<0){y+=12;x=rnd(-14,18);if(Math.random()<0.08)PADD.add(x,0.05,RP[i*3+2],0,rnd(.5,1.2),0,.18,.08,.2,.7,.8,.9,.6,6)}RP[i*3]=x;RP[i*3+1]=y;
   _o3.position.set(x,y,RP[i*3+2]);_o3.rotation.set(0,0,0.13);_o3.updateMatrix();rainM.setMatrixAt(i,_o3.matrix)}rainM.instanceMatrix.needsUpdate=true;
@@ -729,7 +781,7 @@ function vipSetup(on){if(VIP){S.remove(VIP.c.m);VIP.tag.remove();VIP.bar.remove(
   const tg=document.createElement('div');tg.className='tag';tg.style.cssText='color:#9bff9b;border-color:#9bff9b';tg.textContent='Dr. Shen · VIP';hud.appendChild(tg);
   const br=document.createElement('div');br.className='bar';br.style.borderColor='rgba(155,255,155,.6)';br.innerHTML='<i style="background:#9bff9b"></i>';hud.appendChild(br);VIP={c,hp:5,max:5,tag:tg,bar:br,dead:false}}
 function vipPos(){return VIP.c.m.position.clone().add(new THREE.Vector3(0.1,0.85,0))}
-function hurtVIP(d=1){if(!VIP||VIP.dead)return;VIP.hp-=d;snd('hurt',{vol:0.7,rate:1.25});hint('Protect Dr. Shen: Break Their Aim',true,1.8);
+function hurtVIP(d=1){if(!VIP||VIP.dead)return;VIP.hp-=d;snd('hurt',{vol:0.7,rate:1.25});hint('Protect Dr. Shen',true,1.8);
   if(VIP.hp<=0){VIP.dead=true;once(VIP.c,'Death01',{fade:0.1});setTimeout(()=>endGame(false,'vip'),1600)}else once(VIP.c,'Hit_Chest',{fade:0.05,then:'Crouch_Idle_Loop'})}
 function vipStep(dt){if(!VIP)return;VIP.c.mx.update(dt);const p=VIP.c.m.position.clone().add(new THREE.Vector3(0,1.9,0)),[x,y]=scr(p);VIP.tag.style.left=x+'px';VIP.tag.style.top=(y-14)+'px';VIP.bar.style.left=x+'px';VIP.bar.style.top=(y-10)+'px';VIP.bar.firstChild.style.width=Math.max(0,VIP.hp/VIP.max*100)+'%'}
 const tgtPos=e=>e.tgt==='vip'&&VIP&&!VIP.dead?vipPos():HERO_CHEST();
@@ -780,7 +832,7 @@ function updX(e,dt){const c=e.c,p=c.m.position;
     if(e.state!=='idle')return true;
     if(!e.atk){if(e.react>0){e.react-=dt;p.x+=dt*2}else{p.x-=e.spd*dt;p.z+=(e.stopZ-p.z)*Math.min(1,dt*1.2)}
       if(!e.leap&&p.x<e.stopX+3.2){e.leap=0.5;e.lx0=p.x;snd('agrunt',{vol:0.7,rate:1.9})}
-      if(e.leap){e.leap-=dt;const k=1-e.leap/0.5;p.x=e.lx0+(e.stopX-e.lx0)*k;p.y=c.baseY+Math.sin(Math.min(1,k)*Math.PI)*1.6;if(e.leap<=0){p.y=c.baseY;p.x=e.stopX;e.atk=1;e.atkT=0.25;G.trauma=Math.min(1,G.trauma+0.25);hint('Stalker On Your Cover: Shoot It Off',true,2)}}}
+      if(e.leap){e.leap-=dt;const k=1-e.leap/0.5;p.x=e.lx0+(e.stopX-e.lx0)*k;p.y=c.baseY+Math.sin(Math.min(1,k)*Math.PI)*1.6;if(e.leap<=0){p.y=c.baseY;p.x=e.stopX;e.atk=1;e.atkT=0.25;G.trauma=Math.min(1,G.trauma+0.25);hint('Stalker At Cover',true,2)}}}
     else{e.atkT-=dt;c.m.position.y=c.baseY+Math.abs(Math.sin(e.t*9))*0.08;if(e.atkT<=0){e.atkT=1.2;if(!G.dead&&e.react<=0){hurtHero();snd('squish',{vol:0.9,rate:0.7})}}if(e.react>0)e.react-=dt}
     return true}
   if(e.type==='mech'){if(e.state==='enter'){const k=Math.min(1,e.t/e.dur);p.x=e.x0+(e.tx-e.x0)*k;e.stepT-=dt;p.y=c.baseY+Math.abs(Math.sin(e.t*2.6))*0.12;c.m.rotation.z=Math.sin(e.t*2.6)*0.025;
@@ -807,7 +859,7 @@ function evacLogic(dt){if(EVAC.done)return;EVAC.t-=dt;const s=Math.max(0,Math.ce
 // ---- the three new sectors ----
 const SET3=new THREE.Group(),SET9=new THREE.Group(),SET21=new THREE.Group();SET3.visible=SET9.visible=SET21.visible=false;S.add(SET3,SET9,SET21);
 const BUILT={};
-async function buildX(id){if(BUILT[id])return;$('load').querySelector('p').textContent='Loading '+SECTORS[id].name+'…';$('lbar').style.width='10%';show('load');
+async function buildX(id){if(BUILT[id])return;$('lbar').style.width='10%';loadScr(SECTORS[id].name);
   const SET={3:SET3,9:SET9,21:SET21}[id];
   const envs=['modular_urban_apartments_facade','concrete_road_barrier','concrete_road_barrier_02','metal_trash_can','street_lamp_01','security_light','old_tyre','utility_box_01','modular_chainlink_fence','barrel_stove','fire_hydrant'];
   const G_=Object.fromEntries(await Promise.all(envs.map(n=>envLoad(n).then(g=>[n,g]))));$('lbar').style.width='40%';
@@ -918,7 +970,7 @@ const WAVES7=[
   {name:'Wave 3 / 3',sub:'Marauder Inbound',seq:[['heavy',5],['grunt',2],['grunt',0],['grunt',4],['grunt',1],['grunt',2],['grunt',0]],max:3,boss:true},
 ];
 let WAVES=WAVES7;let MISSION='defend';let W=null,seqI=0,spawnT=0,waveClearT=0;
-function startWave(i){G.wave=i;W=WAVES[i];if(i===1&&G.frags>0)setTimeout(()=>{if(G.state==='play')hint('Frag Grenades: Tap Frag, Then The Street',false,3)},2500);seqI=0;spawnT=1.2;$('wt').textContent=SECTORS[SEC].code+' · '+W.name;$('ws').textContent=W.sub;banner(W.name,W.sub);startMusic(W.boss)}
+function startWave(i){G.wave=i;W=WAVES[i];if(i===1&&G.frags>0)setTimeout(()=>{if(G.state==='play')hint('Frag: Tap, Then The Street',false,3)},2500);seqI=0;spawnT=1.2;$('wt').textContent=SECTORS[SEC].code+' · '+W.name;$('ws').textContent=W.sub;banner(W.name,W.sub);startMusic(W.boss)}
 function waveLogic(dt){const alive=enemies.filter(e=>e.state!=='dead');
   if(W.boss){const h=enemies.find(e=>e.boss);if(h&&h.state==='dead'){alive.forEach(e=>{if(e.state!=='dead')killEnemy(e)});return endWave()}}
   if(seqI<W.seq.length){spawnT-=dt;if(spawnT<=0&&alive.length<W.max){const [t,s]=W.seq[seqI++];if(!alive.some(e=>e.slot===s))spawn(t,s);else spawn(t,(s+2)%SLOTS.length);spawnT=W.boss?1.6:1.0}}
@@ -956,7 +1008,7 @@ function shootAt(px,py){if(G.fireCd>0)return;
 // and sets off cars. Two per mission, three for a Grenadier.
 const fragGeo=new THREE.SphereGeometry(0.09,10,8),fragMat=new THREE.MeshStandardMaterial({color:0x3a4a2c,roughness:0.6,metalness:0.4});const FRAGS=[];
 function drawFrag(){$('fragN').textContent=G.frags;$('frag').classList.toggle('out',G.frags<=0);$('frag').classList.toggle('arm',!!G.fragArm)}
-$('frag').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();unlock();if(G.state!=='play'||G.frags<=0||CAMS.cine>0)return;G.fragArm=!G.fragArm;drawFrag();snd('rack',{vol:0.4,rate:1.4});if(G.fragArm)hint('Tap The Street To Throw',false,2)});
+$('frag').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();unlock();if(G.state!=='play'||G.frags<=0||CAMS.cine>0)return;G.fragArm=!G.fragArm;drawFrag();snd('rack',{vol:0.4,rate:1.4});if(G.fragArm)hint('Tap The Street',false,2)});
 function throwFrag(px,py){G.fragArm=false;G.frags--;drawFrag();const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(px/innerWidth*2-1,-(py/innerHeight)*2+1),cam);
   const t=new THREE.Vector3();if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),t))t.set(5,0,0);t.x=Math.max(1,Math.min(14,t.x));t.z=Math.max(-5,Math.min(3,t.z));
   const a=new THREE.Vector3();(handNode||hero.m).getWorldPosition(a);a.y+=0.3;const m=new THREE.Mesh(fragGeo,fragMat);m.castShadow=true;m.position.copy(a);S.add(m);FRAGS.push({m,a,b:t,t:0,T:0.62});
@@ -985,9 +1037,16 @@ addEventListener('contextmenu',e=>e.preventDefault());
 const xh=document.createElement('img');xh.className='xh';xh.src='assets/fx/crosshair_white_large.png';hud.appendChild(xh);let xhT=0;function xhAt(x,y){xh.style.left=x+'px';xh.style.top=y+'px';xh.style.opacity=1;xhT=0.35}
 addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP')togglePause()});
 // ================= screens =================
-function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='title')updMstat();if(id==='paused')fillPause()}
+const TIPS=['Headshots hit harder.','Hit an alien while it aims to break its shot.','Cars near enemies make the best bombs.','Duck to reload.','Fallen squad leaders are gone for good.','Alloys come from alien kills. Spend them on research.','Quick kills build your combo.'];
+function loadScr(t){$('ldT').textContent=t;$('ldTip').textContent=TIPS[Math.floor(Math.random()*TIPS.length)];show('load')}
+function updMstat(){try{ensureSquad();const a=sol(SV.leader);$('mstat').innerHTML=`<b>${RANKS[rankOf(a)][1]} ${a.l}</b> · ${a.cls} &nbsp;|&nbsp; <b>${SV.supplies}</b> Supplies · <b>${SV.alloys}</b> Alloys`}catch(e){}}
+function fillPause(){const q=SECTORS[SEC];$('pK').textContent=q.code+' · '+(({evac:'Evac',vip:'VIP Escort'})[MISSION]||'Defend');$('pT').textContent=q.name;
+  $('pO').textContent=MISSION==='evac'?'Hold until the drop ship lands.':MISSION==='vip'?'Keep Dr. Shen alive.':W?W.name+' · '+W.sub:''}
 let backTo='title';document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(preview)preview.pause();show(backTo)});
 $('bHow').onclick=()=>{backTo='title';show('how')};$('bMusic').onclick=()=>{backTo='title';buildMusic();show('music')};
+{let armed=0;$('bReset').onclick=()=>{if(!armed){armed=1;$('bReset').textContent='Tap Again';setTimeout(()=>{armed=0;$('bReset').textContent='Reset'},2500);return}
+  try{localStorage.removeItem('mi_save');localStorage.removeItem('mi_cleared')}catch(e){}SV=freshSave();cleared.length=0;saveGame();armed=0;$('bReset').textContent='Done';snd('rack',{vol:0.5})}}
 $('bPlay').onclick=()=>{unlock();newGame()};$('bAgain').onclick=()=>{newGame()};
 $('pause').onclick=e=>{e.stopPropagation();togglePause()};$('bResume').onclick=()=>togglePause();$('bRestart').onclick=()=>newGame();$('bQuit').onclick=()=>{clearField();G.state='title';music.pause();openMap();$('hud').style.visibility='hidden'};
 function togglePause(){if(G.state==='play'){G.state='paused';show('paused');music.pause()}else if(G.state==='paused'){G.state='play';show(null);music.play().catch(()=>{})}}
@@ -995,13 +1054,13 @@ function clearField(){enemies.forEach(e=>{freeExtra(e);freeChar(e.c);if(e.tag){e
 function newGame(){clearField();FRAGS.forEach(f=>S.remove(f.m));FRAGS.length=0;computeLoadout();CLIP=LO.clip;buildBullets();applySquadHud();Object.assign(G,{maxHp:LO.hp,aKills:0,bKills:0,zKills:0,state:'play',hp:LO.hp,ammo:CLIP,reloading:0,up:false,score:0,combo:1,lastKill:-9,shots:0,hits:0,time:0,slow:0,trauma:0,dead:false,kills:0,fireCd:0});
   waveClearT=0;musicIdx=Math.floor(Math.random()*4);drawHP();drawAmmo();drawScore();show(null);$('hud').style.visibility='visible';play(hero,'Crouch_Idle_Loop',{fade:0.01});hero.m.rotation.y=Math.PI/2-0.3;
   G.frags=2+(sol(SV.leader).cls==='Grenadier'?1:0);G.fragArm=false;drawFrag();resetHaz();G.carTip=0;camIntro();CAMS.cine=0;CAMS.kill=0;CAMS.focus=0;EVAC.on=0;MISSION=SECTORS[SEC].mission||'defend';vipSetup(MISSION==='vip');if(MISSION==='evac')evacStart();else startWave(0);
-  setTimeout(()=>{if(G.state==='play'&&!G.carTip&&HAZ.some(h=>!h.dead&&h.m.parent.visible))hint('Shoot The Cars: They Blow Up',false,3)},9000);setTimeout(()=>{if(G.state==='play'&&!G.tut.shoot)hint('Tap An Alien To Shoot',false,3)},2600)}
+  setTimeout(()=>{if(G.state==='play'&&!G.carTip&&HAZ.some(h=>!h.dead&&h.m.parent.visible))hint('Shoot The Cars',false,3)},9000);setTimeout(()=>{if(G.state==='play'&&!G.tut.shoot)hint('Tap To Shoot',false,3)},2600)}
 function hurtHero(b,d=1){G.hp-=d;drawHP();snd('hurt',{vol:1});snd('punch',{vol:0.6});G.trauma=1;$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,260);
   play(hero,'Hit_Chest',{once:true,fade:0.05});setTimeout(()=>G.up&&!G.dead&&play(hero,'Pistol_Aim_Neutral',{fade:0.2}),300);G.combo=1;drawScore();
   if(G.hp<=0){G.dead=true;play(hero,'Death01',{once:true,fade:0.1});setTimeout(()=>endGame(false),1800)}}
 function endGame(win,why){G.state='end';EVAC.on=0;music.pause();ptrs.clear();if(win&&!cleared.includes(SEC)){cleared.push(SEC);try{localStorage.setItem('mi_cleared',JSON.stringify(cleared))}catch(e){}}
   const acc=G.shots?Math.round(G.hits/G.shots*100):0;const stars=win?(1+(acc>=60?1:0)+(G.hp>=4?1:0)):0;
-  $('eT').textContent=win?(MISSION==='evac'?'Evac Complete':SECTORS[SEC].name+' Cleared'):why==='vip'?'VIP Lost':'Squad Leader Down';$('eS').innerHTML=win?`<span style="font:700 13px Plex;letter-spacing:.3em;color:#8fa6b2">MISSION GRADE</span><br>${['Fair','Good','Excellent','Flawless'][stars]}`:'';
+  $('eK').textContent='Debrief · '+SECTORS[SEC].code;$('eT').textContent=win?(MISSION==='evac'?'Evac Complete':SECTORS[SEC].name+' Cleared'):why==='vip'?'VIP Lost':'Squad Leader Down';$('eS').innerHTML=win?`<span style="font:700 13px Plex;letter-spacing:.3em;color:#8fa6b2">MISSION GRADE</span><br>${['Fair','Good','Excellent','Flawless'][stars]}`:'';
   $('eStats').innerHTML=`<span>Score</span><b>${G.score.toLocaleString()}</b><span>Aliens Down</span><b>${G.kills}</b><span>Accuracy</span><b>${acc}%</b><span>Time</span><b>${Math.floor(G.time/60)}:${String(Math.floor(G.time%60)).padStart(2,'0')}</b>`;
   let rw='';if(!SHOWCASE){const o=missionRewards(win,why);rw=`<div><span>Supplies</span><b>+${o.sup}</b></div><div><span>Alien Alloys</span><b>+${o.all}</b></div><div><span>Squad Leader XP</span><b>+${o.xp}</b></div>`+
     (o.promo?`<div class="up"><span>Promoted</span><b class="up">${o.promo}</b></div>`:'')+(o.ppromo?`<div class="up"><span>Partner Promoted</span><b class="up">${o.ppromo}</b></div>`:'')+(o.res?`<div class="up"><span>Research Complete</span><b class="up">${o.res}</b></div>`:'')+
@@ -1035,7 +1094,7 @@ function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),0
         if(e.walk){e.walk-=dt;e.c.m.position.x-=dt*0.75;if(Math.random()<dt*2)G.trauma=Math.min(1,G.trauma+0.06);if(e.walk<=0){e.walk=0;play(e.c,'Idle',{fade:0.35})}}}
       if(e.state==='idle'&&e.type==='zombie'){const p=e.c.m.position;
         if(!e.atk){if(e.react>0)e.react-=dt;else{p.x-=e.spd*dt;p.z+=(e.stopZ-p.z)*Math.min(1,dt*0.5)}
-          if(p.x<=e.stopX){p.x=e.stopX;e.atk=1;e.atkT=0.7;play(e.c,'Attack',{fade:0.2});hint('Infected At Your Cover: Shoot Them Off',true,2)}}
+          if(p.x<=e.stopX){p.x=e.stopX;e.atk=1;e.atkT=0.7;play(e.c,'Attack',{fade:0.2});hint('Infected At Cover',true,2)}}
         else{e.atkT-=dt;if(e.atkT<=0){e.atkT=1.8;if(!G.dead&&e.react<=0){hurtHero();snd('punch',{vol:0.8,rate:0.8})}}if(e.react>0)e.react-=dt}}
       if(e.state==='idle'&&e.type!=='zombie'&&!e.melee){e.cd-=dt;if(!e.aiming&&e.cd<=0&&!e.walk&&!CAMS.cine){aimStart(e);e.cd=e.boss?3+Math.random():e.perch?3.6+Math.random():2.6+Math.random()*1.4-G.wave*0.3}
         if(e.aiming){e.aimT-=dt;const m=muzzleOf(e,_mv),to=tgtPos(e),L=e.lz;if(L){_d.copy(to).sub(m);const len=_d.length();_d.normalize();_q.setFromUnitVectors(_u,_d);L.position.copy(m);L.quaternion.copy(_q);const k=1-e.aimT/e.aimT0;L.scale.set(len,1+k*2.5,1+k*2.5);L.material.opacity=0.35+0.65*k*(0.7+0.3*Math.sin(G.time*40))}
@@ -1065,7 +1124,8 @@ async function warmup(){const M=THREE.DefaultLoadingManager;if(M.itemsLoaded<M.i
   const hidden=[];S.traverse(o=>{if(!o.visible){hidden.push(o);o.visible=true}});for(const k of KF)if(!k.s.material.map)k.s.material.map=k.tx.regular;for(const [,L] of POOL)for(const c of L){S.add(c.m);c.m.position.y=-60}
   try{R.compile(S,cam);S.traverse(o=>{const m=o.material;if(!m)return;for(const mm of (Array.isArray(m)?m:[m]))for(const k of ['map','normalMap','roughnessMap','emissiveMap'])if(mm[k])R.initTexture(mm[k])});for(const k in KAT)R.initTexture(KAT[k]);comp.render()}catch(e){}
   for(const o of hidden)o.visible=false;for(const [,L] of POOL)for(const c of L)S.remove(c.m)}
-prewarm(gGrunt,5,1);prewarm(gHeavy,1);await loadX('drone');prewarm(XG.drone,2);placePerch();await warmup();
+prewarm(gGrunt,PHONE?3:5,1);prewarm(gHeavy,1);await loadX('drone');prewarm(XG.drone,PHONE?1:2);placePerch();await warmup();
+R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();loadScr('Restarting Graphics');setTimeout(()=>location.reload(),900)});
 frame();show('title');
 window.__mi={G,enemies,bolts,shootAt,setUp,newGame,scr,spawn,cam,CAMS,HAZ,THREE,hitHaz,get SV(){return SV},LO:()=>LO,throwFrag,BL:()=>BOLTS_LIVE,kBoom,streak,EVAC,get VIP(){return VIP},startWave:i=>{clearField();waveClearT=0;startWave(i)}};window.__ready=true;
 // Showcase mode (#showcase): used by the studio's Game Showcase page. An arcade-style attract demo: the computer pops up,
