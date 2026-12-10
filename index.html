@@ -212,8 +212,15 @@ const key=new THREE.SpotLight(0xe6ecf5,70,30,0.55,0.8,1.5);key.position.set(-2,7
 const fill=new THREE.PointLight(0xa8c4d8,TOUCH?0:8,12,1.6);fill.position.set(5.5,3.5,2.5);if(!TOUCH)S.add(fill);
 // ================= loading =================
 const GL=new GLTFLoader();GL.setMeshoptDecoder(MeshoptDecoder);
-let nDone=0;const nTot=10;const tick=()=>{nDone++;$('lbar').style.width=(nDone/nTot*100)+'%'};
-async function loadAny(p){let g;if(p.endsWith('.glb'))g=await GL.loadAsync(p);else{const txt=await (await fetch(p)).text();g=await new Promise((ok,er)=>GL.parse(txt,'',ok,er))}tick();return g}
+// Loading bar: downloads fill it to 80%, building and graphics warm-up fill the rest; it always creeps so it never looks stuck
+let nDone=0;const nTot=10;const LB={v:0,cap:6,t:null};const lbSet=(v,cap,txt)=>{LB.v=Math.max(LB.v,v);LB.cap=Math.max(cap,LB.v);if(txt)$('ldT').textContent=txt;$('lbar').style.width=LB.v.toFixed(1)+'%'};
+LB.t=setInterval(()=>{if(LB.v<LB.cap-0.5){LB.v+=(LB.cap-LB.v)*0.04;$('lbar').style.width=LB.v.toFixed(1)+'%'}},120);
+lbSet(2,10,'Loading Squad');
+const tick=()=>{nDone++;const f=nDone/nTot;lbSet(f*80,Math.min(80,(nDone+1)/nTot*80),f>0.5?'Loading Street':null)};
+// Compressed copies (meshopt geometry, webp textures; 512-px textures on phones and tablets)
+const OPT=p=>{let m=p.match(/^assets\/(chars|mixamo)\/(hero|swat|alien|marauder|grunt)\.glb$/);if(m&&!(m[1]==='chars'&&!['hero','swat'].includes(m[2]))&&!(m[1]==='mixamo'&&['hero','swat'].includes(m[2])))return 'assets/opt/'+(TOUCH?'m/':'')+m[1]+'_'+m[2]+'.glb';
+  m=p.match(/crumple-zone\/assets\/cars\/dz_(kiri86|md84|urban|fairsw|towtruck)\.json$/);if(m)return 'assets/opt/'+(TOUCH?'m/':'')+'car_'+m[1]+'.glb';return p};
+async function loadAny(p){p=OPT(p);let g;if(p.endsWith('.glb'))g=await GL.loadAsync(p);else{const txt=await (await fetch(p)).text();g=await new Promise((ok,er)=>GL.parse(txt,'',ok,er))}tick();return g}
 function prep(root){root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})}
 async function car(n,{x,z,ry,tilt=0,dirt=0.35,set=SET7}){const g=await loadAny('../crumple-zone/assets/cars/dz_'+n+'.json');const m=g.scene;prep(m);
   m.traverse(o=>{if(o.isMesh&&o.material){const mm=o.material;mm.color&&mm.color.lerp(new THREE.Color(0x3a3f44),dirt);mm.roughness=Math.min(1,(mm.roughness??0.5)+0.2)}});
@@ -1133,7 +1140,7 @@ async function warmup(){const M=THREE.DefaultLoadingManager;if(M.itemsLoaded<M.i
   const hidden=[];S.traverse(o=>{if(!o.visible){hidden.push(o);o.visible=true}});for(const k of KF)if(!k.s.material.map)k.s.material.map=k.tx.regular;for(const [,L] of POOL)for(const c of L){S.add(c.m);c.m.position.y=-60}
   try{R.compile(S,cam);S.traverse(o=>{const m=o.material;if(!m)return;for(const mm of (Array.isArray(m)?m:[m]))for(const k of ['map','normalMap','roughnessMap','emissiveMap'])if(mm[k])R.initTexture(mm[k])});for(const k in KAT)R.initTexture(KAT[k]);comp.render()}catch(e){}
   for(const o of hidden)o.visible=false;for(const [,L] of POOL)for(const c of L)S.remove(c.m)}
-prewarm(gGrunt,PHONE?3:5,1);prewarm(gHeavy,1);await loadX('drone');prewarm(XG.drone,PHONE?1:2);placePerch();await warmup();
+lbSet(82,88,'Readying Enemies');prewarm(gGrunt,PHONE?3:5,1);prewarm(gHeavy,1);await loadX('drone');lbSet(88,98,'Preparing Graphics');await new Promise(r=>setTimeout(r,60));prewarm(XG.drone,PHONE?1:2);placePerch();await warmup();lbSet(100,100);clearInterval(LB.t);
 R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();loadScr('Restarting Graphics');setTimeout(()=>location.reload(),900)});
 frame();show('title');
 window.__mi={G,enemies,bolts,shootAt,setUp,newGame,scr,spawn,cam,CAMS,HAZ,THREE,hitHaz,get SV(){return SV},LO:()=>LO,throwFrag,BL:()=>BOLTS_LIVE,kBoom,streak,EVAC,get VIP(){return VIP},startWave:i=>{clearField();waveClearT=0;startWave(i)}};window.__ready=true;
