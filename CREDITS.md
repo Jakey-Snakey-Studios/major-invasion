@@ -21,3 +21,6 @@
 
 ## Characters And Animation
 - Alien Soldier and Parasite (the Marauder) characters, Pro Rifle Pack and Pro Magic Pack animations: Adobe Mixamo (mixamo.com), used under the Mixamo terms for use inside games.
+
+## Particle Textures
+- Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx2).
