@@ -175,7 +175,7 @@ function buildCity(K){
   for(const sx of [-1,1])for(const sz of [-1,1]){const cx=sx*24,cz=sz*24,apt=sx*sz>0,kit=apt?K.apt:K.fac,K2=apt?APT:FAC,floors=apt?3:2,half=15,top=floors*3+3;
     const sw=new THREE.Mesh(new THREE.BoxGeometry(34,0.18,34),walk);sw.position.set(cx,0.09,cz);sw.receiveShadow=true;STATIC.add(sw);
     const gp=new THREE.Group();S.add(gp);BLDG.push({gp,cx,cz,half,top,fade:1});
-    for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=new THREE.Mesh(new THREE.BoxGeometry(nx?0.3:34.3,0.22,nx?34.3:0.3),curbM);c.position.set(cx+nx*17,0.1,cz+nz*17);STATIC.add(c);face(kit,K2,gp,cx,cz,nx,nz,half,floors,(sx+2)*3+(sz+2))}
+    for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=new THREE.Mesh(new THREE.BoxGeometry(nx?0.3:34.3,0.22,nx?34.3:0.3),curbM);c.position.set(cx+nx*17,0.1,cz+nz*17);STATIC.add(c);if(nx!==sx&&nz!==sz)face(kit,K2,gp,cx,cz,nx,nz,half,floors,(sx+2)*3+(sz+2))}/* only the two faces that look onto the crossroads get the full kit: the back faces are never seen */
     const fill=new THREE.Mesh(new THREE.BoxGeometry(29.2,top-0.2,29.2),fillM);fill.position.set(cx,(top-0.2)/2,cz);gp.add(fill);
     const roof=new THREE.Mesh(new THREE.BoxGeometry(29.4,0.3,29.4),roofM);roof.position.set(cx,top+0.05,cz);roof.receiveShadow=true;gp.add(roof);
     for(let k=0;k<5;k++)place(K.ac,cx+rnd(-11,11),top+0.2,cz+rnd(-11,11),rnd(0,6),1,gp);
@@ -492,7 +492,7 @@ window.__mi={G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt)};
 (async()=>{const KN={apt:'env_modular_urban_apartments_facade',fac:'env_modular_factory_facade',lamp:'env_street_lamp_01',ac:'env_exterior_aircon_unit',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K={};await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
-  for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.material=o.material.clone();ditherable(o.material,b.u)}})}
+  for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
   [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load(OPT('hero2')),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/x/drone.glb')]);
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o});
   P.char=makeChar(gHero,1.86);aimify(P.char);arm(P.char);seatRifle(P.char);readable(P.char,[0.22,0.42,0.5]);S.add(P.char.root);play(P.char,'Idle');
