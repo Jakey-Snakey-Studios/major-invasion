@@ -17,7 +17,7 @@
 - "Alien Invasion Track" by EZduzziteh
 - "Urban Battle" by MintoDog
 - "Intense Fight" by Pro Sensory
-- "Planetary Assault" by vitalezzz (trimmed)
+- "Planetary Assault" by vitalezzz (trimmed; `gritty_assault.mp3` is a darker remix of it: highs rolled off, bass lifted, light saturation)
 
 ## Characters And Animation
 - Alien Soldier and Parasite (the Marauder) characters, Pro Rifle Pack and Pro Magic Pack animations: Adobe Mixamo (mixamo.com), used under the Mixamo terms for use inside games.

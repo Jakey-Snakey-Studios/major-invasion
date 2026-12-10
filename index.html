@@ -167,7 +167,7 @@ const AC=new (window.AudioContext||window.webkitAudioContext)();const master=AC.
 for(const n of ['shot','shot2','ashot','ashot2','boom','sub','hurt','adie','agrunt','splat','squish','ping','punch','swish','beam','static','reload','rack','shell','bigshot','ufo'])
   fetch('sfx/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(d=>BUF[n]=d).catch(()=>{});
 function snd(n,{vol=1,rate=1,det=0.08}={}){const b=BUF[n];if(!b||AC.state!=='running')return;const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=rate*(1+(Math.random()-.5)*det);const g=AC.createGain();g.gain.value=vol;s.connect(g).connect(master);s.start()}
-const music=new Audio('music/urban_battle.mp3');music.loop=true;music.volume=0.35;let musicOn=true;try{musicOn=localStorage.mi2_music!=='0'}catch(e){}
+const music=new Audio('music/gritty_assault.mp3');music.loop=true;music.volume=0.2;let musicOn=true;try{musicOn=localStorage.mi2_music!=='0'}catch(e){}
 function unlock(){if(AC.state!=='running')AC.resume();if(musicOn&&music.paused&&G.state==='play')music.play().catch(()=>{});try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch(e){}}
 // =====================================================================================================
 // LEVEL: one line of play at z = 0. Collision boxes in x/y; 'one' = one-way platform you can jump up through.
@@ -245,7 +245,11 @@ function bake(root,chunk=40){root.updateMatrixWorld(true);const groups=new Map()
 // CHARACTERS
 // =====================================================================================================
 let gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone,KIT={};let RIFLE=null,MUZ=null;
-function makeChar(g,h){const m=SU.clone(g.scene);prep(m);m.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material=o.material.clone()}}});
+function makeChar(g,h){const m=SU.clone(g.scene);prep(m);m.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material=o.material.clone();const q=o.material;
+    // Mixamo skins arrive as blended transparency, which draws them as see-through ghosts: use a cut-out instead
+    if(q.opacity>=0.99){q.transparent=false;q.depthWrite=true;q.alphaTest=0}q.side=THREE.FrontSide;
+    // the FBX-to-glTF step marks skin and cloth as metal, which renders grey with nothing to reflect
+    if(q.metalness!==undefined){q.metalness=Math.min(q.metalness,0.08);q.roughness=Math.max(q.roughness,0.62)}}}});
   const mx=new THREE.AnimationMixer(m);const acts={};for(const a of g.animations)acts[a.name]=mx.clipAction(a);
   // measure in a real pose: a skinned mesh's size is only right once its skeleton has been posed
   const first=acts.Idle||acts.Aim||acts.Walk||Object.values(acts)[0];if(first){first.play();mx.update(0.01)}m.updateMatrixWorld(true);
@@ -254,9 +258,11 @@ function makeChar(g,h){const m=SU.clone(g.scene);prep(m);m.traverse(o=>{if(o.isM
   const mats=[];m.traverse(o=>{if(o.isMesh)mats.push(o.material)});return {root,m,mx,acts,cur:null,mats,h}}
 function play(c,name,{fade=0.15,once=false,ts=1}={}){const a=c.acts[name];if(!a||(c.cur===a&&!once))return;a.reset();a.setEffectiveTimeScale(ts);a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.enabled=true;a.setEffectiveWeight(1);
   if(c.cur&&c.cur!==a)a.crossFadeFrom(c.cur,fade,false);a.play();c.cur=a}
+function playAt(c,name,t0,{fade=0.08,ts=1,once=true}={}){const a=c.acts[name];if(!a)return;a.reset();a.time=t0;a.setEffectiveTimeScale(ts);a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.enabled=true;a.setEffectiveWeight(1);if(c.cur&&c.cur!==a)a.crossFadeFrom(c.cur,fade,false);a.play();c.cur=a}
 function bone(c,re){let h=null;c.m.traverse(o=>{if(!h&&o.isBone&&re.test(o.name))h=o});return h}
 function arm(c){const h=bone(c,/mixamorig:?RightHand$/);if(!h||!RIFLE)return;const r=RIFLE.clone(true);r.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material=o.material.clone();c.mats.push(o.material)}});h.add(r);if(MUZ){c.muz=MUZ.clone();h.add(c.muz)}c.hand=h}
-function flash(c,k){for(const m of c.mats)if(m.emissive){m.emissive.setRGB(k,k*0.9,k*0.8)}}
+function flash(c,k){for(const m of c.mats)if(m.emissive){if(k>0)m.emissive.setRGB(k,k*0.75,k*0.55);else if(c.base)m.emissive.copy(c.base);else m.emissive.setRGB(0,0,0)}}
+function readable(c,r=0.05,g=0.065,b=0.085){c.base=new THREE.Color(r,g,b);for(const m of c.mats)if(m.emissive){m.emissive.copy(c.base);m.emissiveMap=null;m.emissiveIntensity=1;m.needsUpdate=true}}
 // =====================================================================================================
 // FX: one pool of point particles (sparks, blood, smoke, embers), tracer streaks, glow sprites
 // =====================================================================================================
@@ -281,7 +287,8 @@ function fireball(x,y,big=1){for(let i=0;i<24*big;i++){const a=Math.random()*Mat
 const TRM=new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,2.4,1.2),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 const TRB=new THREE.MeshBasicMaterial({color:new THREE.Color(1.2,4,3.2),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 const trGeo=new THREE.PlaneGeometry(1,1);const TR=[];for(let i=0;i<24;i++){const m=new THREE.Mesh(trGeo,TRM);m.visible=false;m.userData.dyn=1;S.add(m);TR.push({m,t:0})}
-function tracer(x0,y0,x1,y1,w=0.05,mat=TRM,life=0.06){const o=TR.find(q=>!q.m.visible)||TR[0];const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);o.m.material=mat;o.m.position.set((x0+x1)/2,(y0+y1)/2,0.05);o.m.rotation.set(0,0,Math.atan2(dy,dx));o.m.scale.set(L,w,1);o.m.visible=true;o.t=life;o.L=life}
+function tracer(x0,y0,x1,y1,w=0.05,mat=TRM){const o=TR.find(q=>!q.m.visible)||TR[0];const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);o.m.material=mat;o.m.rotation.set(0,0,Math.atan2(dy,dx));o.m.visible=true;Object.assign(o,{x0,y0,ux:dx/L,uy:dy/L,L,d:0.3,w,seg:Math.min(2.6,L)});o.m.scale.set(0.01,w,1)}
+function stepTracers(dt){for(const o of TR){if(!o.m.visible)continue;o.d+=170*dt;const head=Math.min(o.d,o.L),tail=Math.max(0,head-o.seg);if(tail>=o.L-0.01){o.m.visible=false;continue}const len=Math.max(0.05,head-tail),mid=(head+tail)/2;o.m.position.set(o.x0+o.ux*mid,o.y0+o.uy*mid,0.05);o.m.scale.set(len,o.w,1)}}
 const MFL=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));MFL.visible=false;MFL.userData.dyn=1;S.add(MFL);
 const muzLight=new THREE.PointLight(0xffb060,0,7,1.8);S.add(muzLight);
 // enemy plasma bolts
@@ -309,26 +316,26 @@ function stepPlayer(dt){if(P.dead>0){P.dead-=dt;if(P.dead<=0)respawn();return}
   // hanging from a ledge: pull up automatically (DNMP had you press up; this keeps the run flowing)
   if(P.hang>0){P.hang-=dt;const k=1-P.hang/0.32;P.x=P.hangX+P.face*0.5*Math.max(0,k-0.4)/0.6;P.y=P.hangY-1.5+1.5*Math.min(1,k*1.25);if(P.hang<=0){P.y=P.hangY;P.ground=true;P.vy=0;P.vx=P.face*2}return}
   const want=(IN.r?1:0)-(IN.l?1:0);P.crouch=IN.d&&P.ground;
-  if(want)P.face=want;const top=P.crouch?RUN*0.42:RUN;const acc=P.ground?ACC_G:ACC_A;
+  if(want)P.face=want;const top=P.crouch?2.0:RUN;const acc=P.ground?ACC_G:ACC_A;
   if(want)P.vx=clamp(P.vx+want*acc*dt,-top,top);else{const f=(P.ground?FRIC:FRIC*0.25)*dt;P.vx=Math.abs(P.vx)<=f?0:P.vx-Math.sign(P.vx)*f}
   if(Math.abs(P.vx)>top)P.vx=Math.sign(P.vx)*Math.max(top,Math.abs(P.vx)-acc*dt);
   // jump: buffered, with coyote time, a double jump, and a short hop if you let go early
-  if(P.buf>0){if(P.ground||P.coyote>0){P.vy=JUMP;P.ground=false;P.coyote=0;P.buf=0;P.jumps=1;snd('swish',{vol:0.25,rate:1.4});play(P.char,'JumpUp',{fade:0.06,once:true,ts:1.6})}
-    else if(P.jumps<2){P.vy=JUMP2;P.buf=0;P.jumps=2;snd('swish',{vol:0.3,rate:1.7});for(let i=0;i<8;i++)PA.add(P.x,P.y+0.2,0,rnd(-2,2),rnd(-2,-.5),rnd(-1,1),rnd(.2,.35),rnd(.1,.2),0.6,.4,1,.85,.8,0);play(P.char,'JumpUp',{fade:0.05,once:true,ts:2})}}
+  if(P.buf>0){if(P.ground||P.coyote>0){P.vy=JUMP;P.ground=false;P.coyote=0;P.buf=0;P.jumps=1;snd('swish',{vol:0.25,rate:1.4});playAt(P.char,'JumpUp',0.33,{fade:0.05,ts:1.1});P.landing=0}
+    else if(P.jumps<2){P.vy=JUMP2;P.buf=0;P.jumps=2;snd('swish',{vol:0.3,rate:1.7});for(let i=0;i<8;i++)PA.add(P.x,P.y+0.2,0,rnd(-2,2),rnd(-2,-.5),rnd(-1,1),rnd(.2,.35),rnd(.1,.2),0.6,.4,1,.85,.8,0);playAt(P.char,'JumpUp',0.3,{fade:0.04,ts:1.4});P.landing=0}}
   if(!IN.jumpHeld&&P.vy>4)P.vy=lerp(P.vy,4,0.25);
   P.vy-=GRAV*dt;if(P.vy<-24)P.vy=-24;
   // move x, then y, against boxes (one-way platforms only stop you falling onto them)
   const h=PH();let nx=P.x+P.vx*dt;let b=solidAt(nx-PW,nx+PW,P.y+0.05,P.y+h);
   if(b){nx=P.vx>0?b.x0-PW-0.001:b.x1+PW+0.001;
     // ledge grab: falling or near the top of a wall, the ledge within reach of your hands
-    if(!P.ground&&P.vy<6&&want&&want===Math.sign(P.vx||want)&&b.y1>P.y+0.45&&b.y1<P.y+2.4&&!solidAt(nx-PW,nx+PW,b.y1+0.05,b.y1+1.9)){P.hang=0.32;P.hangY=b.y1;P.hangX=P.vx>0?b.x0-0.05:b.x1+0.05;P.vx=0;P.vy=0;P.jumps=0;play(P.char,'JumpUp',{fade:0.05,once:true,ts:1.2});snd('punch',{vol:0.25,rate:1.6});P.x=nx;return}
+    if(!P.ground&&P.vy<6&&want&&want===Math.sign(P.vx||want)&&b.y1>P.y+0.45&&b.y1<P.y+2.4&&!solidAt(nx-PW,nx+PW,b.y1+0.05,b.y1+1.9)){P.hang=0.32;P.hangY=b.y1;P.hangX=P.vx>0?b.x0-0.05:b.x1+0.05;P.vx=0;P.vy=0;P.jumps=0;playAt(P.char,'JumpUp',0.2,{fade:0.05,ts:0.9});snd('punch',{vol:0.25,rate:1.6});P.x=nx;return}
     P.vx=0}
   P.x=nx;let ny=P.y+P.vy*dt;const was=P.ground;P.ground=false;
   if(P.vy<=0){for(const c of COL){if(P.x+PW>c.x0&&P.x-PW<c.x1&&P.y>=c.y1-0.02&&ny<=c.y1){if(c.one&&IN.d&&P.buf>0)continue;ny=c.y1;P.vy=0;P.ground=true;break}}
     if(!P.ground)for(const hz of HAZ){if(hz.dead||!hz.solid)continue;const c=hz.box;if(P.x+PW>c.x0&&P.x-PW<c.x1&&P.y>=c.y1-0.02&&ny<=c.y1){ny=c.y1;P.vy=0;P.ground=true;break}}}
   else{const c=solidAt(P.x-PW,P.x+PW,P.y+h,ny+h);if(c){ny=c.y0-h;P.vy=0}}
   P.y=ny;
-  if(P.ground){P.jumps=0;P.coyote=COY;if(!was){P.landT=0.12;if(P.fallV<-14){G.trauma=Math.min(1,G.trauma+0.25);snd('punch',{vol:0.3,rate:0.8});for(let i=0;i<10;i++)PN.add(P.x+rnd(-.4,.4),P.y+0.05,rnd(-.3,.3),rnd(-2,2),rnd(.2,1),rnd(-.5,.5),rnd(.4,.7),rnd(.2,.35),.8,.45,.42,.4,.45,0)}}
+  if(P.ground){P.jumps=0;P.coyote=COY;if(!was){P.landT=0.12;P.landV=P.fallV;if(P.fallV<-14){G.trauma=Math.min(1,G.trauma+0.25);snd('punch',{vol:0.3,rate:0.8});for(let i=0;i<10;i++)PN.add(P.x+rnd(-.4,.4),P.y+0.05,rnd(-.3,.3),rnd(-2,2),rnd(.2,1),rnd(-.5,.5),rnd(.4,.7),rnd(.2,.35),.8,.45,.42,.4,.45,0)}}
     if(findFloor(P.x,P.y+0.1)===P.y&&Math.abs(P.vy)<0.01)P.lastSafe={x:P.x-P.face*0.8,y:P.y}}
   P.fallV=P.vy;
   // drop through a fire-escape landing: down + jump
@@ -346,7 +353,7 @@ function fire(){P.fireCd=0.105;G.shots++;const ox=P.x+P.face*0.7,oy=P.y+(P.crouc
   // ray against walls first
   const dx=tx-ox,dy=ty-oy,L=Math.hypot(dx,dy);let hitL=L;for(let s=0.4;s<L;s+=0.4){const x=ox+dx*s/L,y=oy+dy*s/L;if(solidAt(x-0.02,x+0.02,y-0.02,y+0.02)){hitL=s;break}}
   let hz=null;for(const h of HAZ){if(h.dead)continue;for(let s=0.4;s<hitL;s+=0.3){const x=ox+dx*s/L,y=oy+dy*s/L;if(overlaps(x-0.05,x+0.05,y-0.05,y+0.05,h.hit)){hitL=s;hz=h;break}}}
-  const ex=ox+dx*hitL/L,ey=oy+dy*hitL/L;tracer(ox,oy,ex,ey,0.045);
+  const ex=ox+dx*hitL/L,ey=oy+dy*hitL/L;tracer(ox,oy,ex,ey,0.07);
   MFL.position.set(ox,oy,0.2);MFL.scale.setScalar(rnd(0.6,0.9));MFL.visible=true;MFL.userData.t=0.04;muzLight.position.set(ox,oy,0.6);muzLight.intensity=12;
   snd('shot',{vol:0.32,rate:1.1});P.char.kick=1;G.trauma=Math.min(1,G.trauma+0.035);
   if(hz){hitHaz(hz,ex,ey);return}
@@ -371,10 +378,10 @@ function blowHaz(h){if(h.dead)return;h.dead=true;const big=h.kind==='car';h.o.vi
 // marauder (boss: stalks, throws plasma, leaps)
 const LZM=new THREE.MeshBasicMaterial({color:new THREE.Color(3,0.2,0.15),transparent:true,opacity:0.6,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 function spawn(type,x,y,opt={}){let c,h,hp;
-  if(type==='alien'){c=makeChar(gAlien,2.0);arm(c);h=2.0;hp=4;play(c,'Aim')}
-  else if(type==='zombie'){c=makeChar(gZomb,1.8);h=1.8;hp=3;play(c,'Walk',{ts:rnd(.9,1.2)})}
-  else if(type==='drone'){c=makeDrone();h=0.8;hp=3}
-  else if(type==='boss'){c=makeChar(gMaraud,2.9);h=2.9;hp=60;play(c,'Idle')}
+  if(type==='alien'){c=makeChar(gAlien,2.0);arm(c);readable(c,0.035,0.045,0.06);h=2.0;hp=10;play(c,'Aim')}
+  else if(type==='zombie'){c=makeChar(gZomb,1.8);readable(c,0.03,0.025,0.025);h=1.8;hp=8;play(c,'Walk',{ts:rnd(.9,1.2)})}
+  else if(type==='drone'){c=makeDrone();h=0.8;hp=6}
+  else if(type==='boss'){c=makeChar(gMaraud,2.9);readable(c,0.06,0.05,0.06);h=2.9;hp=150;play(c,'Idle')}
   const e={type,c,x,y,h,hp,max:hp,face:-1,vx:0,vy:0,t:0,cd:rnd(0.8,1.6),aim:0,dead:false,ground:true,state:opt.drop?'drop':'idle',hy:y,ph:Math.random()*6,crouch:false,lz:null,deadT:0};
   if(opt.drop){e.y=y+9;e.vy=-2;play(c,'JumpDown',{once:true})}
   if(type==='alien'){const lz=new THREE.Mesh(trGeo,LZM);lz.visible=false;lz.userData.dyn=1;S.add(lz);e.lz=lz}
@@ -382,12 +389,12 @@ function spawn(type,x,y,opt={}){let c,h,hp;
 function makeDrone(){const m=SU.clone(gDrone.scene);prep(m);const b=new THREE.Box3().setFromObject(m);const s=1.3/(b.max.x-b.min.x);m.scale.setScalar(s);const root=new THREE.Group();root.add(m);
   m.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();if(o.material.color)o.material.color.multiplyScalar(0.55)}});const eye=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff3a2a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));eye.scale.set(0.5,0.5,1);eye.position.set(-0.3,0.1,0.2);root.add(eye);
   const mats=[];m.traverse(o=>{if(o.isMesh)mats.push(o.material)});return {root,m,mx:null,acts:{},mats,h:0.8}}
-function hitEnemy(e,dmg,x,y,head,blastHit){if(e.dead)return;e.hp-=dmg;flash(e.c,0.7);e.flashT=0.06;
+function hitEnemy(e,dmg,x,y,head,blastHit){if(e.dead)return;e.hp-=dmg;flash(e.c,0.3);e.flashT=0.05;
   if(e.type==='drone')sparks(x,y,-P.face,8,[1,.8,.5]);else{blood(x,y,P.face,e.type==='zombie'?'z':'a',head?16:8);if(head)pop(x,y+0.4,'Headshot','#ffd166')}
   if(e.type==='alien'&&e.aim>0&&!blastHit){e.aim=0;e.lz.visible=false;e.cd=Math.max(e.cd,1)}
   if(e.type==='boss'){$('bossI').style.width=Math.max(0,e.hp/e.max*100)+'%';if(!e.roared&&e.hp<e.max/2){e.roared=1;play(e.c,'Roar',{once:true});e.busy=1.6;snd('agrunt',{vol:0.9,rate:0.6});G.trauma=0.6}}
-  else if(e.c.acts.HitF&&!e.busy&&e.hp>0){play(e.c,'HitF',{fade:0.05,once:true});e.busy=0.35}
-  else if(e.c.acts.Hit&&e.hp>0&&!e.busy){play(e.c,'Hit',{fade:0.05,once:true});e.busy=0.4}
+  else{e.hitN=(e.hitN||0)+1;if(e.type!=='drone'&&!blastHit){const nx=e.x+P.face*0.04;if(!solidAt(nx-0.3,nx+0.3,e.y+0.3,e.y+1.5))e.x=nx}
+    const flinch=e.hp>0&&!e.busy&&(head||dmg>=2||e.hitN%4===0);if(flinch&&e.c.acts.HitF){play(e.c,['HitF','HitL','HitR'][e.hitN%3],{fade:0.05,once:true});e.busy=0.3}else if(flinch&&e.c.acts.Hit){play(e.c,'Hit',{fade:0.05,once:true});e.busy=0.35}}
   snd('squish',{vol:0.25,rate:rnd(.9,1.2)});
   if(e.hp<=0)kill(e,head)}
 function kill(e,head){e.dead=true;e.deadT=0;if(e.lz)e.lz.visible=false;G.kills++;const pts={alien:100,zombie:60,drone:120,boss:2000}[e.type];G.score+=pts+(head?50:0);drawScore();pop(e.x,e.y+e.h+0.3,'+'+(pts+(head?50:0)),'#e8eef2');
@@ -425,7 +432,7 @@ function stepBolts(dt){for(let i=BOLTS.length-1;i>=0;i--){const b=BOLTS[i];b.t+=
   const h=PH();let gone=b.t>3||solidAt(x-0.05,x+0.05,y-0.05,y+0.05);
   let hitP=false;if(!gone&&!P.dead&&x>P.x-PW&&x<P.x+PW&&y>P.y&&y<P.y+h){gone=true;hitP=true;hurt(b.dmg)}
   if(gone){sparks(x,y,-Math.sign(b.vx),b.big?16:7,[.4,1,.85]);if(b.big){fireball(x,y,0.6);snd('boom',{vol:0.6,rate:1.2});G.trauma=Math.min(1,G.trauma+0.3);if(!hitP&&Math.hypot(P.x-x,P.y+0.9-y)<1.8)hurt(1)}S.remove(b.s);BOLTS.splice(i,1)}}}
-function hurt(n,fall){if(P.inv>0&&!fall||P.dead>0||G.state!=='play')return;G.hp-=n;P.inv=0.7;drawHP();snd('hurt',{vol:0.6});G.trauma=Math.min(1,G.trauma+0.45);flash(P.char,0.9);setTimeout(()=>flash(P.char,0),90);
+function hurt(n,fall){if(P.inv>0&&!fall||P.dead>0||G.state!=='play')return;G.hp-=n;P.inv=0.7;drawHP();snd('hurt',{vol:0.6});G.trauma=Math.min(1,G.trauma+0.45);for(const m of P.char.mats)if(m.emissive)m.emissive.setRGB(0.55,0.04,0.02);setTimeout(()=>flash(P.char,0),110);
   blood(P.x,P.y+1.3,-P.face,'z',6);if(!fall)play(P.char,'Hit',{fade:0.05,once:true});P.hitAnim=0.3;
   if(G.hp<=0){P.dead=1.6;play(P.char,'Die',{fade:0.1,once:true});msg('Man Down','Back to the last checkpoint',1500)}}
 function respawn(){G.hp=G.maxHp;drawHP();P.x=G.cp.x;P.y=G.cp.y;P.vx=P.vy=0;P.inv=1.5;play(P.char,'Idle',{fade:0.05})}
@@ -456,23 +463,23 @@ let beatI=0;function stepBeats(){while(beatI<BEATS.length&&P.x>=BEATS[beatI].x){
 // CAMERA: a spring that leads where you face, eases up and down with the ground, and swings for the climb
 // =====================================================================================================
 const camP=new THREE.Vector3(2,4,16),camV=new THREE.Vector3(),look=new THREE.Vector3(2,2,0),lookV=new THREE.Vector3();let lead=2.6,camGround=0;
-const _t=new THREE.Vector3(),_l=new THREE.Vector3();
-function stepCam(dt,ix,iy){lead=lerp(lead,G.state==='title'?-4.5:P.face*(Math.abs(P.vx)>1?3.4:2.4),Math.min(1,dt*2.2));if(P.ground||P.hang>0)camGround=lerp(camGround,iy,Math.min(1,dt*4));else if(iy<camGround-1||iy>camGround+3.2)camGround=lerp(camGround,iy,Math.min(1,dt*3));
+const _t=new THREE.Vector3(),_l=new THREE.Vector3();const CZ={yaw:0,dist:12.5,hgt:2.4,lift:1.6};
+function stepCam(dt,ix,iy){lead=lerp(lead,G.state==='title'?-4.5:P.face*(Math.abs(P.vx)>1?3.4:2.4),Math.min(1,dt*2.2));if(P.ground||P.hang>0)camGround=lerp(camGround,iy,Math.min(1,dt*4));else if(iy<camGround-0.8)camGround=lerp(camGround,iy,Math.min(1,dt*4));else if(iy>camGround+1.6)camGround=lerp(camGround,iy-1.6,Math.min(1,dt*5));
   // cinematic swings: a low angle on the street, looking up the fire escape, a wider view on the roofs
-  let yaw=0,dist=15.5,hgt=3.0,lift=1.7;if(ix>66&&ix<88){yaw=-0.22;dist=14;hgt=1.2;lift=2.6}else if(ix>=88){yaw=0.12;dist=17;hgt=3.6;lift=1.6}if(G.locked){dist=19;hgt=4.2;yaw=0;lift=2.2}
-  if(innerWidth/innerHeight<1.5)dist*=1.12;
+  let yaw=0,dist=12.5,hgt=2.4,lift=1.6;if(ix>64&&ix<86){yaw=-0.2;dist=12;hgt=1.0;lift=2.4}else if(ix>=86){yaw=0.1;dist=14;hgt=3.0;lift=1.5}if(G.locked){dist=16;hgt=3.6;yaw=0;lift=2.1}
+  if(innerWidth/innerHeight<1.5)dist*=1.12;const zb=1-Math.exp(-dt*1.6);CZ.yaw=lerp(CZ.yaw,yaw,zb);CZ.dist=lerp(CZ.dist,dist,zb);CZ.hgt=lerp(CZ.hgt,hgt,zb);CZ.lift=lerp(CZ.lift,lift,zb);yaw=CZ.yaw;dist=CZ.dist;hgt=CZ.hgt;lift=CZ.lift;
   _l.set(ix+lead,camGround+lift,0);_t.set(_l.x+Math.sin(yaw)*dist,_l.y+hgt,Math.cos(yaw)*dist);
   camP.lerp(_t,1-Math.exp(-dt*5));look.lerp(_l,1-Math.exp(-dt*7));
   const s=G.trauma*G.trauma,tt=performance.now()/1000;cam.position.set(camP.x+Math.sin(tt*37)*0.25*s,camP.y+Math.sin(tt*41+1)*0.2*s+Math.sin(tt*0.8)*0.04,camP.z);cam.lookAt(look);cam.rotation.z+=Math.sin(tt*29)*0.02*s;G.trauma=Math.max(0,G.trauma-dt*1.4)}
 // =====================================================================================================
 // LIGHT: three real lights follow the hero to the nearest painted lamps (DNMP baked its light; this fakes it)
 // =====================================================================================================
-const RL=[];for(let i=0;i<(PHONE?2:3);i++){const l=new THREE.PointLight(0xffffff,0,10,1.8);S.add(l);RL.push(l)}
+const FILL=new THREE.PointLight(0xdfe8ff,13,15,1.4);S.add(FILL);const RL=[];for(let i=0;i<(PHONE?2:3);i++){const l=new THREE.PointLight(0xffffff,0,10,1.8);S.add(l);RL.push(l)}
 function lightStep(){const src=LSRC.slice().sort((a,b)=>Math.abs(a.p.x-camP.x)-Math.abs(b.p.x-camP.x));for(let i=0;i<RL.length;i++){const s=src[i],l=RL[i];if(!s){l.intensity=0;continue}
   if(l.userData.s!==s){l.userData.s=s;l.position.copy(s.p);l.color.copy(s.col);l.distance=s.dist;l.intensity=0}l.intensity=lerp(l.intensity,s.int*(s.flick?0.85+Math.random()*0.3:1),0.12)}
-  muzLight.intensity*=0.55}
+  muzLight.intensity*=0.55;FILL.position.set(P.x+P.face*3.5,P.y+2.6,4)}
 // moon with a shadow box that follows the hero
-const hemi=new THREE.HemisphereLight(0x4a6a92,0x120e0b,0.42);S.add(hemi);
+const hemi=new THREE.HemisphereLight(0x5a7aa2,0x1a140f,0.6);S.add(hemi);
 const moon=new THREE.DirectionalLight(0xa6c2ff,1.25);moon.castShadow=true;moon.shadow.mapSize.set(PHONE?512:1024,PHONE?512:1024);Object.assign(moon.shadow.camera,{left:-14,right:14,top:10,bottom:-6,near:1,far:70});moon.shadow.bias=-0.0006;moon.shadow.normalBias=0.02;S.add(moon,moon.target);
 // ---------- post: bloom + grade on desktop and iPad, straight render on phones ----------
 let comp=null;if(!PHONE){comp=new EffectComposer(R);comp.addPass(new RenderPass(S,cam));comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),0.55,0.5,0.86));
@@ -541,7 +548,7 @@ async function build(){$('ldT').textContent='Loading Street';
   const stove=place(gStove,10.6,0,-1.2);
   // rooftop clutter: AC units, a water tower, security lights
   for(const [x,y] of [[92,12.6],[108,12.6],[129,10.4],[144,10.4],[160,13.9],[171,13.9],[190,13],[220,13]])place(gAC,x,y,-2.2+((x*7)%3)*0.4,0.2*(x%2));
-  {const wtM=new THREE.MeshStandardMaterial({map:T('Concrete048_c',[3,2],true),color:0x7a5a40,roughness:0.95});const wt=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,3.2,16),wtM);wt.position.set(165,13.9+4.2,-4.6);STATIC.add(wt);
+  {const wtM=new THREE.MeshStandardMaterial({map:T('Concrete048_c',[3,2],true),color:0xb89070,roughness:0.9,emissive:0x1a1210});const wt=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,3.2,16),wtM);wt.position.set(165,13.9+4.2,-4.6);STATIC.add(wt);
     const cone=new THREE.Mesh(new THREE.ConeGeometry(2,1.2,16),wtM);cone.position.set(165,13.9+6.4,-4.6);STATIC.add(cone);const legM=new THREE.MeshStandardMaterial({color:0x2a2a2a,metalness:0.6,roughness:0.6});for(const [dx,dz] of [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.15,2.6,0.15),legM);l.position.set(165+dx,13.9+1.3,-4.6+dz);STATIC.add(l)}}
   // the helipad: painted circle and an H
   {const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.strokeStyle='#d8c27a';g.lineWidth=14;g.beginPath();g.arc(128,128,108,0,Math.PI*2);g.stroke();g.fillStyle='#d8c27a';g.font='900 150px BSS, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('H',128,138);
@@ -569,22 +576,41 @@ async function build(){$('ldT').textContent='Loading Street';
   for(const e of warm){S.remove(e.c.root);if(e.lz)S.remove(e.lz)}EN.length=0;for(const b of BOLTS)S.remove(b.s);BOLTS.length=0;for(const p of PICK)S.remove(p.g);PICK.length=0;
   $('lbarI').style.width='100%'}
 function render(){if(comp)comp.render();else R.render(S,cam)}
+// hero animation, timed from the clips themselves (Mixamo Pro Rifle Pack, measured in Blender):
+//  run 4.44 m/s, sprint 6.66 m/s, crouch walk 1.89 m/s; jump up lifts off at 0.33 s; jump down touches at 0.33 s,
+//  squashes to 0.50 s and recovers by 0.67 s
+function heroAnim(c,dt){const sp=Math.abs(P.vx),cn=c.cur?c.cur.getClip().name:'';
+  if(P.hitAnim>0){P.hitAnim-=dt;return}
+  if(P.dead>0){play(c,'Die',{fade:0.1,once:true});return}
+  if(P.hang>0){if(P.hang<0.15&&cn!=='JumpDown')playAt(c,'JumpDown',0.36,{fade:0.1,ts:1.3});return}
+  if(!P.ground){if(P.vy<0){const fl=findFloor(P.x,P.y+0.1),tt=(P.y-fl)/Math.max(1,-P.vy);
+      // reach for the ground so the feet arrive as we do
+      if(tt<0.3&&cn!=='JumpDown'&&P.y-fl<4){playAt(c,'JumpDown',Math.max(0,0.33-tt),{fade:0.08});P.landing=1}
+      else if(cn==='JumpUp'&&c.cur.time>=c.cur.getClip().duration-0.02||cn!=='JumpUp'&&cn!=='JumpDown')play(c,'JumpLoop',{fade:0.25})}
+    else if(cn!=='JumpUp')play(c,'JumpLoop',{fade:0.2});return}
+  // on the ground: let a hard landing squash, then blend out (moving landings blend out sooner)
+  if(cn==='JumpDown'){const t=c.cur.time;if(!P.landing){P.landing=1}const hard=(P.landV||0)<-12;const end=sp>1?(hard?0.46:0.40):(hard?0.6:0.5);
+    if(t<0.33){c.cur.time=0.33}c.cur.setEffectiveTimeScale(sp>1?1.6:1.15);if(t<end)return}
+  if(P.crouch)play(c,sp>0.3?'CrouchWalk':'Crouch',{fade:0.12,ts:sp>0.3?sp/1.89:1});
+  else if(sp>5.2)play(c,'Sprint',{fade:0.12,ts:Math.max(0.8,sp/6.66)});
+  else if(sp>0.6){play(c,'Run',{fade:0.12});if(c.cur===c.acts.Run)c.cur.setEffectiveTimeScale(Math.max(0.6,sp/4.44))}
+  else play(c,'Idle',{fade:0.15})}
 // =====================================================================================================
 // LOOP: fixed 120 Hz simulation, rendered with the hero interpolated between steps
 // =====================================================================================================
 const STEP=1/120;let acc=0,last=performance.now(),perfT=0,perfN=0;
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.1,(now-last)/1000);last=now;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.1,(now-last)/1000);last=now;if(G.manual)return;tick(dt)}
+function tick(dt){
   if(G.state==='play'){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}acc+=dt;let n=0;while(acc>=STEP&&n<12){P.px=P.x;P.py=P.y;stepPlayer(STEP);acc-=STEP;n++}G.time+=dt;
     stepEnemies(dt);stepBolts(dt);stepFrags(dt);stepPick(dt);stepBeats();
-    perfT+=dt;perfN++;if(perfT>2){if(perfT/perfN>1/45&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR);if(comp)comp.setPixelRatio(PR);fit()}perfT=perfN=0}}
+    if(!G.manual){perfT+=dt;perfN++}if(perfT>2){if(perfT/perfN>1/45&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR);if(comp)comp.setPixelRatio(PR);fit()}perfT=perfN=0}}
   const a=G.state==='play'?acc/STEP:1;const ix=lerp(P.px,P.x,a),iy=lerp(P.py,P.y,a);
   // hero pose
-  const c=P.char;if(c){c.mx.update(dt);let st;if(P.dead>0)st='Die';else if(P.hang>0)st='JumpUp';else if(!P.ground)st=P.vy>2?'JumpUp':'JumpLoop';else if(P.crouch)st=Math.abs(P.vx)>0.4?'CrouchWalk':'Crouch';else if(Math.abs(P.vx)>0.6)st='Run';else st='Idle';
-    if(P.hitAnim>0)P.hitAnim-=dt;else play(c,st,{fade:st==='JumpLoop'?0.2:0.1,ts:st==='Run'?Math.max(0.75,Math.abs(P.vx)/RUN*1.1):1})
-    c.root.position.set(ix,iy,0);c.root.rotation.y=lerp(c.root.rotation.y,P.face>0?Math.PI/2:-Math.PI/2,Math.min(1,dt*18));c.kick=Math.max(0,(c.kick||0)-dt*12);c.m.position.x=-P.face*0.03*c.kick;
+  const c=P.char;if(c){c.mx.update(dt);heroAnim(c,dt)
+    c.root.position.set(ix,iy-(P.landT>0&&(P.landV||0)<-12?Math.sin(P.landT/0.12*Math.PI)*0.06:0),0);c.root.rotation.y=lerp(c.root.rotation.y,P.face>0?Math.PI/2:-Math.PI/2,Math.min(1,dt*18));c.kick=Math.max(0,(c.kick||0)-dt*12);c.m.position.x=-P.face*0.03*c.kick;
     c.root.visible=!(P.inv>0&&P.dead<=0&&Math.floor(G.time*20)%2===0&&P.inv<1.4)}
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}
-  for(const t of TR)if(t.m.visible){t.t-=dt;if(t.t<=0)t.m.visible=false;else t.m.material.opacity=t.t/t.L}
+  stepTracers(dt)
   PA.update(dt);PN.update(dt);
   if(G.state!=='load'){stepCam(dt,ix,iy);moon.position.set(camP.x-14,26,14);moon.target.position.set(look.x,look.y-2,0);lightStep()}
   if(S.userData.ship){S.userData.ship.rotation.y+=dt*0.02}
@@ -593,7 +619,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.1,(now-last)/
 // =====================================================================================================
 (async()=>{try{await build()}catch(e){console.error(e);$('ldT').textContent='Could not load: '+e.message;return}
   G.state='title';reset();P.x=P.px=6;P.face=1;show('title');requestAnimationFrame(frame);window.__ready=true})();
-window.__mi={G,P,IN,EN,COL,HAZ,spawn,cam,S,R,start,stepPlayer,THREE,solidAt,findFloor};
+window.__mi={G,P,IN,EN,COL,HAZ,spawn,cam,S,R,start,stepPlayer,THREE,solidAt,findFloor,tick:dt=>tick(dt),get camP(){return camP}};
 // Showcase mode (#showcase): the studio's Game Showcase page plays an attract demo. The hero runs the level himself.
 if(/showcase/.test(location.hash)){const cap=(t,s='')=>{try{if(parent!==window)parent.postMessage({jssCap:{t,s}},'*')}catch(e){}};
   const go=()=>{if(!window.__ready)return setTimeout(go,300);musicOn=false;start();cap('Run, Jump, Shoot','A side-scroller in the spirit of Duke Nukem: Manhattan Project');let jt=0,said={};
