@@ -153,7 +153,7 @@ const S=new THREE.Scene();
  fragmentShader:`varying vec3 p;void main(){float h=clamp(p.y,-.1,1.);vec3 top=vec3(.02,.04,.08),mid=vec3(.06,.11,.17),hor=vec3(.5,.22,.11);
  vec3 c=mix(hor,mid,smoothstep(0.,.18,h));c=mix(c,top,smoothstep(.18,.6,h));gl_FragColor=vec4(c,1.);}`});const sky=new THREE.Mesh(new THREE.SphereGeometry(500,24,12),m);sky.userData.dyn=1;S.add(sky);S.userData.sky=sky}
 S.fog=new THREE.Fog(0x131b25,26,170);
-const cam=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,0.1,700);
+const cam=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,1,620);
 // ---------- loading ----------
 const TL=new THREE.TextureLoader();const GL=new GLTFLoader();GL.setMeshoptDecoder(MeshoptDecoder);
 let nReq=0,nDone=0;const prog=()=>{$('lbarI').style.width=Math.round(nDone/Math.max(1,nReq)*92)+'%'};
@@ -194,10 +194,10 @@ function piece(g,name,x,y,z,ry=0){const src=g.scene.getObjectByName(name);if(!sr
 // painted light: glow sprite plus a soft pool on the ground; the nearest few also get a real light (see lightStep)
 const LSRC=[];
 function lamp(x,y,z,col,int,dist,pool=true,gs=1.3){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.set(gs,gs,1);sp.position.set(x,y,z);sp.userData.dyn=1;S.add(sp);
-  if(pool){const m=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:glowTex,color:col,transparent:true,opacity:0.22,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,findFloor(x,y)+0.03,0);m.userData.dyn=1;S.add(m)}
+  if(pool){const m=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:glowTex,color:col,transparent:true,opacity:0.22,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));m.rotation.x=-Math.PI/2;m.position.set(x,findFloor(x,y)+0.03,0);m.userData.dyn=1;S.add(m)}
   LSRC.push({p:new THREE.Vector3(x,y-0.2,z+0.4),col:new THREE.Color(col),int,dist})}
 function findFloor(x,y){let best=-3;for(const b of COL)if(!b.one&&x>=b.x0&&x<=b.x1&&b.y1<=y+0.01&&b.y1>best)best=b.y1;return best}
-function litWin(x,y,z,k){if(k>1)return;const m=new THREE.MeshBasicMaterial({color:new THREE.Color([0xffb46a,0x8fc8ff][k]).multiplyScalar(0.5+Math.random()*0.35)});const p=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.4),m);p.position.set(x-1.5,y+1.4,z-0.35);STATIC.add(p)}
+function litWin(x,y,z,k){if(k>1)return;const m=new THREE.MeshBasicMaterial({color:new THREE.Color([0xffb46a,0x8fc8ff][k]).multiplyScalar(0.5+Math.random()*0.35)});const p=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.4),m);p.position.set(x-1.5,y+1.4,z-0.6);STATIC.add(p)}
 function apartment(G,x0,bays,floors,z){const shops=['door_window_small_01','door_centered_large_01','door_window_small_05','door_offset_small_03'];
   for(let b=0;b<bays;b++){const x=x0+(b+1)*3,shop=shops[b%4];piece(G,'wall_'+shop,x,0,z);piece(G,shop,x,0,z);piece(G,'dado_'+shop,x,0,z)||piece(G,'dado_standard_standard_01',x,0,z);
     for(let f=1;f<=floors;f++){const w=['window_centered_double_01','window_centered_small_01','window_centered_double_02'][(b+f)%3];litWin(x,f*3,z,(b*7+f*3)%5);piece(G,'wall_'+w,x,f*3,z);piece(G,w,x,f*3,z)}
@@ -207,11 +207,11 @@ function tower(G,x0,x1,top,kitFloors){const z=1.6,bays=Math.ceil((x1-x0)/3);
       piece(G,'wall_'+w,x,f*3,z);piece(G,w,x,f*3,z)}}
   // the roof deck: concrete, a lip along the front and a parapet at the back
   const W=x1-x0,mid=(x0+x1)/2;const roof=new THREE.Mesh(new THREE.BoxGeometry(W,0.5,9),PBR('Concrete046',[W/4,2.2]));roof.position.set(mid,top-0.25,z-4.5);STATIC.add(roof);
-  const wall=new THREE.Mesh(new THREE.BoxGeometry(W,top-kitFloors*3,0.4),PBR('Concrete034',[W/4,1],{col:0x8a8a8a}));wall.position.set(mid,kitFloors*3+(top-kitFloors*3)/2,z-0.1);STATIC.add(wall);
+  const wh=top-kitFloors*3-0.04;const wall=new THREE.Mesh(new THREE.BoxGeometry(W,wh,0.4),PBR('Concrete034',[W/4,1],{col:0x8a8a8a}));wall.position.set(mid,kitFloors*3+wh/2,z+0.05);STATIC.add(wall);
   const lip=new THREE.Mesh(new THREE.BoxGeometry(W+0.2,0.22,0.5),PBR('Concrete046',[W/2,0.2],{col:0xb0b0b0}));lip.position.set(mid,top+0.05,z-0.05);STATIC.add(lip);
   const par=new THREE.Mesh(new THREE.BoxGeometry(W,0.9,0.35),PBR('Concrete034',[W/3,0.5]));par.position.set(mid,top+0.45,z-8.8);STATIC.add(par);
   // the sides of the tower, seen as the camera passes the gaps
-  for(const sx of [x0,x1]){const s=new THREE.Mesh(new THREE.BoxGeometry(0.4,top,9),PBR('Facade009',[2.4,top/4]));s.position.set(sx+(sx===x0?0.2:-0.2),top/2,z-4.5);STATIC.add(s)}}
+  for(const sx of [x0,x1]){const s=new THREE.Mesh(new THREE.BoxGeometry(0.4,top-0.52,8.9),PBR('Facade009',[2.4,top/4]));s.position.set(sx+(sx===x0?0.2:-0.2),(top-0.52)/2,z-4.55);STATIC.add(s)}}
 // fire escape landings: steel grating with a rail, plus ladders between them
 function landing(a,b,y){const W=b-a,mid=(a+b)/2;const g=new THREE.Mesh(new THREE.BoxGeometry(W,0.12,2.2),PBR('Metal054A',[W/1.2,1.6],{rough:0.5,metal:0.6,col:0x6b6b66}));g.position.set(mid,y-0.06,-0.9);STATIC.add(g);
   const railM=new THREE.MeshStandardMaterial({color:0x2a2c2c,roughness:0.6,metalness:0.7});
@@ -290,7 +290,7 @@ const trGeo=new THREE.PlaneGeometry(1,1);const TR=[];for(let i=0;i<24;i++){const
 function tracer(x0,y0,x1,y1,w=0.05,mat=TRM){const o=TR.find(q=>!q.m.visible)||TR[0];const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);o.m.material=mat;o.m.rotation.set(0,0,Math.atan2(dy,dx));o.m.visible=true;Object.assign(o,{x0,y0,ux:dx/L,uy:dy/L,L,d:0.3,w,seg:Math.min(2.6,L)});o.m.scale.set(0.01,w,1)}
 function stepTracers(dt){for(const o of TR){if(!o.m.visible)continue;o.d+=170*dt;const head=Math.min(o.d,o.L),tail=Math.max(0,head-o.seg);if(tail>=o.L-0.01){o.m.visible=false;continue}const len=Math.max(0.05,head-tail),mid=(head+tail)/2;o.m.position.set(o.x0+o.ux*mid,o.y0+o.uy*mid,0.05);o.m.scale.set(len,o.w,1)}}
 const MFL=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));MFL.visible=false;MFL.userData.dyn=1;S.add(MFL);
-const muzLight=new THREE.PointLight(0xffb060,0,7,1.8);S.add(muzLight);
+const muzLight=new THREE.PointLight(0xffb060,0,4.5,2);S.add(muzLight);
 // enemy plasma bolts
 const BOLTS=[];const boltMat=new THREE.SpriteMaterial({map:glowTex,color:new THREE.Color(1.2,4,3.4),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 function bolt(x,y,vx,vy,dmg=1,big=false){const s=new THREE.Sprite(boltMat);s.scale.set(big?0.9:0.55,big?0.6:0.32,1);s.position.set(x,y,0.05);s.userData.dyn=1;S.add(s);BOLTS.push({s,vx,vy,dmg,t:0,big,grav:big?9:0})}
@@ -354,7 +354,7 @@ function fire(){P.fireCd=0.105;G.shots++;const ox=P.x+P.face*0.7,oy=P.y+(P.crouc
   const dx=tx-ox,dy=ty-oy,L=Math.hypot(dx,dy);let hitL=L;for(let s=0.4;s<L;s+=0.4){const x=ox+dx*s/L,y=oy+dy*s/L;if(solidAt(x-0.02,x+0.02,y-0.02,y+0.02)){hitL=s;break}}
   let hz=null;for(const h of HAZ){if(h.dead)continue;for(let s=0.4;s<hitL;s+=0.3){const x=ox+dx*s/L,y=oy+dy*s/L;if(overlaps(x-0.05,x+0.05,y-0.05,y+0.05,h.hit)){hitL=s;hz=h;break}}}
   const ex=ox+dx*hitL/L,ey=oy+dy*hitL/L;tracer(ox,oy,ex,ey,0.07);
-  MFL.position.set(ox,oy,0.2);MFL.scale.setScalar(rnd(0.6,0.9));MFL.visible=true;MFL.userData.t=0.04;muzLight.position.set(ox,oy,0.6);muzLight.intensity=12;
+  MFL.position.set(ox,oy,0.2);MFL.scale.setScalar(rnd(0.6,0.9));MFL.visible=true;MFL.userData.t=0.04;muzLight.position.set(ox,oy,0.6);muzLight.intensity=Math.max(muzLight.intensity,3.5);
   snd('shot',{vol:0.32,rate:1.1});P.char.kick=1;G.trauma=Math.min(1,G.trauma+0.035);
   if(hz){hitHaz(hz,ex,ey);return}
   if(t&&hitL>=L-0.01){G.hits++;const head=ty>t.y+t.h*0.8;hitEnemy(t,head?3:1,ex,ey,head)}else sparks(ex,ey,-P.face,5)}
@@ -477,7 +477,7 @@ function stepCam(dt,ix,iy){lead=lerp(lead,G.state==='title'?-4.5:P.face*(Math.ab
 const FILL=new THREE.PointLight(0xdfe8ff,13,15,1.4);S.add(FILL);const RL=[];for(let i=0;i<(PHONE?2:3);i++){const l=new THREE.PointLight(0xffffff,0,10,1.8);S.add(l);RL.push(l)}
 function lightStep(){const src=LSRC.slice().sort((a,b)=>Math.abs(a.p.x-camP.x)-Math.abs(b.p.x-camP.x));for(let i=0;i<RL.length;i++){const s=src[i],l=RL[i];if(!s){l.intensity=0;continue}
   if(l.userData.s!==s){l.userData.s=s;l.position.copy(s.p);l.color.copy(s.col);l.distance=s.dist;l.intensity=0}l.intensity=lerp(l.intensity,s.int*(s.flick?0.85+Math.random()*0.3:1),0.12)}
-  muzLight.intensity*=0.55;FILL.position.set(P.x+P.face*3.5,P.y+2.6,4)}
+  muzLight.intensity*=0.7;FILL.position.set(P.x+P.face*3.5,P.y+2.6,4)}
 // moon with a shadow box that follows the hero
 const hemi=new THREE.HemisphereLight(0x5a7aa2,0x1a140f,0.6);S.add(hemi);
 const moon=new THREE.DirectionalLight(0xa6c2ff,1.25);moon.castShadow=true;moon.shadow.mapSize.set(PHONE?512:1024,PHONE?512:1024);Object.assign(moon.shadow.camera,{left:-14,right:14,top:10,bottom:-6,near:1,far:70});moon.shadow.bias=-0.0006;moon.shadow.normalBias=0.02;S.add(moon,moon.target);
@@ -528,11 +528,11 @@ async function build(){$('ldT').textContent='Loading Street';
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o;if(o.name==='Muzzle')MUZ=o});
   $('ldT').textContent='Building The Street';await new Promise(r=>setTimeout(r,30));
   // ground: sidewalk under the play line, curb, wet street in front, alley floor far below the roofs
-  const walk=new THREE.Mesh(new THREE.BoxGeometry(118,0.16,3.6),PBR('PavingStones142',[59,1.8]));walk.position.set(25,-0.08,-0.6);STATIC.add(walk);
-  const curb=new THREE.Mesh(new THREE.BoxGeometry(118,0.18,0.3),PBR('Concrete046',[59,0.15]));curb.position.set(25,-0.09,1.25);STATIC.add(curb);
+  const walk=new THREE.Mesh(new THREE.BoxGeometry(118,0.16,3.5),PBR('PavingStones142',[59,1.75]));walk.position.set(25,-0.08,-0.65);STATIC.add(walk);
+  const curb=new THREE.Mesh(new THREE.BoxGeometry(118,0.21,0.3),PBR('Concrete046',[59,0.15]));curb.position.set(25,-0.075,1.25);STATIC.add(curb);
   {const g=new THREE.Mesh(new THREE.PlaneGeometry(700,420),new THREE.MeshStandardMaterial({map:T('Asphalt031_c',[120,70],true),color:0x3a3a3a,roughness:0.9}));g.rotation.x=-Math.PI/2;g.position.set(100,-0.3,-200);g.castShadow=false;STATIC.add(g)}
   const road=new THREE.Mesh(new THREE.PlaneGeometry(300,14),PBR('Asphalt031',[75,3.5],{rough:0.35}));road.rotation.x=-Math.PI/2;road.position.set(100,-0.17,8.4);STATIC.add(road);
-  const lines=new THREE.Mesh(new THREE.PlaneGeometry(300,0.4),new THREE.MeshStandardMaterial({map:T('RoadLines003_c',[60,1],true),transparent:true,depthWrite:false,roughness:0.6}));lines.rotation.x=-Math.PI/2;lines.position.set(100,-0.16,7.5);lines.castShadow=false;STATIC.add(lines);
+  const lines=new THREE.Mesh(new THREE.PlaneGeometry(300,0.4),new THREE.MeshStandardMaterial({map:T('RoadLines003_c',[60,1],true),transparent:true,depthWrite:false,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));lines.rotation.x=-Math.PI/2;lines.position.set(100,-0.16,7.5);lines.castShadow=false;STATIC.add(lines);
   // buildings: apartments along the street, the first tower where the climb starts, then the roofs
   apartment(gApt,-30,38,3,ZB);
   // backs of the city behind the rooftops
@@ -552,7 +552,7 @@ async function build(){$('ldT').textContent='Loading Street';
     const cone=new THREE.Mesh(new THREE.ConeGeometry(2,1.2,16),wtM);cone.position.set(165,13.9+6.4,-4.6);STATIC.add(cone);const legM=new THREE.MeshStandardMaterial({color:0x2a2a2a,metalness:0.6,roughness:0.6});for(const [dx,dz] of [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.15,2.6,0.15),legM);l.position.set(165+dx,13.9+1.3,-4.6+dz);STATIC.add(l)}}
   // the helipad: painted circle and an H
   {const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.strokeStyle='#d8c27a';g.lineWidth=14;g.beginPath();g.arc(128,128,108,0,Math.PI*2);g.stroke();g.fillStyle='#d8c27a';g.font='900 150px BSS, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('H',128,138);
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,roughness:0.8}));m.rotation.x=-Math.PI/2;m.position.set(204,13.02,-3.4);m.castShadow=false;STATIC.add(m)}
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,roughness:0.8,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.position.set(204,13.02,-3.4);m.castShadow=false;STATIC.add(m)}
   // explosive barrels and the parked car
   const barrelTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const g=c.getContext('2d');g.fillStyle='#7d1712';g.fillRect(0,0,128,64);g.fillStyle='#d8a618';g.fillRect(0,25,128,13);g.fillStyle='#111';for(let x=-15;x<128;x+=13){g.beginPath();g.moveTo(x,38);g.lineTo(x+6,38);g.lineTo(x+13,25);g.lineTo(x+7,25);g.fill()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
   const bm=new THREE.MeshStandardMaterial({map:barrelTex,roughness:0.55,metalness:0.35});const bg=new THREE.CylinderGeometry(0.34,0.34,0.95,12);
@@ -608,11 +608,12 @@ function tick(dt){
   // hero pose
   const c=P.char;if(c){c.mx.update(dt);heroAnim(c,dt)
     c.root.position.set(ix,iy-(P.landT>0&&(P.landV||0)<-12?Math.sin(P.landT/0.12*Math.PI)*0.06:0),0);c.root.rotation.y=lerp(c.root.rotation.y,P.face>0?Math.PI/2:-Math.PI/2,Math.min(1,dt*18));c.kick=Math.max(0,(c.kick||0)-dt*12);c.m.position.x=-P.face*0.03*c.kick;
-    c.root.visible=!(P.inv>0&&P.dead<=0&&Math.floor(G.time*20)%2===0&&P.inv<1.4)}
+    // while you can't be hurt: a soft red pulse (not the old arcade blink, which reads as flicker)
+    if(P.inv>0&&P.dead<=0){const k=0.12+0.1*Math.sin(G.time*14);for(const m of c.mats)if(m.emissive)m.emissive.setRGB(k,k*0.15,k*0.1);c.pulse=1}else if(c.pulse){c.pulse=0;flash(c,0)}}
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}
   stepTracers(dt)
   PA.update(dt);PN.update(dt);
-  if(G.state!=='load'){stepCam(dt,ix,iy);moon.position.set(camP.x-14,26,14);moon.target.position.set(look.x,look.y-2,0);lightStep()}
+  if(G.state!=='load'){stepCam(dt,ix,iy);{const tx=(28/(PHONE?512:1024));const sx=Math.round(look.x/tx)*tx,sy=Math.round((look.y-2)/tx)*tx;moon.position.set(sx-14,sy+28,14);moon.target.position.set(sx,sy,0)}lightStep()}
   if(S.userData.ship){S.userData.ship.rotation.y+=dt*0.02}
   if(G.state==='paused'||G.state==='end'){if((frame.k=(frame.k||0)+1)%2)return}
   render()}
