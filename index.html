@@ -233,7 +233,10 @@ function skyline(){const winT=[0,1,2,3].map(i=>windowTex(i*97+5));const facs=['F
   ship.position.set(140,78,-190);ship.rotation.x=0.08;ship.traverse(o=>o.userData.dyn=1);S.add(ship);S.userData.ship=ship}
 // bake: merge the static kit into one mesh per material per 40 m stretch (hundreds of pieces become a few dozen draws)
 function bake(root,chunk=40){root.updateMatrixWorld(true);const groups=new Map(),drop=[];
-  root.traverse(o=>{if(!o.isMesh||o.userData.dyn||Array.isArray(o.material))return;const g0=o.geometry;const c=new THREE.Vector3();g0.computeBoundingBox();g0.boundingBox.getCenter(c).applyMatrix4(o.matrixWorld);
+  root.traverse(o=>{if(!o.isMesh||o.userData.dyn||Array.isArray(o.material))return;
+    // facade kits lay trim and details flat on the plaster wall: pull them forward in depth so the two never fight (z-fighting flicker)
+    if(/trim|object|detail|frame|sign/i.test(o.material.name)&&!o.material.polygonOffset){o.material.polygonOffset=true;o.material.polygonOffsetFactor=-1;o.material.polygonOffsetUnits=-4}
+    const g0=o.geometry;const c=new THREE.Vector3();g0.computeBoundingBox();g0.boundingBox.getCenter(c).applyMatrix4(o.matrixWorld);
     let g=new THREE.BufferGeometry();for(const k of ['position','normal','uv']){const a=g0.attributes[k];if(!a)continue;const n=a.count,sz=a.itemSize,f=new Float32Array(n*sz);for(let i=0;i<n;i++){f[i*sz]=a.getX(i);if(sz>1)f[i*sz+1]=a.getY(i);if(sz>2)f[i*sz+2]=a.getZ(i)}g.setAttribute(k,new THREE.BufferAttribute(f,sz))}
     if(g0.index)g.setIndex(Array.from(g0.index.array));g.applyMatrix4(o.matrixWorld);if(g.index)g=g.toNonIndexed();
     if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));if(!g.attributes.normal)g.computeVertexNormals();
@@ -476,7 +479,7 @@ function stepCam(dt,ix,iy){lead=lerp(lead,G.state==='title'?-4.5:P.face*(Math.ab
 // =====================================================================================================
 const FILL=new THREE.PointLight(0xdfe8ff,13,15,1.4);S.add(FILL);const RL=[];for(let i=0;i<(PHONE?2:3);i++){const l=new THREE.PointLight(0xffffff,0,10,1.8);S.add(l);RL.push(l)}
 function lightStep(){const src=LSRC.slice().sort((a,b)=>Math.abs(a.p.x-camP.x)-Math.abs(b.p.x-camP.x));for(let i=0;i<RL.length;i++){const s=src[i],l=RL[i];if(!s){l.intensity=0;continue}
-  if(l.userData.s!==s){l.userData.s=s;l.position.copy(s.p);l.color.copy(s.col);l.distance=s.dist;l.intensity=0}l.intensity=lerp(l.intensity,s.int*(s.flick?0.85+Math.random()*0.3:1),0.12)}
+  if(l.userData.s!==s){l.userData.s=s;l.position.copy(s.p);l.color.copy(s.col);l.distance=s.dist;l.intensity=0}if(s.flick)s.fv=lerp(s.fv??1,0.86+Math.random()*0.28,0.06);l.intensity=lerp(l.intensity,s.int*(s.flick?s.fv:1),0.12)}
   muzLight.intensity*=0.7;FILL.position.set(P.x+P.face*3.5,P.y+2.6,4)}
 // moon with a shadow box that follows the hero
 const hemi=new THREE.HemisphereLight(0x5a7aa2,0x1a140f,0.6);S.add(hemi);
@@ -528,9 +531,9 @@ async function build(){$('ldT').textContent='Loading Street';
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o;if(o.name==='Muzzle')MUZ=o});
   $('ldT').textContent='Building The Street';await new Promise(r=>setTimeout(r,30));
   // ground: sidewalk under the play line, curb, wet street in front, alley floor far below the roofs
-  const walk=new THREE.Mesh(new THREE.BoxGeometry(118,0.16,3.5),PBR('PavingStones142',[59,1.75]));walk.position.set(25,-0.08,-0.65);STATIC.add(walk);
+  const walk=new THREE.Mesh(new THREE.BoxGeometry(118,0.16,3.3),PBR('PavingStones142',[59,1.65]));walk.position.set(25,-0.072,-0.55);STATIC.add(walk);
   const curb=new THREE.Mesh(new THREE.BoxGeometry(118,0.21,0.3),PBR('Concrete046',[59,0.15]));curb.position.set(25,-0.075,1.25);STATIC.add(curb);
-  {const g=new THREE.Mesh(new THREE.PlaneGeometry(700,420),new THREE.MeshStandardMaterial({map:T('Asphalt031_c',[120,70],true),color:0x3a3a3a,roughness:0.9}));g.rotation.x=-Math.PI/2;g.position.set(100,-0.3,-200);g.castShadow=false;STATIC.add(g)}
+  {const g=new THREE.Mesh(new THREE.PlaneGeometry(700,420),new THREE.MeshStandardMaterial({map:T('Asphalt031_c',[120,70],true),color:0x3a3a3a,roughness:0.9}));g.rotation.x=-Math.PI/2;g.position.set(100,-0.6,-212.6);g.castShadow=false;STATIC.add(g)}
   const road=new THREE.Mesh(new THREE.PlaneGeometry(300,14),PBR('Asphalt031',[75,3.5],{rough:0.35}));road.rotation.x=-Math.PI/2;road.position.set(100,-0.17,8.4);STATIC.add(road);
   const lines=new THREE.Mesh(new THREE.PlaneGeometry(300,0.4),new THREE.MeshStandardMaterial({map:T('RoadLines003_c',[60,1],true),transparent:true,depthWrite:false,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));lines.rotation.x=-Math.PI/2;lines.position.set(100,-0.16,7.5);lines.castShadow=false;STATIC.add(lines);
   // buildings: apartments along the street, the first tower where the climb starts, then the roofs
