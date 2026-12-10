@@ -820,7 +820,7 @@ const evWon = (t, i) => (S.ev[evKey(t, EVENTS[t][i][4] ? 'boss' : i)] === 1);
 const KEY = 'mi_drive1';
 // retired cars: refund their price once and move the driver to a car that is still in the game
 function retire() { for (const i of CARS.keys()) if (CARS[i].off) { if (S.owned[i] && i) { S.owned[i] = 0; S.money += CARS[i].price } if (S.car === i) S.car = 0; if (S.arcSel === i) S.arcSel = 0 } }
-const def0 = () => ({money:2500,car:0,owned:CARS.map(() => 1),up:CARS.map(up0),cos:CARS.map((_, i) => cos0(i)),gun:'mg',gunOwn:['mg'],wOwn:[],wLv:{},uLook:{},wLook:{},lo:{},tier:0,ev:{},best:{},
+const def0 = () => ({money:2500,car:0,owned:CARS.map((_, i) => i ? 0 : 1),up:CARS.map(up0),cos:CARS.map((_, i) => cos0(i)),gun:'mg',gunOwn:['mg'],wOwn:[],wLv:{},uLook:{},wLook:{},lo:{},tier:0,ev:{},best:{},
  st:{matches:0,wins:0,wrecks:0,dmg:0,wave:0},q:{mode:'brawl',arena:0,n:5,diff:1},
  set:{sound:1,music:1,voice:1,cam:1,shake:1,q:0,aim:1,fps:0,swap:0,phys:0,camv:1,auto:0,afH:1,afR:1,afB:1,camZ:1,camH:0,steer:1,bsz:1,rpm:1,rpmC:0,rpmM:6,gears:5,wx:0},arc:{},aq:{mode:'brawl',arena:0,n:5,diff:1},sv:CARS.map(sv0),ff:CARS.map(() => 0)});
 let S = def0();
@@ -3696,15 +3696,16 @@ function thumbStep() { if (!thumbQ.length || !(garOn || arcOn)) return; const cv
 async function bootLoad() {
  const nap = () => new Promise(r => setTimeout(r, 0)), t0 = performance.now(), lg = m => console.log('boot', m, ((performance.now() - t0) / 1000).toFixed(1) + 's');
  showLoad(.04, 'Loading weapons and parts', true); await W3.loadParts(); lg('parts');
- showLoad(.12, 'Loading skies', true); for (const n of new Set([...Object.values(ENVOF), 'night', 'sunset', 'city'])) { await envPre(n); await nap() } lg('skies');
- for (const a of ARENAS) { const im = new Image(); im.src = `shots/${a.id}.jpg` }
- const keep = [...new Set([S.car, S.arcSel ?? S.car, ...IDS.slice(0, 15), ...IDS.filter(i => S.owned[i])])], N = keep.length;
+ showLoad(.12, 'Loading skies', true); for (const n of INV.on ? ['night'] : new Set([...Object.values(ENVOF), 'night', 'sunset', 'city'])) { await envPre(n); await nap() } lg('skies');
+ if (!INV.on) for (const a of ARENAS) { const im = new Image(); im.src = `shots/${a.id}.jpg` }
+ /* Major Invasion: the iPad mini is the target. Only your own car loads at boot (no garage thumbnails, no demo arena behind the menu, no fleet streaming); the rest load when picked */
+ const keep = INV.on ? [S.car] : [...new Set([S.car, S.arcSel ?? S.car, ...IDS.slice(0, 15), ...IDS.filter(i => S.owned[i])])], N = keep.length;
  for (let j = 0; j < N; j++) { const k = keep[j]; showLoad(.2 + .6 * j / N, `Loading cars ${j + 1} of ${N}`, true);
-  try { await W3.loadCar(CARS[k].name); thumbMake(k, gObj(k)); thumbMake(k, aObj(k)) } catch (e) {} await nap() }
+  try { await W3.loadCar(CARS[k].name); if (!INV.on) { thumbMake(k, gObj(k)); thumbMake(k, aObj(k)) } } catch (e) {} await nap() }
  lg('cars');
- showLoad(.85, 'Building the arena', true); try { await demo() } catch (e) {} lg('arena');
+ if (!INV.on) { showLoad(.85, 'Building the arena', true); try { await demo() } catch (e) {} lg('arena') }
  showLoad(1, 'Ready', true); try { RD.compile(SC, CAM) } catch (e) {} BOOT = 0; if (W3.autoSleep && !garOn && !arcOn) W3.sleep();   // tablets: let go of the thumbnail renderer's cars before play starts
- bgCars(IDS.filter(i => !keep.includes(i))) }
+ if (!INV.on) bgCars(IDS.filter(i => !keep.includes(i))); else if (W3.autoSleep) W3.sleep() }
 // the rest of the fleet: one car at a time while on the menus, never during a real match; keep the thumbnails, drop the models
 function bgCars(list) { if (!list.length) { if (W3.autoSleep && !garOn && !arcOn) W3.sleep(); return } if (G && !G.demo) return setTimeout(() => bgCars(list), 3000);
  const k = list.shift(); W3.loadCar(CARS[k].name).then(() => { thumbMake(k, gObj(k)); thumbMake(k, aObj(k)); if (k !== S.car && !S.owned[k]) W3.drop(CARS[k].name) }).catch(() => {}).finally(() => setTimeout(() => bgCars(list), 120)) }
@@ -4175,7 +4176,7 @@ function invMenu() { G && clearMatch && 0; hideAll(); $('hud').classList.add('hi
   <div class="ig">${INV_CARS.map(([c, i]) => `<button class="ic ${i === S.car ? 'on' : ''}" data-i="${i}"><i style="background:${c.col}"></i><b>${c.name}</b><small>Speed ${bar(c.spd, 320, 420)} Armour ${bar(c.hp, 70, 260)}</small></button>`).join('')}</div>
   <div class="if"><button class="btn feat" id="invGo">Roll Out</button></div>`;
  el.classList.remove('hide'); music('menu');
- el.querySelectorAll('.ic').forEach(b => b.onclick = () => { sfx.click(); S.car = +b.dataset.i; S.owned[S.car] = 1; save(); el.querySelectorAll('.ic').forEach(x => x.classList.toggle('on', x === b)) });
+ el.querySelectorAll('.ic').forEach(b => b.onclick = () => { sfx.click(); S.car = +b.dataset.i; save(); el.querySelectorAll('.ic').forEach(x => x.classList.toggle('on', x === b)) });
  $('invGo').onclick = () => { sfx.click(); audio(true); invGo() } }
 async function invGo() { const m = $('invM'); if (m) m.classList.add('hide'); INV.on = true; await startCity(3) }
 
