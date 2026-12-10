@@ -412,7 +412,7 @@ function hitEnemy(e,dmg,x,y,head,blastHit){if(e.dead)return;e.hp-=dmg;const now=
     const flinch=e.hp>0&&!e.busy&&(head||dmg>=2||e.hitN%4===0);if(flinch&&e.c.acts.HitF){play(e.c,['HitF','HitL','HitR'][e.hitN%3],{fade:0.04,once:true,ts:1.6});e.busy=0.2}else if(flinch&&e.c.acts.Hit){play(e.c,'Hit',{fade:0.04,once:true,ts:1.6});e.busy=0.22}}
   snd('squish',{vol:0.25,rate:rnd(.9,1.2)});
   if(e.hp<=0)kill(e,head)}
-function kill(e,head){e.dead=true;e.deadT=0;if(e.lz)e.lz.visible=false;G.kills++;const pts={alien:100,zombie:60,drone:120,boss:2000}[e.type];G.score+=pts+(head?50:0);drawScore();pop(e.x,e.y+e.h+0.3,'+'+(pts+(head?50:0)),'#e8eef2');
+function kill(e,head){e.dead=true;e.deadT=0;G.hitStop=Math.max(G.hitStop||0,head?0.06:0.04);G.trauma=Math.min(1,G.trauma+0.12);/* a beat of hit-stop and a camera jolt on every kill: weight without slowing the gun */if(e.lz)e.lz.visible=false;G.kills++;const pts={alien:100,zombie:60,drone:120,boss:2000}[e.type];G.score+=pts+(head?50:0);drawScore();pop(e.x,e.y+e.h+0.3,'+'+(pts+(head?50:0)),'#e8eef2');
   if(e.type==='drone'){fireball(e.x,e.y,0.6);snd('boom',{vol:0.6,rate:1.3});e.vy=2}
   else{snd(e.type==='zombie'?'splat':'adie',{vol:0.5});const d=e.c.acts[head?'DieHead':'DieF']||e.c.acts.DieF||e.c.acts.Death||e.c.acts.DieB;if(d)play(e.c,d.getClip().name,{fade:0.05,once:true,ts:1.5})}
   if(e.type==='boss'){G.locked=false;$('boss').style.display='none';fireball(e.x,e.y+1.5,1.6);G.trauma=1;snd('boom',{vol:1});setTimeout(()=>win(),2200)}
