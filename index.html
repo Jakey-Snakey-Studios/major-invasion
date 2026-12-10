@@ -291,7 +291,7 @@ const TRM=new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,2.4,1.2),transp
 const TRB=new THREE.MeshBasicMaterial({color:new THREE.Color(1.2,4,3.2),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 const trGeo=new THREE.PlaneGeometry(1,1);const TR=[];for(let i=0;i<24;i++){const m=new THREE.Mesh(trGeo,TRM);m.visible=false;m.userData.dyn=1;S.add(m);TR.push({m,t:0})}
 function tracer(x0,y0,x1,y1,w=0.05,mat=TRM){const o=TR.find(q=>!q.m.visible)||TR[0];const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy);o.m.material=mat;o.m.rotation.set(0,0,Math.atan2(dy,dx));o.m.visible=true;Object.assign(o,{x0,y0,ux:dx/L,uy:dy/L,L,d:0.3,w,seg:Math.min(2.6,L)});o.m.scale.set(0.01,w,1)}
-function stepTracers(dt){for(const o of TR){if(!o.m.visible)continue;o.d+=170*dt;const head=Math.min(o.d,o.L),tail=Math.max(0,head-o.seg);if(tail>=o.L-0.01){o.m.visible=false;continue}const len=Math.max(0.05,head-tail),mid=(head+tail)/2;o.m.position.set(o.x0+o.ux*mid,o.y0+o.uy*mid,0.05);o.m.scale.set(len,o.w,1)}}
+function stepTracers(dt){for(const o of TR){if(!o.m.visible)continue;o.d+=170*dt;const head=Math.min(o.d,o.L),tail=Math.max(0,o.d-o.seg);if(tail>=o.L-0.01){o.m.visible=false;continue}const len=Math.max(0.05,head-tail),mid=(head+tail)/2;o.m.position.set(o.x0+o.ux*mid,o.y0+o.uy*mid,0.05);o.m.scale.set(len,o.w,1)}}
 const MFL=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));MFL.visible=false;MFL.userData.dyn=1;S.add(MFL);
 const muzLight=new THREE.PointLight(0xffb060,0,4.5,2);S.add(muzLight);
 // enemy plasma bolts
@@ -518,7 +518,7 @@ function reset(){for(const e of EN){S.remove(e.c.root);if(e.lz)S.remove(e.lz)}EN
   for(const h of HAZ){h.dead=false;h.hp=h.kind==='barrel'?2:8;h.o.visible=true;if(h.kind==='car'){h.solid=true;h.o.traverse(o=>{if(o.isMesh&&o.userData.m0)o.material=o.userData.m0})}}
   beatI=0;G.locked=false;G.boss=null;$('boss').style.display='none';Object.assign(G,{score:0,kills:0,shots:0,hits:0,time:0,hp:10,frags:2,cp:{x:2,y:0}});Object.assign(P,{x:2,y:0,vx:0,vy:0,face:1,dead:0,hang:0,inv:0,crouch:false});drawHP();drawScore();$('gN').textContent=G.frags;
   for(const p of [[14,1],[33,1],[52,1]])pickup('health',p[0],p[1]);pickup('frag',90,13);pickup('health',140,11);pickup('frag',176,14);pickup('health',190,13.5)}
-function start(){reset();G.state='play';show(null);msg('Hollis Street','Clear the block · Reach the helipad',2200);if(musicOn)music.play().catch(()=>{});play(P.char,'Idle',{fade:0.01})}
+function start(){reset();for(const o of TR)o.m.visible=false;G.state='play';show(null);msg('Hollis Street','Clear the block · Reach the helipad',2200);if(musicOn)music.play().catch(()=>{});play(P.char,'Idle',{fade:0.01})}
 function win(){if(G.state!=='play')return;G.state='end';const acc=G.shots?Math.round(G.hits/G.shots*100):0;const t=Math.round(G.time);let best=0;try{best=+localStorage.mi2_best||0;if(G.score>best)localStorage.mi2_best=G.score}catch(e){}
   $('eS').innerHTML=`<span>Score</span><b>${G.score.toLocaleString()}</b><span>Kills</span><b>${G.kills}</b><span>Accuracy</span><b>${acc}%</b><span>Time</span><b>${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</b><span>Best</span><b>${Math.max(best,G.score).toLocaleString()}</b>`;show('end')}
 // =====================================================================================================
