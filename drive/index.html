@@ -493,8 +493,8 @@ html.jssc-scrap #stick i{background:radial-gradient(circle,#0000 0 34%,#2a2e33 3
 #invM .btn,#invO .btn{font-family:BSS,Impact,sans-serif;font-size:22px;letter-spacing:.12em;text-transform:uppercase;padding:12px 34px;border-radius:6px;border:1px solid #3a4a44;background:#18211e;color:#e8ece8;cursor:pointer;text-decoration:none}
 #invM .btn.feat,#invO .btn.feat{background:#c8321e;border-color:#e8502e}
 #invO .ib{text-align:center;display:flex;flex-direction:column;gap:18px;align-items:center}#invO .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#invO p{font-size:18px;opacity:.85;margin:0}
-#invL{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);font-family:Plex,system-ui,sans-serif;color:#e8ece8;font-size:14px;text-shadow:0 1px 2px #000;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
-#invL b{font-family:BSS,Impact,sans-serif;font-size:22px}#invL i{font-style:normal;color:#ff6a4a;letter-spacing:2px;margin-left:8px}
+#invL{position:fixed;left:50%;top:84px;transform:translateX(-50%);font-family:Plex,system-ui,sans-serif;color:#e8ece8;font-size:14px;text-shadow:0 1px 2px #000;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#invL i{font-style:normal;color:#ff6a4a;letter-spacing:3px;font-size:12px}.inv #cashB{display:none}
 #invL .bb{width:min(420px,60vw);height:8px;background:#0008;border:1px solid #ff8a4a88;border-radius:4px;overflow:hidden}#invL .bb span{display:block;height:100%;background:linear-gradient(90deg,#c8321e,#ff8a4a)}
 </style>
 </head>
@@ -3388,7 +3388,7 @@ function hud(dt) {
   const alive = G.cars.filter(c => c.alive).length;
   if (G.mode === 'city') cityHud(); else if (G.mode === 'survival') { $('mLeft').textContent = G.wave; $('mLab').textContent = 'Wave'; $('mTime').textContent = G.cars.filter(c => c.alive && !c.me).length + G.spawnQ.length; $('mTL').textContent = 'Enemies' }
   else { $('mLeft').textContent = alive; $('mLab').textContent = 'Cars Left'; const tl = M.max(0, G.limit - G.t); $('mTime').textContent = G.sd ? 'SUDDEN' : M.floor(tl / 60) + ':' + String(M.floor(tl % 60)).padStart(2, '0'); $('mTime').classList.toggle('sd', !!G.sd); $('mTL').textContent = G.sd ? 'Death' : 'Time' }
-  $('mWr').textContent = G.wrecks; { const B = G.boss, el = $('bossB'); if (B && G.state !== 'intro') { el.classList.remove('hide'); $('bossN').textContent = '☠ ' + B.bossName + (B.alive ? '' : ' · WRECKED'); $('bossI').style.transform = `scaleX(${B.alive ? M.max(0, B.hp / B.hpMax) : 0})` } else el.classList.add('hide') } miniDraw() }
+  $('mWr').textContent = INV.on && G.mode === 'city' ? INV.kills : G.wrecks; { const B = G.boss, el = $('bossB'); if (B && G.state !== 'intro') { el.classList.remove('hide'); $('bossN').textContent = '☠ ' + B.bossName + (B.alive ? '' : ' · WRECKED'); $('bossI').style.transform = `scaleX(${B.alive ? M.max(0, B.hp / B.hpMax) : 0})` } else el.classList.add('hide') } miniDraw() }
  for (const c of G.cars) { if (!c.tagEl) continue; const d2 = (c.x - CAM.position.x) ** 2 + (c.z - CAM.position.z) ** 2;
   if (!c.alive || d2 > 6400) { c.tagEl.style.display = 'none'; continue } const [x, y, ok] = scr(c.x, c.y + c.Hh + .9, c.z); if (!ok || x < -50 || x > W + 50 || y < -20 || y > H) { c.tagEl.style.display = 'none'; continue }
   c.tagEl.style.display = ''; c.tagEl.style.transform = `translate(${x | 0}px,${y | 0}px)`; c.tagU.style.transform = `scaleX(${clamp(c.hp / c.hpMax, 0, 1)})`; c.tagEl.classList.toggle('lk', G.lock === c); c.tagEl.style.opacity = d2 > 2500 ? .6 : 1 }
@@ -3992,7 +3992,7 @@ const IGL = new GLTFLoader(); IGL.setMeshoptDecoder(MeshoptDecoder);
 const IOPT = n => '../assets/opt/' + (IS_PC ? '' : 'm/') + n + '.glb';
 let gZ = null, gA = null, gM = null, gD = null, IREADY = 0;
 const IPOOL = {zombie: [], alien: [], drone: [], boss: []};
-const ICAP = IS_PC && !WEAK ? {zombie: 22, alien: 6, drone: 4} : IS_TAB ? {zombie: 13, alien: 4, drone: 3} : {zombie: 9, alien: 3, drone: 2};
+const ICAP = IS_PC && !WEAK ? {zombie: 22, alien: 6, drone: 4} : IS_TAB ? {zombie: 10, alien: 3, drone: 3} : {zombie: 9, alien: 3, drone: 2};
 // one look for the whole cast, as on foot: textures levelled to one brightness, a cold grade and a rim light so they read at night
 const ILUM = {}; function iLum(t) { const im = t && t.image; if (!im || !im.width) return .35; if (ILUM[t.uuid]) return ILUM[t.uuid];
  try { const cv = document.createElement('canvas'); cv.width = cv.height = 24; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; const l = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255; if (l < .02) continue; s += l; n++ } return ILUM[t.uuid] = n ? s / n : .35 } catch (e) { return .35 } }
@@ -4037,7 +4037,7 @@ function iSpawn(type, at) { const me = G.me; if (!me) return null; const p = at 
  c.root.position.set(f.x, f.y, f.z); SC.add(c.root); FOES.push(f); return f }
 
 // ---------- waves ----------
-function invStart() { for (const p of PROPS) if (p.sm === 'parked' && M.random() < .45) { p.burnt = 1; p.fireT = M.random() < .4 ? 1e9 : 0; try { parkTint(p) } catch (e) {} } FOES.length = 0; for (const s of ISH) SC.remove(s.m); ISH.length = 0; INV.wave = 0; INV.kills = 0; INV.lives = 3; INV.lost = 0; INV.state = 'gap'; INV.T = 3.5; INV.q = []; INV.boss = null; INV.streak = 0; G.invOn = 1; invHud() }
+function invStart() { document.documentElement.classList.add('inv'); for (const p of PROPS) if (p.sm === 'parked' && M.random() < .45) { p.burnt = 1; p.fireT = M.random() < .4 ? 1e9 : 0; try { parkTint(p) } catch (e) {} } FOES.length = 0; for (const s of ISH) SC.remove(s.m); ISH.length = 0; INV.wave = 0; INV.kills = 0; INV.lives = 3; INV.lost = 0; INV.state = 'gap'; INV.T = 3.5; INV.q = []; INV.boss = null; INV.streak = 0; G.invOn = 1; invHud() }
 function invWave() { const n = ++INV.wave, q = [], add = (t, k) => { for (let i = 0; i < k; i++) q.push(t) };
  add('zombie', 8 + n * 5); add('alien', n >= 2 ? M.min(10, n) : 1); add('drone', n >= 2 ? 1 + (n / 2 | 0) : 0); add('raider', n >= 3 ? M.min(4, (n - 1) / 2 | 0) : 0);
  for (let i = q.length - 1; i > 0; i--) { const j = M.random() * (i + 1) | 0; [q[i], q[j]] = [q[j], q[i]] }   // zombies arrive in packs at the front of the queue
@@ -4045,7 +4045,7 @@ function invWave() { const n = ++INV.wave, q = [], add = (t, k) => { for (let i 
  INV.q = q; INV.state = 'run'; INV.spT = 0; say('WAVE ' + n, 2, n % 5 === 0 ? 'bad' : ''); sub(n === 1 ? 'They are coming up the streets. Run them down, guns fire on their own' : n % 5 === 0 ? 'Something big is coming' : n === 3 ? 'Raider cars: aliens behind the wheel' : (8 + n * 5) + ' zombies, ' + q.filter(t => t !== 'zombie').length + ' others', 2.6); sfx.rank && sfx.rank() }
 function invLeft() { return INV.q.length + FOES.filter(f => f.alive).length + G.cars.filter(c => c.alive && c.raider).length }
 function invHud() { if (!G || !INV.on) return; $('mLeft').textContent = INV.wave || '-'; $('mLab').textContent = 'Wave'; $('mTime').textContent = invLeft(); $('mTime').classList.remove('sd'); $('mTL').textContent = 'Left';
- let el = $('invL'); if (!el) { el = document.createElement('div'); el.id = 'invL'; $('hud').appendChild(el) } const h = `<b>${INV.kills}</b> Kills <i>${'■'.repeat(M.max(0, INV.lives))}${'□'.repeat(M.max(0, 3 - INV.lives))}</i>` + (INV.boss ? `<span class="bb"><span style="width:${M.max(0, INV.boss.hp / INV.boss.max) * 100}%"></span></span>` : ''); if (h !== el._h) { el._h = h; el.innerHTML = h } }
+ let el = $('invL'); if (!el) { el = document.createElement('div'); el.id = 'invL'; $('hud').appendChild(el) } $('mWr').textContent = INV.kills; if (!el._t || G.t - el._t > 1) { el._t = G.t; const mb = $('modeBox'), lb = mb && mb.querySelector('#mWr + span'); if (lb && lb.textContent !== 'Kills') lb.textContent = 'Kills'; const r = mb && mb.getBoundingClientRect(); if (r && r.height) el.style.top = (r.bottom + 6) + 'px' } const h = `<i>${'■'.repeat(M.max(0, INV.lives))}${'□'.repeat(M.max(0, 3 - INV.lives))}</i>` + (INV.boss ? `<span class="bb"><span style="width:${M.max(0, INV.boss.hp / INV.boss.max) * 100}%"></span></span>` : ''); if (h !== el._h) { el._h = h; el.innerHTML = h } }
 async function invRaider() { const at = iSpot(60, 120); const c = await citySpawn('gang', {z: INV.wave % 6, at}); if (!c) return; c.raider = 1; c.mad = 1; c.name = 'Alien Raider'; c.ai.aggr = .95; c.ai.skill = M.min(.9, .55 + INV.wave * .03);
  for (const m of c.mats) if (m.emissive) { m.emissive.set('#1aff9a'); m.emissiveIntensity = .08; m.userData.e0 = m.emissive.getHex(); m.userData.ei0 = .08 } if (c.tagEl) c.tagEl.querySelector('b') && (c.tagEl.querySelector('b').textContent = 'Alien Raider') }
 function invCarWreck(c, k) { G.hitStop = .2; if (c.raider) { iKill(null, 'RAIDER DOWN', 200); dropSalvage(c, 3); if (M.random() < .6) { const ks = ['fix', 'wpn', 'shield', 'sp']; puMake(pick(ks), c.x, c.z) } } else if (c.civ) { sub('That was a survivor', 1.4) } G.dirty = 1 }
