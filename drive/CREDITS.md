@@ -1,0 +1,38 @@
+# Scrap Dome Credits
+
+3D car combat and demolition derby, built from the Wreck Rally and Crumple Zone garages. Gameplay ideas inspired by 90s car-combat games; all names, characters and art are original or freely licensed.
+
+## Car Models
+Built from the shared base fleet (`fleet/` in this repo): detailed low-poly cars by Daniel Zhabotinsky (Sketchfab, CC BY 4.0, listed in crumple-zone/assets/CREDITS.txt) and "Fictional supercar - V12 Goblin" by ollitei (Sketchfab, CC BY 4.0). Re-centred, scaled, repainted and fitted with the Wreck Rally weapon and upgrade kit. 
+
+## Music
+Neon Riot, Scrap Reactor, Pursuit 160, Wreckage and Nitro Surge: original tracks made for Scrap Dome (synthesised, no samples).
+
+## Effects And Sound
+Muzzle flash, tracer, smoke, flame, lightning and spark textures from the Kenney Particle Pack (kenney.nl), CC0 (fx/KENNEY-LICENSE.txt). Gun, impact, crash and special-weapon sounds are generated for this game by src/sfx_gen.py.
+
+## Sound, Textures, Fonts, Code
+Impact sounds by Kenney (kenney.nl), CC0. Ground textures and sky lighting (HDRI) from Poly Haven, CC0. Asphalt and street decal textures from ambientCG, CC0. Russo One and Barlow, SIL Open Font License 1.1. three.js, MIT licence (lib/THREE-LICENSE.txt).
+
+Explosion flipbooks and painted fire, smoke, flash and dust puffs: Kenney Explosion Pack and Smoke Particles (kenney.nl), CC0 (fx/kx_*.webp).
+Parked town cars: light versions of base-fleet cars (shared with Crumple Zone).
+Recorded gunfire, bullet impacts, metal crashes, glass and explosions: CC0 public-domain sounds collected in EternityForest/Free-SFX (Superpowers asset packs and rubberduck on OpenGameArt), mixed in src/sfx_gen.py (src/rec/). Rocket launches, cannon thumps, falling metal and the flamethrower come from the same packs. The engine is three seamless V8 loops rendered from firing pulses in src/eng_gen.py.
+
+Weapon models: Quaternius (quaternius.com), CC0 public domain: Sci-Fi Modular Gun Pack and Cyberpunk Game Kit turrets, reskinned in-game with procedural brushed-metal finishes.
+
+## Premium Cars (Sketchfab)
+- Vector: "FREE Ai based ConceptCar 050" by Unity Fan (@unityfan777), CC0 - https://sketchfab.com/3d-models/3f7a98a53efe48068adddf0c0f3ddbae
+- Silverline: "FREE ConceptCar 051" by Unity Fan (@unityfan777), CC0 - https://sketchfab.com/3d-models/b1dd9c762c5a4d1c8441525d808125eb
+- Dust Devil: "Sci - Fi Buggy" by tiyamakes, CC BY 4.0 - https://sketchfab.com/3d-models/085bd97876a64eacbc041299ac945e9c
+- Specter: "FREE Sci-Fi Vehicle 022" by Unity Fan (@unityfan777), CC0 - https://sketchfab.com/3d-models/eba7965b617d4b97a79dbb0a673934c4
+- Levitator: "Hover car" by Ihor SDK (@Igor.Friedman), CC BY 4.0 - https://sketchfab.com/3d-models/703eba5d2b60405dbeaf53552331ec24
+Wheels split out, body paint mapped to the game's paint, sized and reduced for phones and tablets.
+
+## World Sounds
+Crowd applause, car horn, thunder, rain, wind, glass, iron bar, hammer on concrete and fire: Joseph Sardin, BigSoundBank (bigsoundbank.com), CC0, via free-sfx-download (github.com/mydevspace2/free-sfx-download).
+
+## Engine
+Engine sound made from "Chevrolet Corvette Z06 - engine and exhaust sound" by Odonnell Chevy Buick (YouTube), via Wikimedia Commons, licensed CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: cut into five loops, held to a steady pitch, levelled and filtered (src/eng_rec.py).
+
+## Weapon And Ability Sounds
+Horn, boost, shield, zap, freeze, lock-on, rail, lightning strike, implode, blink, tow, splat, spit, ghost, siren, spin, wind, roar, jet, black hole, boing and HUD beep are built from recordings by Joseph Sardin, BigSoundBank (bigsoundbank.com), CC0, via free-sfx-download (github.com/mydevspace2/free-sfx-download).

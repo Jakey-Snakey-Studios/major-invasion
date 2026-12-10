@@ -93,6 +93,7 @@ html.touch.playing #pad,html.touch.playing .tb{display:block}
 .panel{text-align:center;padding:22px 30px;background:rgba(8,12,16,.86);border:1px solid rgba(160,190,205,.22);min-width:260px}
 .panel h2{font:900 40px BSS;margin:6px 0 12px}
 .st{display:grid;grid-template-columns:auto auto;gap:4px 22px;font:600 14px Plex;text-align:left;margin:0 auto 14px;width:max-content}.st b{font:900 17px BSS;text-align:right}
+.btn small{display:block;font:600 11px Plex,system-ui,sans-serif;letter-spacing:.04em;text-transform:none;opacity:.7;margin-top:3px}a.btn{text-decoration:none}#bPlay,#bDrive{width:min(320px,100%);text-align:left;box-sizing:border-box}#bDrive{background:#c8321e;color:#f2efe6;box-shadow:0 0 18px rgba(255,90,50,.3)}
 @media (max-height:500px){.logo{font-size:56px}.panel{padding:14px 22px}.panel h2{font-size:30px;margin:2px 0 8px}.btn{padding:9px 20px;min-height:42px;font-size:16px}.keys{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/"}}</script>
@@ -112,7 +113,8 @@ html.touch.playing #pad,html.touch.playing .tb{display:block}
 <div id="title" class="scr"><div class="side">
   <div class="kick">Jakey Snakey Studios</div><div class="logo">Major<br>Invasion</div><div class="rule"></div>
   <div class="sub">Sector 7 · Hollis Street</div>
-  <button id="bPlay" class="btn">Deploy</button>
+  <button id="bPlay" class="btn">On Foot<small>Side-scroll run and gun</small></button>
+  <a id="bDrive" class="btn" href="drive/">Vehicle<small>Armed cars against the invasion</small></a>
   <div class="keys">Move A D or Arrows · Jump Space · Fire J or Click · Crouch S · Aim Up W · Frag G</div>
 </div></div>
 <div id="paused" class="scr"><div class="panel"><div class="kick">Paused</div><h2>Hollis Street</h2>
