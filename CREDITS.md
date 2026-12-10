@@ -24,3 +24,8 @@
 
 ## Particle Textures
 - Kenney Particle Pack and explosion sheets (kenney.nl), CC0 (assets/fx2).
+
+## Added Dec 9 (Sectors 3, 9, 21)
+- K07 drone, insectoid (Stalker), and other models from Jacob's Game Assets library; Sketchfab CC BY: "Heavy Evil Mech Concept II" by 3DWorkbench, "Drop Ship" by marsmotion, "Death Row Spaceship" by blacknibogamestudio.
+- Textures: ambientCG (CC0) Tiles138, PaintedPlaster013, Concrete034, Ground037.
+- Mech sounds: David Dumais, Robotic Creatures Sound FX (Sonniss GDC bundle, royalty free).
