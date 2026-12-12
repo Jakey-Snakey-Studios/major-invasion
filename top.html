@@ -298,7 +298,12 @@ const curve=(a,b,c,d)=>new Q.PiecewiseBezier([[new Q.Bezier(a,b,c,d),0]]),burst=
 const FXM={fire:new THREE.MeshBasicMaterial({map:FXT.fire,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),flash:new THREE.MeshBasicMaterial({map:FXT.flash,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),
   smoke:new THREE.MeshBasicMaterial({map:FXT.smoke,transparent:true,depthWrite:false}),puff:new THREE.MeshBasicMaterial({map:FXT.puff,transparent:true,depthWrite:false})};
 function mkSys(o){const {beh=[],...rest}=o;const sys=new Q.ParticleSystem(Object.assign({duration:1,looping:false,worldSpace:true,emissionOverTime:CV(0),renderMode:Q.RenderMode.BillBoard,startRotation:IV(0,6.28),uTileCount:3,vTileCount:3,startTileIndex:IV(0,8.99)},rest));for(const b of beh)sys.addBehavior(b);BR.addSystem(sys);S.add(sys.emitter);if(!rest.looping)sys.pause();return sys}/* one-shot systems wait for restart(); left playing they all went off at the origin when the game began */
+// a real simulated explosion (Blender Mantaflow fire and smoke, rendered from the game's camera angle) played as a 6x6 flipbook
+const flipT=new THREE.TextureLoader().load(TOUCH?'assets/fx/explflip_s.webp':'assets/fx/explflip.webp');flipT.colorSpace=THREE.SRGBColorSpace;
+const flipM=new THREE.MeshBasicMaterial({map:flipT,transparent:true,depthWrite:false,blending:THREE.NormalBlending});
 function mkBoom(){return [
+  mkSys({maxParticle:2,startLife:CV(1.9),startSpeed:CV(0),startSize:IV(4.6,5.2),startColor:new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,1)),emissionBursts:burst(1),shape:new Q.PointEmitter(),material:flipM,
+    uTileCount:6,vTileCount:6,startTileIndex:CV(0),beh:[new Q.FrameOverLife(curve(0,12,24,35.9)),new Q.ColorOverLife(new Q.Gradient([[new Q.Vector3(1,1,1),0],[new Q.Vector3(1,1,1),1]],[[1,0],[1,0.4],[0.55,0.7],[0,1]]))]}),
   mkSys({maxParticle:50,startLife:IV(.3,.6),startSpeed:IV(2,6),startSize:IV(1,2),startColor:new Q.ColorRange(V4(1,.85,.55,1),V4(1,.45,.15,1)),emissionBursts:burst(36),shape:new Q.SphereEmitter({radius:.6}),material:FXM.fire,
     beh:[new Q.SizeOverLife(curve(.6,1,1.1,1.2)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,.3,.05,0))),new Q.ApplyForce(UP,CV(4))]}),
   mkSys({maxParticle:30,startLife:IV(1.6,2.6),startSpeed:IV(.8,3),startSize:IV(1.1,2),startColor:new Q.ColorRange(V4(.3,.28,.26,.85),V4(.45,.42,.4,.7)),emissionBursts:burst(14),shape:new Q.SphereEmitter({radius:.8}),material:FXM.smoke,
@@ -314,7 +319,7 @@ let decI=0;function decal(kind,x,z,s){const m=DEC[decI++%DEC.length],M2=window._
   const t=(Math.random()*9)|0,sc=kind==='scorch'?1:3;if(!m.userData.g){m.geometry=m.geometry.clone();m.userData.g=1}const uv=m.geometry.attributes.uv,u0=sc===1?0:(t%3)/3,v0=sc===1?0:1-((t/3|0)+1)/3;const base=[[0,1],[1,1],[0,0],[1,0]];for(let k=0;k<4;k++)uv.setXY(k,u0+base[k][0]/sc,v0+base[k][1]/sc);uv.needsUpdate=true;
   m.position.set(x,0.03+decI*0.0004%0.02,z);m.rotation.y=Math.random()*6.28;m.scale.setScalar(s);m.visible=true}
 const BOOMS=[mkBoom(),mkBoom(),mkBoom()];let boomI=0;
-function boomFx(x,y,z,s=1){const b=BOOMS[boomI++%BOOMS.length];for(const sys of b){sys.emitter.position.set(x,y,z);sys.emitter.scale.setScalar(s);sys.emitter.updateMatrixWorld(true);sys.restart()}}
+function boomFx(x,y,z,s=1){const b=BOOMS[boomI++%BOOMS.length];for(const sys of b){if(sys===b[0])sys.emitter.position.set(x,y+0.4+3.55*s,z+2.75*s);else sys.emitter.position.set(x,y,z);/* the flipbook slides toward the camera so the ground can't slice it, without moving on screen */sys.emitter.scale.setScalar(s);sys.emitter.updateMatrixWorld(true);sys.restart()}}
 function mkDust(){return mkSys({maxParticle:10,startLife:IV(.4,.8),startSpeed:IV(.6,2),startSize:IV(.4,.8),startColor:new Q.ColorRange(V4(.5,.45,.38,.7),V4(.35,.32,.28,.6)),emissionBursts:burst(5),shape:new Q.ConeEmitter({radius:.1,angle:.6}),material:FXM.puff,
   beh:[new Q.SizeOverLife(curve(.4,1,1.4,1.7)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,0)))]})}
 const DUST=[];for(let i=0;i<8;i++)DUST.push(mkDust());let dustI=0;

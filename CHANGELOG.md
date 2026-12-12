@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+## 0.9.3 (Dec 12, 2026) Simulated Explosions
+- Every explosion now plays a real fire-and-smoke simulation (Blender Mantaflow, rendered from the game's camera angle on Jacob's RTX 4060) as a 36-frame flipbook: the fireball blooms, cools to red and rolls into black smoke that clears, on top of the particle sparks, debris and scorch
+
 ## 0.9.2 (Dec 12, 2026) Destructible Cover
 - Concrete barriers shatter in blasts (frags, airstrikes, the Marauder's leap is next): pre-cut shards on real physics bodies fly, bounce off cover and settle as rubble, with a recorded stone-impact crunch. The gap opens: no more cover there
 
