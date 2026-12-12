@@ -94,8 +94,8 @@ export function stepPlayer(dt, IN) {
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { if (P.side) { P.side = false } P.mag = 30; P.spare--; snd('rack', { vol: 0.7 }) } }
   if ((IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
   IN.reload = false;
-  if (IN.fire && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
-  if (IN.frag) { IN.frag = false; if (P.frags > 0) throwFrag() }
+  if (IN.fire && !NADE.hold && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
+  if (IN.frag) { IN.frag = false; if (pullPin()) { const [tx, tz] = nadeTarget(IN_AIMDIST.v); throwNade(tx, tz) } } // quick throw (tap, bot)
   animPlayer(dt, ml);
 }
 // eight-way rifle locomotion (Pro Rifle Pack): the body faces the aim, the clip follows the move direction relative to it
@@ -143,19 +143,55 @@ function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len) {
   if (best) { P.hits++; damage(best, dmg, dx, dz, 1); return }
   dust(hx, hz, dx, dz);
 }
-// ---------- frags ----------
-const NADES = [];
-function throwFrag() {
-  P.frags--; const d = clamp(IN_AIMDIST.v, 5, 15); const tx = P.x + P.ax * d, tz = P.z + P.az * d;
-  const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({ color: 0x334033 }));
-  m.position.set(P.x, 1.4, P.z); S.add(m); NADES.push({ m, x: P.x, z: P.z, y: 1.4, sx: P.x, sz: P.z, tx, tz, t: 0, T: 0.8 }); snd('swish', { vol: 0.6 });
-}
+// ---------- frags (0.16.0): hold to aim (arc and blast-radius preview), the fuse burns from the pin pull (cooking),
+// release to throw; the grenade flies, bounces and rolls with the same physics the preview runs. Quick tap = quick throw.
+const NADES = [], FUSE = 2.4, NG = 22, NR = 5;
 export const IN_AIMDIST = { v: 11 };
+export const NADE = { hold: false, t: 0, tx: 0, tz: 0 };  // the grenade in your hand while you aim it
+// launch velocity: first ground contact short of the mark, so the bounce and roll carry it on to about where you aimed
+function launch(x, z, tx, tz) { const dx = (tx - x) * 0.82, dz = (tz - z) * 0.82,d = Math.hypot(dx, dz), T = 0.42 + d * 0.033, y0 = 1.5; return [dx / T, (0.5 * NG * T * T - y0) / T, dz / T, y0] }
+// one physics step shared by the live grenade and the preview: gravity, bounces off the ground and low cover, rolling friction
+const _np = { x: 0, z: 0 };
+function nadeStep(n, dt) {
+  n.vy -= NG * dt; n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; let hit = 0;
+  if (n.y <= 0.1) { n.y = 0.1; if (n.vy < -2.5) { n.vy = -n.vy * 0.3; n.vx *= 0.42; n.vz *= 0.42; hit = 1 } else { n.vy = 0; const sp = Math.hypot(n.vx, n.vz), k = Math.max(0, sp - 13 * dt) / (sp || 1); n.vx *= k; n.vz *= k } }
+  if (n.y < 1.05) { _np.x = n.x; _np.z = n.z; collide(_np, 0.12); const px = _np.x - n.x, pz = _np.z - n.z, pl = Math.hypot(px, pz);
+    if (pl > 1e-4) { const nx = px / pl, nz = pz / pl, dot = n.vx * nx + n.vz * nz; if (dot < 0) { n.vx = (n.vx - 2 * dot * nx) * 0.45; n.vz = (n.vz - 2 * dot * nz) * 0.45; hit = 2 } n.x = _np.x; n.z = _np.z } }
+  return hit;
+}
+export function nadeTarget(dist) { const d = clamp(dist, 3, 16); return [P.x + P.ax * d, P.z + P.az * d] }
+// start cooking: pin pulled, fuse running
+export function pullPin() { if (P.frags <= 0 || P.dead || NADE.hold) return false; NADE.hold = true; NADE.t = 0; snd('reload', { vol: 0.25, rate: 1.6, gap: 0.2 }); return true }
+export function throwNade(tx, tz) {
+  if (!NADE.hold) return; NADE.hold = false; P.frags--;
+  const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({ color: 0x334033 }));
+  const [vx, vy, vz, y0] = launch(P.x, P.z, tx, tz); S.add(m); NADES.push({ m, x: P.x, z: P.z, y: y0, vx: vx + P.vx * 0.3, vy, vz: vz + P.vz * 0.3, fuse: FUSE - NADE.t, spin: 14 });
+  snd('swish', { vol: 0.6 });
+}
+export function cancelNade() { NADE.hold = false }
+// the preview: dotted arc to the first bounce, then where it comes to rest (or bursts), and the blast radius there
+const _pv = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+export function previewNade(tx, tz) {
+  const [vx, vy, vz, y0] = launch(P.x, P.z, tx, tz); Object.assign(_pv, { x: P.x, y: y0, z: P.z, vx, vy, vz });
+  let left = FUSE - NADE.t, bounced = false, i = 0; const dt = 1 / 30, k = clamp(NADE.t / FUSE, 0, 1), c = [1, 0.75 - 0.5 * k, 0.3 - 0.2 * k];
+  while (left > 0 && i < 90) { const h = nadeStep(_pv, dt); left -= dt; i++; if (h) bounced = true;
+    if (!bounced && i % 2 === 0) FX.glow.add({ x: _pv.x, y: _pv.y, z: _pv.z, life: 0.034, s0: 0.32, c, a0: 0.9, a1: 0.9 });
+    if (bounced && Math.hypot(_pv.vx, _pv.vz) < 0.2 && _pv.y <= 0.11) break }
+  ring(_pv.x, _pv.z, NR, k); FX.glow.add({ x: _pv.x, y: 0.2, z: _pv.z, life: 0.034, s0: 1.1, c, a0: 0.8, a1: 0.8 });
+  return _pv;
+}
 function stepNades(dt) {
-  for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t += dt; const k = Math.min(1, n.t / n.T);
-    n.m.position.set(n.sx + (n.tx - n.sx) * k, 1.4 + Math.sin(k * Math.PI) * 3.2 - 1.3 * k, n.sz + (n.tz - n.sz) * k); n.m.rotation.x += dt * 12;
-    ring(n.tx, n.tz, 3.5, k);
-    if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); explosion(n.tx, n.tz, 1); HOOK.blast(n.tx, n.tz, 5, 180) } }
+  if (NADE.hold) { NADE.t += dt; if (NADE.t >= FUSE) { NADE.hold = false; P.frags--; explosion(P.x, P.z, 1.1); fragBlast(P.x, P.z) } } // cooked too long
+  for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.fuse -= dt; const h = nadeStep(n, dt);
+    if (h) snd('shell', { vol: h === 2 ? 0.55 : 0.4, rate: 0.7, x: n.x, z: n.z, gap: 0.08 });
+    const sp = Math.hypot(n.vx, n.vz); n.spin = n.y > 0.12 ? 14 : sp * 6; n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += dt * n.spin;
+    if (n.fuse < 0.8) FX.glow.add({ x: n.x, y: n.y + 0.1, z: n.z, life: 0.034, s0: 0.5 + (Math.sin(n.fuse * 40) > 0 ? 0.3 : 0), c: [1, 0.3, 0.15], a0: 0.8, a1: 0.8 });
+    if (n.fuse <= 0) { S.remove(n.m); NADES.splice(i, 1); explosion(n.x, n.z, 1.1); fragBlast(n.x, n.z) } }
+}
+// the frag's own punch on top of the shared explosion: a dust shockwave ring and extra hit-stop
+function fragBlast(x, z) {
+  for (let i = 0; i < (TOUCH ? 12 : 20); i++) { const a = i / (TOUCH ? 12 : 20) * 6.283; FX.puff.add({ x: x + Math.cos(a) * 0.6, y: 0.25, z: z + Math.sin(a) * 0.6, vx: Math.cos(a) * 11, vy: 0.3, vz: Math.sin(a) * 11, life: 0.9, s0: 0.9, s1: 2.4, c: [0.55, 0.52, 0.48], a0: 0.45, a1: 0, drag: 4 }) }
+  hitStop(0.05); HOOK.blast(x, z, NR, 180);
 }
 
 // ---------- enemies ----------
@@ -183,7 +219,7 @@ export function spawn(type, x, z) {
   EN.push(e); return e;
 }
 export const alive = () => { let n = 0; for (const e of EN) if (e.alive) n++; return n };
-export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0 }
+export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0; NADE.hold = false }
 
 export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;

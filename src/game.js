@@ -4,7 +4,7 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist } from './actors.js';
+import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
 export const VERSION = '0.15.0';
@@ -141,21 +141,27 @@ function endScreen(k, t) {
 const KEY = {};
 addEventListener('keydown', e => { KEY[e.code] = true; unlock(); if (G.state !== 'play') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return G.paused ? (document.getElementById('pause').classList.contains('set') ? setPanel(false) : resume()) : pause() } if (G.paused) return;
-  if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if (e.code === 'KeyG' || e.code === 'KeyQ') IN.frag = true;
+  if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if ((e.code === 'KeyG' || e.code === 'KeyQ') && !e.repeat) pullPin();
   if (e.code === 'Digit1') callStrat('air'); if (e.code === 'Digit2') callStrat('sup') });
-addEventListener('keyup', e => KEY[e.code] = false);
+addEventListener('keyup', e => { KEY[e.code] = false; if ((e.code === 'KeyG' || e.code === 'KeyQ') && NADE.hold && G.state === 'play') throwNade(...nadeAim()) });
 let mouse = { x: 0, y: 0, down: false, on: false };
 const cv = $('c');
 cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true });
-cv.addEventListener('mousedown', e => { unlock(); if (e.button === 0) mouse.down = true; if (e.button === 2 && G.state === 'play') IN.frag = true });
-addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false });
+cv.addEventListener('mousedown', e => { unlock(); if (e.button === 0) mouse.down = true; if (e.button === 2 && G.state === 'play' && !G.paused) pullPin() });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2 && NADE.hold && G.state === 'play') throwNade(...nadeAim()) });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1), hit = new THREE.Vector3();
 function mouseAim() {
   ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (!ray.ray.intersectPlane(plane, hit)) return;
   // a 1.2 m magnet: aiming near an enemy locks onto it
   let bx = hit.x, bz = hit.z, bd = 1.2; for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - hit.x, e.z - hit.z); if (d < bd) { bd = d; bx = e.x; bz = e.z } }
-  IN.ax = bx - P.x; IN.az = bz - P.z; IN_AIMDIST.v = Math.hypot(IN.ax, IN.az);
+  IN.ax = bx - P.x; IN.az = bz - P.z; IN_AIMDIST.v = Math.hypot(IN.ax, IN.az); IN.px = hit.x; IN.pz = hit.z;
+}
+// where a held grenade will go: the cursor on desktop, the drag from the Frag button on touch, else the auto-aim distance
+function nadeAim() {
+  if (FD.on && FD.drag) { const l = Math.hypot(FD.dx, FD.dy), d = 3 + Math.min(1, l / 120) * 13; return [clamp(P.x + FD.dx / l * d, -38, 38), clamp(P.z + FD.dy / l * d, -38, 38)] }
+  if (!TOUCH && mouse.on && IN.px !== undefined) { const dx = IN.px - P.x, dz = IN.pz - P.z, l = Math.hypot(dx, dz) || 1, d = clamp(l, 3, 16); return [P.x + dx / l * d, P.z + dz / l * d] }
+  return nadeTarget(IN_AIMDIST.v);
 }
 const ST = { L: null, R: null };
 function stickEl(id) { return $(id) }
@@ -168,7 +174,13 @@ function touchMove(e) { for (const t of e.changedTouches) for (const s of ['L', 
 function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
 addEventListener('touchstart', touchStart, { passive: false }); addEventListener('touchmove', touchMove, { passive: false }); addEventListener('touchend', touchEnd); addEventListener('touchcancel', touchEnd);
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); f() }) };
-btn('bDash', () => IN.dash = true); btn('bFrag', () => IN.frag = true); btn('bRel', () => IN.reload = true); btn('sAir', () => callStrat('air')); btn('sSup', () => callStrat('sup'));
+btn('bDash', () => IN.dash = true);
+// Frag on touch: press to pull the pin, drag out from the button to aim (direction and distance), let go to throw; a tap throws at the auto-aim target
+const FD = { on: false, id: 0, x0: 0, y0: 0, dx: 0, dy: 0, drag: false };
+$('bFrag').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); if (G.state !== 'play' || G.paused || !pullPin()) return; Object.assign(FD, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, drag: false }) });
+addEventListener('pointermove', e => { if (!FD.on || e.pointerId !== FD.id) return; FD.dx = e.clientX - FD.x0; FD.dy = e.clientY - FD.y0; FD.drag = Math.hypot(FD.dx, FD.dy) > 14 });
+const fragUp = e => { if (!FD.on || e.pointerId !== FD.id) return; if (NADE.hold && G.state === 'play') throwNade(...nadeAim()); FD.on = false; FD.drag = false };
+addEventListener('pointerup', fragUp); addEventListener('pointercancel', fragUp); btn('bRel', () => IN.reload = true); btn('sAir', () => callStrat('air')); btn('sSup', () => callStrat('sup'));
 // screen-space stick -> world direction (the camera looks north, screen up is -z)
 const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
 function readInput() {
@@ -238,7 +250,7 @@ function portrait() {
 export function pause() {
   if (G.state !== 'play' || G.paused || G.bot) return; G.paused = true; pauseAudio(true);
   mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' }
-  setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
+  cancelNade(); FD.on = false; setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }
 function setPanel(on) { $('pause').classList.toggle('set', on); padFocus(0) }
@@ -277,7 +289,7 @@ function tick(rdt, doDraw = true) {
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
     readInput();
-    stepPlayer(sdt, IN);
+    stepPlayer(sdt, IN); if (NADE.hold && !P.dead) previewNade(...nadeAim());
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
@@ -316,7 +328,7 @@ try { const m = +localStorage.getItem('mi_motion'); if (m) { CAM.motion = m; $('
 $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
-window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
+window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, NADE, pullPin, throwNade, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
   bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { } };
 
 // ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------
