@@ -298,7 +298,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx()]);
-  makePlayer(); P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
+  makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
   warmPools(TOUCH ? { worker: 4, officer: 4, cop: 3, runner: 4, trooper: 4, stalker: 3, drone: 3, boss: 1 } : { worker: 6, officer: 6, cop: 5, runner: 6, trooper: 7, stalker: 5, drone: 5, boss: 1 });

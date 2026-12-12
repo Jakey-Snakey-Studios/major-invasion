@@ -505,6 +505,39 @@ export function buildBuildings() {
       const fz = fn[1], z = (fz < 0 ? b.z0 : b.z0 + D2) + fz * 0.2; sg.rotateY(fz < 0 ? Math.PI : 0); sg.translate(cx, WALL_H + 0.45, z); B.sign = new THREE.Mesh(sg, signM); S.add(B.sign) }
     W.blds.push(B); rebuildWalls(B);
   });
+  buildDoors();
+}
+// ---------- doors (0.16.0): double glass doors in every door opening, one instanced draw. They swing away from whoever
+// walks up (you or the invaders), close behind them, shrink with the cutaway, and a blast blows them off their hinges.
+const DOORS = [];
+function buildDoors() {
+  const L = [], o = OPEN.door, lw = (o[1] - o[0]) / 2, H = o[3] - 0.04, t = 0.06, fr = 0x22262a, gl = 0x46606e;
+  // one leaf in its own frame: hinge at x=0, leaf along +x, centred on z
+  bx(L, 0, lw, 0, H, -t / 2, t / 2, fr); bx(L, 0.09, lw - 0.09, 0.35, H - 0.1, -t / 2 - 0.005, t / 2 + 0.005, gl); bx(L, lw - 0.16, lw - 0.12, 0.95, 1.15, -0.09, 0.09, 0xb8b0a0);
+  const g = mergeGeometries(L.map(x => x.toNonIndexed()), false); L.forEach(x => x.dispose());
+  const leaves = []; for (const p of W.bldWalls) if (p.type === 'door') for (const side of [-1, 1]) leaves.push({ p, side, a: 0, want: 0, hold: 0, gone: false });
+  if (!leaves.length) return;
+  const im = new THREE.InstancedMesh(g, W.propM, leaves.length); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; S.add(im);
+  W.doors = { im, leaves }; stepDoors(0, true);
+}
+const _dm = new THREE.Matrix4(), _dq = new THREE.Quaternion(), _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dy = new THREE.Vector3(0, 1, 0);
+function stepDoors(dt, force = false) {
+  const D = W.doors; if (!D) return; let dirty = force; const lw = (OPEN.door[1] - OPEN.door[0]) / 2;
+  for (const L of D.leaves) { const p = L.p, ux = Math.cos(p.ry), uz = -Math.sin(p.ry);
+    if (!L.gone && p.state >= 1) { L.gone = true; dirty = true; burst(p.x + p.nx * 0.5, p.z + p.nz * 0.5, TOUCH ? 3 : 5, new THREE.Color(0x46606e), 0.12, 1, 1.4) }
+    if (L.gone) continue;
+    // anyone within 1.7 m of the doorway opens it, swinging away from them; it closes 0.8 s after the last one passes
+    let near = 0; const chk = (x, z) => { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < 2.9) near = (dx * p.nx + dz * p.nz) > 0 ? -1 : 1 };
+    if (W.P && !W.P.dead) chk(W.P.x, W.P.z); if (!near && W.EN) for (const e of W.EN) if (e.alive && !e.fly) { chk(e.x, e.z); if (near) break }
+    if (near) { L.want = near * 1.45; L.hold = 0.8 } else if ((L.hold -= dt) <= 0) L.want = 0;
+    const da = L.want - L.a; if (Math.abs(da) > 0.002) { L.a += Math.sign(da) * Math.min(Math.abs(da), dt * (L.want ? 7 : 3.5)); dirty = true } }
+  if (!dirty) return;
+  D.leaves.forEach((L, i) => { const p = L.p, B = p.B, ux = Math.cos(p.ry), uz = -Math.sin(p.ry);
+    if (L.gone) { _dm.makeScale(0, 0, 0); D.im.setMatrixAt(i, _dm); return }
+    // hinge at the jamb; the leaf points inward along the wall toward the centre, then swings about the hinge
+    const hx = p.x + ux * L.side * lw, hz = p.z + uz * L.side * lw, yaw = p.ry + (L.side > 0 ? Math.PI : 0) + L.a * L.side;
+    _dq.setFromAxisAngle(_dy, yaw); _ds.set(1, B.cut ? 0.42 : 1, 1); _dm.compose(_dp.set(hx, 0, hz), _dq, _ds); D.im.setMatrixAt(i, _dm) });
+  D.im.instanceMatrix.needsUpdate = true;
 }
 function collapse(B) { B.fallen = true; B.roof.visible = false; const { cx, cz, W2, D2 } = B; const col = new THREE.Color(0x4a4744);
   for (let i = 0; i < (TOUCH ? 3 : 5); i++) { const x = cx + rnd(-W2 / 2 + 1, W2 / 2 - 1), z = cz + rnd(-D2 / 2 + 1, D2 / 2 - 1); burst(x, z, TOUCH ? 4 : 7, col, 0.45, 0.6, 3.2); dustCloud(x, z, TOUCH ? 3 : 5, 2.2, [0.45, 0.43, 0.4]) }
@@ -521,11 +554,11 @@ function rebuildWalls(B) {
 }
 // per frame: cutaway when the player is inside a building or just north of it (the camera looks north), roof fade, rebuilds
 export function stepBuildings(dt, px, pz) {
-  if (!W.blds) return;
+  if (!W.blds) return; stepDoors(dt, W.doorsDirty); W.doorsDirty = false;
   for (const B of W.blds) { const { b } = B, x1 = b.x0 + B.W2, z1 = b.z0 + B.D2;
     const inside = px > b.x0 - 0.3 && px < x1 + 0.3 && pz > b.z0 - 0.3 && pz < z1 + 0.3, behind = !inside && px > b.x0 - 1 && px < x1 + 1 && pz > b.z0 - 3.6 && pz <= b.z0 - 0.3;
     const cut = inside ? 'in' : behind ? 'behind' : false; if (cut !== B.cut) { B.cut = cut; B.dirty = true }
-    if (B.dirty) rebuildWalls(B);
+    if (B.dirty) { rebuildWalls(B); W.doorsDirty = true }
     const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { B.roof.material.opacity = B.roofA; B.roof.material.depthWrite = B.roofA > 0.95; B.roof.castShadow = B.roofA > 0.5; B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
 }
 
