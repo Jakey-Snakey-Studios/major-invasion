@@ -106,6 +106,7 @@ html.touch .keys{display:none}
   <div class="sub" id="eS"></div><button id="bAgain" class="btn">Again</button></div></div>
 <script type="module">
 import * as Q from './lib/quarks.mjs';
+import RAPIER from './lib/rapier.mjs';
 import {init as rcInit,NavMeshQuery,generateSoloNavMesh} from './lib/recast.mjs';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -379,7 +380,7 @@ function throwFrag(){if(G.frags<=0)return;G.frags--;drawHud();let tx,tz;if(!TOUC
   const m=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0x3a4a2c,roughness:0.6}));m.castShadow=true;S.add(m);
   FR.push({m,x:P.x,y:1.4,z:P.z,vx:Math.cos(u)*L/t,vz:Math.sin(u)*L/t,vy:(0-1.4+0.5*20*t*t)/t,t:t+0.05});snd('swish',{vol:0.5,rate:0.9})}
 const FR=[];function stepFrags(dt){for(let i=FR.length-1;i>=0;i--){const f=FR[i];f.vy-=20*dt;f.x+=f.vx*dt;f.z+=f.vz*dt;f.y=Math.max(0.15,f.y+f.vy*dt);f.m.position.set(f.x,f.y,f.z);f.t-=dt;if(f.t<=0){S.remove(f.m);FR.splice(i,1);blast(f.x,f.z,4.2,8)}}}
-function blast(x,z,r,dmg){fireball(x,0.6,z,1.2);decal('scorch',x,z,r*1.6);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
+function blast(x,z,r,dmg){fireball(x,0.6,z,1.2);chunks(x,z,8,1);decal('scorch',x,z,r*1.6);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
   for(const e of EN){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r){const k=1-d/r*0.5;hitEnemy(e,dmg*k,e.x,e.z,(e.x-x)/(d||1),(e.z-z)/(d||1),true)}}
   const pd=Math.hypot(P.x-x,P.z-z);if(pd<r*0.6)hurt(2,(P.x-x)/(pd||1),(P.z-z)/(pd||1))}
 function hurt(n,kx=0,kz=0){if(P.inv>0||P.dead>0||G.state!=='play')return;G.hp-=n;P.inv=0.6;P.kx=kx*9;P.kz=kz*9;P.stag=0.25;P.hitT=0.28;drawHud();snd('hurt',{vol:0.6});G.shake=Math.min(1,G.shake+0.5);
@@ -435,18 +436,41 @@ function spawn(type,x,z){let c=getChar(type),hp,r=0.45;
   return e}
 function hitEnemy(e,dmg,x,z,dx,dz,blast){if(e.dead)return;e.hp-=dmg;const now=performance.now();if(!(now-(e.lastF||0)<120)){e.lastF=now;tint(e.c,0.3);e.flashT=0.06}
   if(e.type==='drone')sparks(x,e.y,z,8,[1,.8,.5]);else blood(x,z,6,e.type==='zombie'?'z':'a');snd('squish',{vol:0.22,rate:rnd(.9,1.2)});
-  if(e.type!=='boss'){const k=blast?6:1.6;e.kx+=dx*k;e.kz+=dz*k;e.busy=Math.max(e.busy,0.09)}
+  if(e.type!=='boss'){const k=blast?6:1.6;e.kx+=dx*k;e.kz+=dz*k;e.busy=Math.max(e.busy,0.09)}if(blast){e.blastV=[dx,dz]}
   if(e.type==='alien'&&e.aim>0&&!blast){e.aim=0;e.lz.visible=false;e.cd=Math.max(e.cd,0.8);G.score+=25}
   if(e.type==='boss')$('bossI').style.width=Math.max(0,e.hp/e.max*100)+'%';
   else if(e.c.acts&&!e.busy&&(e.hitN=(e.hitN||0)+1)%3===0){const n=e.c.acts.HitF?['HitF','HitL','HitR'][e.hitN%3]:'Hit';if(e.c.acts[n]){play(e.c,n,{fade:0.04,once:true,ts:1.7});e.busy=0.22}}
   if(e.hp<=0)kill(e)}
-function kill(e){e.dead=true;e.deadT=0;if(e.type!=='drone')decal(e.type==='alien'?'alien':'blood',e.x,e.z,e.type==='boss'?3.5:rnd(1.2,1.8));FOC.m=Math.min(1,FOC.m+(e.type==='boss'?1:0.12));drawFocus();if(P.lock===e)P.lock=null;G.kills++;G.hitStop=Math.max(G.hitStop,0.04);G.shake=Math.min(1,G.shake+0.12);const pts={alien:100,zombie:60,drone:120,boss:3000}[e.type];G.score+=pts;drawHud();if(e.lz)e.lz.visible=false;
+function kill(e){e.dead=true;e.deadT=0;if(e.blastV&&e.type!=='drone'&&e.type!=='boss'){const l=Math.hypot(e.blastV[0],e.blastV[1])||1;flingBody(e,e.blastV[0]/l,e.blastV[1]/l,1)}if(e.type!=='drone')decal(e.type==='alien'?'alien':'blood',e.x,e.z,e.type==='boss'?3.5:rnd(1.2,1.8));FOC.m=Math.min(1,FOC.m+(e.type==='boss'?1:0.12));drawFocus();if(P.lock===e)P.lock=null;G.kills++;G.hitStop=Math.max(G.hitStop,0.04);G.shake=Math.min(1,G.shake+0.12);const pts={alien:100,zombie:60,drone:120,boss:3000}[e.type];G.score+=pts;drawHud();if(e.lz)e.lz.visible=false;
   if(e.type==='drone'){fireball(e.x,e.y,e.z,0.5);snd('boom',{vol:0.5,rate:1.4})}
   else{snd(e.type==='zombie'?'splat':'adie',{vol:0.5});const d=e.c.acts.DieF||e.c.acts.Death||e.c.acts.DieB||e.c.acts.DieL;if(d)play(e.c,d.getClip().name,{fade:0.05,once:true,ts:1.5})}
   if(e.type==='boss'){$('boss').style.display='none';fireball(e.x,1.5,e.z,2);G.shake=1;snd('boom',{vol:1});setTimeout(()=>endGame(true),2600)}
   if(Math.random()<0.14)pickup('health',e.x,e.z);else if(Math.random()<0.08)pickup('frag',e.x,e.z)}
 const LZM=new THREE.MeshBasicMaterial({color:new THREE.Color(3,0.25,0.18),transparent:true,opacity:0.6,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
 
+
+// =====================================================================================================
+// PHYSICS (Rapier): bodies caught in a blast are thrown and tumble, blasts throw concrete chunks that bounce off cover
+// =====================================================================================================
+let PW=null;const CHUNKS=[];
+async function initPhys(){try{await RAPIER.init();PW=new RAPIER.World({x:0,y:-20,z:0});
+  PW.createCollider(RAPIER.ColliderDesc.cuboid(ARENA+4,0.1,ARENA+4).setTranslation(0,-0.1,0).setFriction(1.2).setRestitution(0.15));
+  for(const c of COL){if(c.x1-c.x0>60||c.z1-c.z0>60)continue;PW.createCollider(RAPIER.ColliderDesc.cuboid((c.x1-c.x0)/2,0.55,(c.z1-c.z0)/2).setTranslation((c.x0+c.x1)/2,0.55,(c.z0+c.z1)/2).setRestitution(0.2))}
+  const g=new THREE.BoxGeometry(1,1,1),m=PBR('Concrete046',[0.3,0.3],{col:0x8f8a82});
+  for(let i=0;i<36;i++){const o=new THREE.Mesh(g,m);o.castShadow=true;o.visible=false;S.add(o);CHUNKS.push({o,b:null,t:0})}window.__phys=1}catch(e){console.warn('physics',e)}}
+let chunkI=0;
+function chunks(x,z,n,pow=1){if(!PW)return;for(let i=0;i<n;i++){const c=CHUNKS[chunkI++%CHUNKS.length];if(c.b)PW.removeRigidBody(c.b);const s=rnd(0.12,0.3);c.o.scale.set(s*rnd(.8,1.6),s,s*rnd(.8,1.4));c.o.visible=true;c.t=0;
+  const b=PW.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x+rnd(-.5,.5),0.5,z+rnd(-.5,.5)).setLinvel(rnd(-7,7)*pow,rnd(5,11)*pow,rnd(-7,7)*pow).setAngvel({x:rnd(-12,12),y:rnd(-12,12),z:rnd(-12,12)}).setLinearDamping(0.2));
+  PW.createCollider(RAPIER.ColliderDesc.cuboid(c.o.scale.x/2,c.o.scale.y/2,c.o.scale.z/2).setRestitution(0.3).setFriction(0.8).setDensity(2.4),b);c.b=b}}
+// a body killed by a blast becomes a tumbling capsule; the model follows it (feet offset from the capsule's centre)
+function flingBody(e,dx,dz,pow){if(!PW)return;const h=e.type==='boss'?1.6:0.9;const b=PW.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(e.x,h+0.05,e.z).setLinvel(dx*9*pow+rnd(-1,1),rnd(5,8)*pow,dz*9*pow+rnd(-1,1)).setAngvel({x:rnd(-6,6),y:rnd(-3,3),z:rnd(-6,6)}).setAngularDamping(0.6).setLinearDamping(0.3));
+  PW.createCollider(RAPIER.ColliderDesc.capsule(h-0.3,0.3).setRestitution(0.1).setFriction(1).setDensity(1),b);e.rb=b;e.rbH=h}
+const _q2=new THREE.Quaternion(),_v2=new THREE.Vector3();
+function stepPhys(dt){if(!PW)return;PW.timestep=Math.min(dt,1/30);PW.step();
+  for(const c of CHUNKS){if(!c.b)continue;c.t+=dt;const p=c.b.translation(),r=c.b.rotation();c.o.position.set(p.x,p.y,p.z);c.o.quaternion.set(r.x,r.y,r.z,r.w);
+    if(c.t>7){PW.removeRigidBody(c.b);c.b=null;c.o.visible=false}}
+  for(const e of EN){if(!e.rb)continue;const p=e.rb.translation(),r=e.rb.rotation();_q2.set(r.x,r.y,r.z,r.w);_v2.set(0,-e.rbH,0).applyQuaternion(_q2);e.c.root.position.set(p.x+_v2.x,p.y+_v2.y,p.z+_v2.z);e.c.root.quaternion.copy(_q2);e.x=p.x;e.z=p.z}}
+function dropBody(e){if(e.rb&&PW){PW.removeRigidBody(e.rb);e.rb=null;e.c.root.quaternion.identity()}}
 // =====================================================================================================
 // PATHFINDING (recast-navigation): enemies follow a navmesh around the cover instead of walking into it
 // =====================================================================================================
@@ -462,7 +486,7 @@ function navDir(e,dt,ux,uz,L){if(!NQ||L<2.6)return[ux,uz];e.pT=(e.pT||Math.rando
   if(!e.path)return[ux,uz];while(e.pi<e.path.length-1&&Math.hypot(e.path[e.pi].x-e.x,e.path[e.pi].z-e.z)<0.7)e.pi++;
   const q=e.path[e.pi],dx=q.x-e.x,dz=q.z-e.z,l=Math.hypot(dx,dz)||1;return[dx/l,dz/l]}
 function stepEnemies(dt){for(let i=EN.length-1;i>=0;i--){const e=EN[i],c=e.c;e.t+=dt;if(c.mx)c.mx.update(dt);if(e.flashT>0){e.flashT-=dt;if(e.flashT<=0)tint(c,0)}e.busy=Math.max(0,e.busy-dt);
-  if(e.dead){e.deadT+=dt;if(e.type==='drone'){e.y=Math.max(0.3,e.y-dt*5);c.root.rotation.z+=dt*5}if(e.deadT>2.2)c.root.position.y-=dt*0.7;if(e.deadT>3.2){freeChar(c);if(e.lz)S.remove(e.lz);EN.splice(i,1);continue}c.root.position.set(e.x,c.root.position.y+(e.type==='drone'?0:0),e.z);if(e.type==='drone')c.root.position.y=e.y;continue}
+  if(e.dead){e.deadT+=dt;if(e.type==='drone'){e.y=Math.max(0.3,e.y-dt*5);c.root.rotation.z+=dt*5}if(e.rb){if(e.deadT>3.2)dropBody(e);else continue}if(e.deadT>2.2)c.root.position.y-=dt*0.7;if(e.deadT>3.2){freeChar(c);if(e.lz)S.remove(e.lz);EN.splice(i,1);continue}c.root.position.set(e.x,c.root.position.y+(e.type==='drone'?0:0),e.z);if(e.type==='drone')c.root.position.y=e.y;continue}
   const dx=P.x-e.x,dz=P.z-e.z,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;let vx=0,vz=0;const [nx,nz]=e.type==='drone'?[ux,uz]:navDir(e,dt,ux,uz,L);
   if(e.type==='zombie'){const sp=(e.lunge&&e.lunge.t>0)||(e.busy>0&&!e.lunge)?0:(L<9?3.6:2.4);vx=nx*sp;vz=nz*sp;if(L<3&&e.cd<=0&&!P.dead){e.cd=1.4;play(c,'Attack',{once:true,fade:0.06,ts:1.3});e.busy=0.55;tint(c,0.25);e.flashT=0.3;e.lunge={t:0.32,ux,uz}}e.cd-=dt;if(e.lunge){e.lunge.t-=dt;if(e.lunge.t<=0&&e.lunge.t>-0.2){vx=e.lunge.ux*9;vz=e.lunge.uz*9;if(Math.hypot(P.x-e.x,P.z-e.z)<1.3){hurt(1,e.lunge.ux,e.lunge.uz);e.lunge=null}}else if(e.lunge.t<=-0.2)e.lunge=null}
     if(!e.busy)play(c,L<9?'Run':'Walk',{fade:0.2,ts:L<9?1.1:1})}
@@ -529,7 +553,7 @@ function stepArrows(){let n=0;for(const e of EN){if(e.dead||n>=ARW.length)contin
 let last=performance.now(),acc=0;
 function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   if(G.state==='play'){stepPlayer(dt);const wdt=FOC.t>0?dt*0.35:dt;stepEnemies(wdt);stepBolts(wdt);stepFrags(dt);stepWaves(dt)}
-  stepTracers(dt);PA.step(dt);PN.step(dt);BR.update(dt);
+  stepTracers(dt);PA.step(dt);PN.step(dt);BR.update(dt);stepPhys(dt);
   if(P.char){P.char.mx.update(dt);heroAnim(dt);P.char.root.position.set(P.x,0,P.z);P.char.root.visible=!(P.inv>0&&P.inv<0.5&&false)}
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}muz.intensity*=0.72;
   for(const f of FIRES){if(!f.sp)continue;f.t+=dt;f.sp.material.opacity=0.75+0.2*Math.sin(f.t*7)*Math.sin(f.t*3.1);if(Math.random()<dt*14)PA.add(f.x+rnd(-.8,.8),f.y,f.z+rnd(-.6,.6),rnd(-.3,.3),rnd(1.5,3),rnd(-.3,.3),rnd(.8,1.4),0.18,-0.5,1,.5,.15)}
@@ -540,7 +564,7 @@ let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual
 window.__mi={G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
-  const K={};await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();lightFires();bake(STATIC);
+  const K={};await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
   for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
   [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/x/drone.glb')]);
