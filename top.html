@@ -585,9 +585,9 @@ function buildBarriers(K){let mesh=null;K.bar.scene.updateMatrixWorld(true);K.ba
       return {g,off:f.position.clone().add(c).add(hc),hull:new Float32Array(g.attributes.position.array)}}))}
   for(let i=0;i<56;i++){const o=new THREE.Mesh(hull,fragM);o.castShadow=true;o.visible=false;S.add(o);FRAGP.push({o,b:null,t:0})}}
 let fragI=0;
-function resetBarriers(){if(!BARI)return;const one=new THREE.Vector3(1,1,1);for(const b of BARS){if(b.alive)continue;b.alive=true;_m4.compose(_a.set(b.x,0,b.z),b.q,one);BARI.setMatrixAt(b.i,_m4);COL.push(b.box);
+function resetBarriers(){if(!BARI)return;let fixed=0;const one=new THREE.Vector3(1,1,1);for(const b of BARS){if(b.alive)continue;b.alive=true;fixed++;_m4.compose(_a.set(b.x,0,b.z),b.q,one);BARI.setMatrixAt(b.i,_m4);COL.push(b.box);
   if(PW){const c=b.box;c.col=PW.createCollider(RAPIER.ColliderDesc.cuboid((c.x1-c.x0)/2,0.55,(c.z1-c.z0)/2).setTranslation((c.x0+c.x1)/2,0.55,(c.z0+c.z1)/2).setRestitution(0.2))}}BARI.instanceMatrix.needsUpdate=true;
-  for(const f of FRAGP){if(f.b&&PW)PW.removeRigidBody(f.b);f.b=null;f.o.visible=false}}
+  for(const f of FRAGP){if(f.b&&PW)PW.removeRigidBody(f.b);f.b=null;f.o.visible=false}navT=null;if(fixed)buildNav()}
 function shatter(b,ex,ez){if(!b.alive||!PW||!FRAGV.length)return;b.alive=false;_m4.makeScale(0,0,0);BARI.setMatrixAt(b.i,_m4);BARI.instanceMatrix.needsUpdate=true;
   const k=COL.indexOf(b.box);if(k>=0)COL.splice(k,1);if(b.box.col){PW.removeCollider(b.box.col,false);b.box.col=null}
   const set=FRAGV[(Math.random()*FRAGV.length)|0];
@@ -596,17 +596,19 @@ function shatter(b,ex,ez){if(!b.alive||!PW||!FRAGV.length)return;b.alive=false;_
     const body=PW.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(px,py,pz).setRotation({x:b.q.x,y:b.q.y,z:b.q.z,w:b.q.w}).setLinvel(dx/L*pow+rnd(-1,1),rnd(3,8),dz/L*pow+rnd(-1,1)).setAngvel({x:rnd(-8,8),y:rnd(-5,5),z:rnd(-8,8)}).setLinearDamping(0.15).setAngularDamping(0.4));
     const cd=RAPIER.ColliderDesc.convexHull(f.hull);if(cd){cd.setDensity(2.4).setFriction(0.9).setRestitution(0.2);PW.createCollider(cd,body)}
     s.b=body;s.t=0;s.o.geometry=f.g;s.o.visible=true;s.o.scale.setScalar(1)}
-  for(let i=0;i<3;i++)dustFx(b.x+rnd(-1,1),0.2,b.z+rnd(-1,1));chunks(b.x,b.z,4,0.8);snd('crumble',{vol:0.7})}
+  for(let i=0;i<3;i++)dustFx(b.x+rnd(-1,1),0.2,b.z+rnd(-1,1));chunks(b.x,b.z,4,0.8);snd('crumble',{vol:0.7});navDirty()}
 function stepShards(dt){for(const s of FRAGP){if(!s.b)continue;s.t+=dt;const p=s.b.translation(),r=s.b.rotation();s.o.position.set(p.x,p.y,p.z);s.o.quaternion.set(r.x,r.y,r.z,r.w);
   if(s.t>9){s.o.scale.multiplyScalar(Math.max(0,1-dt*2));if(s.t>11){PW.removeRigidBody(s.b);s.b=null;s.o.visible=false}}}}
 // =====================================================================================================
 // PATHFINDING (recast-navigation): enemies follow a navmesh around the cover instead of walking into it
 // =====================================================================================================
-let NQ=null;
+let NQ=null,NM=null,navT=null;
+// when cover is destroyed, rebuild the navmesh once things settle (about 30 ms), so enemies use the new gaps
+function navDirty(){if(navT)return;navT=1;later(0.6,()=>{navT=null;buildNav()})}
 async function buildNav(){try{await rcInit();const pos=[],idx=[];const quad=(x0,z0,x1,z1,y)=>{const b=pos.length/3;pos.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1);idx.push(b,b+2,b+1,b,b+3,b+2)};
   const A=ARENA+1;quad(-A,-A,A,A,0);for(const c of COL){if(c.x1-c.x0>60||c.z1-c.z0>60)continue;quad(c.x0,c.z0,c.x1,c.z1,1.0)}
   const r=generateSoloNavMesh(pos,idx,{cs:0.25,ch:0.2,walkableRadius:2,walkableHeight:8,walkableClimb:1,maxSimplificationError:1.2,maxEdgeLen:24,minRegionArea:4});
-  if(r.success){NQ=new NavMeshQuery(r.navMesh);window.__nav=1}else console.warn('navmesh',r.error)}catch(e){console.warn('navmesh',e)}}
+  if(r.success){const oq=NQ,om=NM;NQ=new NavMeshQuery(r.navMesh);NM=r.navMesh;try{oq&&oq.destroy();om&&om.destroy()}catch(_){}for(const e of EN)e.path=null;window.__nav=(window.__nav||0)+1}else console.warn('navmesh',r.error)}catch(e){console.warn('navmesh',e)}}
 const _st={x:0,y:0,z:0},_en={x:0,y:0,z:0};
 // steer toward the next corner of a path to the player; paths are refreshed a few times a second, staggered per enemy
 function navDir(e,dt,ux,uz,L){if(!NQ||L<2.6)return[ux,uz];e.pT=(e.pT||Math.random()*0.5)-dt;
@@ -691,7 +693,7 @@ function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   stepCam(dt);stepCutaway(dt);if(G.state==='play')stepArrows();R.render(S,cam)}
 let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual)return;const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;tick(dt);
   if(G.state==='play'){perfT+=raw;perfN++;if(perfT>2){if(perfT/perfN>1/50&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR)}perfT=perfN=0}}}
-window.__mi={BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
+window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);

@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+## 0.9.4 (Dec 12, 2026)
+- Enemies use the gaps: when cover is blown away, the pathfinding map rebuilds (about 30 ms) so zombies and aliens charge straight through instead of walking around barriers that are gone
+
 ## 0.9.3 (Dec 12, 2026) Simulated Explosions
 - Every explosion now plays a real fire-and-smoke simulation (Blender Mantaflow, rendered from the game's camera angle on Jacob's RTX 4060) as a 36-frame flipbook: the fireball blooms, cools to red and rolls into black smoke that clears, on top of the particle sparks, debris and scorch
 
