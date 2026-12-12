@@ -105,6 +105,7 @@ html.touch .keys{display:none}
 <div id="end" class="scr"><div class="panel"><div class="kick" id="eK">Block Cleared</div><div class="logo" style="font-size:56px" id="eT">Hollis &amp; 9th</div>
   <div class="sub" id="eS"></div><button id="bAgain" class="btn">Again</button></div></div>
 <script type="module">
+import {init as rcInit,NavMeshQuery,generateSoloNavMesh} from './lib/recast.mjs';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -397,13 +398,28 @@ function kill(e){e.dead=true;e.deadT=0;FOC.m=Math.min(1,FOC.m+(e.type==='boss'?1
   if(e.type==='boss'){$('boss').style.display='none';fireball(e.x,1.5,e.z,2);G.shake=1;snd('boom',{vol:1});setTimeout(()=>endGame(true),2600)}
   if(Math.random()<0.14)pickup('health',e.x,e.z);else if(Math.random()<0.08)pickup('frag',e.x,e.z)}
 const LZM=new THREE.MeshBasicMaterial({color:new THREE.Color(3,0.25,0.18),transparent:true,opacity:0.6,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+
+// =====================================================================================================
+// PATHFINDING (recast-navigation): enemies follow a navmesh around the cover instead of walking into it
+// =====================================================================================================
+let NQ=null;
+async function buildNav(){try{await rcInit();const pos=[],idx=[];const quad=(x0,z0,x1,z1,y)=>{const b=pos.length/3;pos.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1);idx.push(b,b+2,b+1,b,b+3,b+2)};
+  const A=ARENA+1;quad(-A,-A,A,A,0);for(const c of COL){if(c.x1-c.x0>60||c.z1-c.z0>60)continue;quad(c.x0,c.z0,c.x1,c.z1,1.0)}
+  const r=generateSoloNavMesh(pos,idx,{cs:0.25,ch:0.2,walkableRadius:2,walkableHeight:8,walkableClimb:1,maxSimplificationError:1.2,maxEdgeLen:24,minRegionArea:4});
+  if(r.success){NQ=new NavMeshQuery(r.navMesh);window.__nav=1}else console.warn('navmesh',r.error)}catch(e){console.warn('navmesh',e)}}
+const _st={x:0,y:0,z:0},_en={x:0,y:0,z:0};
+// steer toward the next corner of a path to the player; paths are refreshed a few times a second, staggered per enemy
+function navDir(e,dt,ux,uz,L){if(!NQ||L<2.6)return[ux,uz];e.pT=(e.pT||Math.random()*0.5)-dt;
+  if(e.pT<=0||!e.path){e.pT=0.45+Math.random()*0.3;_st.x=e.x;_st.z=e.z;_en.x=P.x;_en.z=P.z;try{const r=NQ.computePath(_st,_en);e.path=r&&r.success&&r.path&&r.path.length>1?r.path:null;e.pi=1}catch(_){e.path=null}}
+  if(!e.path)return[ux,uz];while(e.pi<e.path.length-1&&Math.hypot(e.path[e.pi].x-e.x,e.path[e.pi].z-e.z)<0.7)e.pi++;
+  const q=e.path[e.pi],dx=q.x-e.x,dz=q.z-e.z,l=Math.hypot(dx,dz)||1;return[dx/l,dz/l]}
 function stepEnemies(dt){for(let i=EN.length-1;i>=0;i--){const e=EN[i],c=e.c;e.t+=dt;if(c.mx)c.mx.update(dt);if(e.flashT>0){e.flashT-=dt;if(e.flashT<=0)tint(c,0)}e.busy=Math.max(0,e.busy-dt);
   if(e.dead){e.deadT+=dt;if(e.type==='drone'){e.y=Math.max(0.3,e.y-dt*5);c.root.rotation.z+=dt*5}if(e.deadT>2.2)c.root.position.y-=dt*0.7;if(e.deadT>3.2){freeChar(c);if(e.lz)S.remove(e.lz);EN.splice(i,1);continue}c.root.position.set(e.x,c.root.position.y+(e.type==='drone'?0:0),e.z);if(e.type==='drone')c.root.position.y=e.y;continue}
-  const dx=P.x-e.x,dz=P.z-e.z,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;let vx=0,vz=0;
-  if(e.type==='zombie'){const sp=(e.lunge&&e.lunge.t>0)||(e.busy>0&&!e.lunge)?0:(L<9?3.6:2.4);vx=ux*sp;vz=uz*sp;if(L<3&&e.cd<=0&&!P.dead){e.cd=1.4;play(c,'Attack',{once:true,fade:0.06,ts:1.3});e.busy=0.55;tint(c,0.25);e.flashT=0.3;e.lunge={t:0.32,ux,uz}}e.cd-=dt;if(e.lunge){e.lunge.t-=dt;if(e.lunge.t<=0&&e.lunge.t>-0.2){vx=e.lunge.ux*9;vz=e.lunge.uz*9;if(Math.hypot(P.x-e.x,P.z-e.z)<1.3){hurt(1,e.lunge.ux,e.lunge.uz);e.lunge=null}}else if(e.lunge.t<=-0.2)e.lunge=null}
+  const dx=P.x-e.x,dz=P.z-e.z,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;let vx=0,vz=0;const [nx,nz]=e.type==='drone'?[ux,uz]:navDir(e,dt,ux,uz,L);
+  if(e.type==='zombie'){const sp=(e.lunge&&e.lunge.t>0)||(e.busy>0&&!e.lunge)?0:(L<9?3.6:2.4);vx=nx*sp;vz=nz*sp;if(L<3&&e.cd<=0&&!P.dead){e.cd=1.4;play(c,'Attack',{once:true,fade:0.06,ts:1.3});e.busy=0.55;tint(c,0.25);e.flashT=0.3;e.lunge={t:0.32,ux,uz}}e.cd-=dt;if(e.lunge){e.lunge.t-=dt;if(e.lunge.t<=0&&e.lunge.t>-0.2){vx=e.lunge.ux*9;vz=e.lunge.uz*9;if(Math.hypot(P.x-e.x,P.z-e.z)<1.3){hurt(1,e.lunge.ux,e.lunge.uz);e.lunge=null}}else if(e.lunge.t<=-0.2)e.lunge=null}
     if(!e.busy)play(c,L<9?'Run':'Walk',{fade:0.2,ts:L<9?1.1:1})}
   else if(e.type==='alien'){// keep a firing distance, strafe, then a red aiming laser and a plasma bolt you can dash through
-    const want=L>13?1:L<8?-1:0;const side=((e.t*0.4+i)%2<1)?1:-1;if(e.aim<=0&&!e.busy){vx=ux*want*3.2+(-uz)*side*1.6;vz=uz*want*3.2+ux*side*1.6}
+    const want=L>13?1:L<8?-1:0;const side=((e.t*0.4+i)%2<1)?1:-1;if(e.aim<=0&&!e.busy){vx=(want>0?nx:ux)*want*3.2+(-uz)*side*1.6;vz=(want>0?nz:uz)*want*3.2+ux*side*1.6}
     if(!e.lz){e.lz=new THREE.Mesh(trGeo,LZM);e.lz.visible=false;S.add(e.lz)}
     if(e.aim>0){e.aim-=dt;const ox=e.x+ux*0.7,oz=e.z+uz*0.7;e.lz.visible=true;e.lz.position.set((ox+P.x)/2,1.4,(oz+P.z)/2);e.lz.quaternion.setFromUnitVectors(_a.set(1,0,0),_b.set(P.x-ox,0,P.z-oz).normalize());e.lz.scale.set(L,0.5+(1-e.aim/0.6)*0.8,0.5);LZM.opacity=0.3+0.5*(1-e.aim/0.6);
       if(e.aim<=0){e.lz.visible=false;bolt(ox,1.4,oz,ux*16,uz*16);snd('ashot',{vol:0.4});e.cd=rnd(1.4,2.6)}}
@@ -411,20 +427,20 @@ function stepEnemies(dt){for(let i=EN.length-1;i>=0;i--){const e=EN[i],c=e.c;e.t
     if(!e.busy){const mv=Math.hypot(vx,vz);play(c,mv>0.5?'Run':'Aim',{fade:0.2,ts:mv>0.5?mv/4.4:1})}}
   else if(e.type==='drone'){const want=L>9?1:L<6?-0.6:0;vx=ux*want*5+(-uz)*2.2;vz=uz*want*5+ux*2.2;e.y=2.6+Math.sin(e.t*2.3)*0.35;e.cd-=dt;
     if(e.cd<=0&&L<16&&onScreen(e.x,e.y,e.z)){e.cd=rnd(1.2,2);for(const s of [-0.12,0.12]){const a=Math.atan2(uz,ux)+s;bolt(e.x,1.4,e.z,Math.cos(a)*12,Math.sin(a)*12)}snd('ashot',{vol:0.3,rate:1.4})}}
-  else stepBoss(e,dt,L,ux,uz);
+  else stepBoss(e,dt,L,ux,uz,nx,nz);
   if(e.type!=='boss'){vx+=e.kx;vz+=e.kz;e.kx*=Math.max(0,1-8*dt);e.kz*=Math.max(0,1-8*dt)}
   // keep enemies from stacking on one another
   for(const o of EN){if(o===e||o.dead)continue;const ox=e.x-o.x,oz=e.z-o.z,d=Math.hypot(ox,oz),m=e.r+o.r;if(d<m&&d>0.001){vx+=ox/d*(m-d)*6;vz+=oz/d*(m-d)*6}}
   if(e.type==='drone'){e.x+=vx*dt;e.z+=vz*dt;e.x=clamp(e.x,-ARENA,ARENA);e.z=clamp(e.z,-ARENA,ARENA)}else moveCircle(e,vx*dt,vz*dt,e.r);
-  const fa=Math.atan2(ux,uz);let df=fa-e.face;df=Math.atan2(Math.sin(df),Math.cos(df));e.face+=df*Math.min(1,dt*10);c.root.rotation.y=e.face;c.root.position.set(e.x,e.y,e.z)}}
-function stepBoss(e,dt,L,ux,uz){const c=e.c;if(e.busy>0)return;e.cd-=dt;
+  const fa=e.type==='zombie'&&L>3?Math.atan2(nx,nz):Math.atan2(ux,uz);let df=fa-e.face;df=Math.atan2(Math.sin(df),Math.cos(df));e.face+=df*Math.min(1,dt*10);c.root.rotation.y=e.face;c.root.position.set(e.x,e.y,e.z)}}
+function stepBoss(e,dt,L,ux,uz,nx=ux,nz=uz){const c=e.c;if(e.busy>0)return;e.cd-=dt;
   if(!P.dead&&L<1.8){hurt(1,ux,uz)}
   if(e.leap){e.lt+=dt;const k=Math.min(1,e.lt/0.9);e.x=lerp(e.lx0,e.lx1,k);e.z=lerp(e.lz0,e.lz1,k);e.y=Math.sin(k*Math.PI)*5;if(k>=1){e.leap=0;e.y=0;play(c,'Land',{once:true});e.busy=0.5;G.shake=0.9;snd('boom',{vol:0.8,rate:0.6});
       for(let i=0;i<30;i++)PN.add(e.x+rnd(-1,1),0.2,e.z+rnd(-1,1),rnd(-6,6),rnd(.5,3),rnd(-6,6),rnd(.6,1),rnd(.3,.6),1,.45,.42,.4,.5);const d=Math.hypot(P.x-e.x,P.z-e.z);if(d<4)hurt(2,(P.x-e.x)/(d||1),(P.z-e.z)/(d||1))}return}
   if(e.cd<=0){if(L<3.6){play(c,'Throw',{once:true,fade:0.08,ts:1.5});e.busy=0.9;e.cd=rnd(1,1.5);snd('agrunt',{vol:0.7,rate:0.8});setTimeout(()=>{if(e.dead)return;const d=Math.hypot(P.x-e.x,P.z-e.z);if(d<3.8)hurt(2,(P.x-e.x)/(d||1),(P.z-e.z)/(d||1));else snd('swish',{vol:0.5,rate:0.6})},420)}
     else if(L>10&&Math.random()<0.5){e.leap=1;e.lt=0;e.lx0=e.x;e.lz0=e.z;e.lx1=P.x;e.lz1=P.z;play(c,'Jump',{once:true,ts:1.3});snd('agrunt',{vol:0.8,rate:0.7});e.cd=rnd(1.8,2.6)}
     else{play(c,'Throw',{once:true,fade:0.1,ts:1.2});e.busy=0.6;e.cd=rnd(1.2,1.9);setTimeout(()=>{if(e.dead)return;for(const s of [-0.25,0,0.25]){const a=Math.atan2(P.z-e.z,P.x-e.x)+s;bolt(e.x,2,e.z,Math.cos(a)*11,Math.sin(a)*11,2,true)}snd('bigshot',{vol:0.6})},320)}}
-  else{const sp=L>8?3.4:2.4;moveCircle(e,ux*sp*dt,uz*sp*dt,e.r);play(c,'Walk',{fade:0.2,ts:sp/2.4})}}
+  else{const sp=L>8?3.4:2.4;moveCircle(e,nx*sp*dt,nz*sp*dt,e.r);play(c,'Walk',{fade:0.2,ts:sp/2.4})}}
 function stepBolts(dt){for(let i=BOLTS.length-1;i>=0;i--){const b=BOLTS[i];b.t+=dt;const x=b.s.position.x+b.vx*dt,z=b.s.position.z+b.vz*dt;b.s.position.x=x;b.s.position.z=z;
   if(b.t%0.03<dt)PA.add(x,b.s.position.y,z,0,0,0,0.18,b.big?0.6:0.3,0,.3,1,.85);
   let gone=b.t>3||blocked(x,z,0.05);if(!gone&&!P.dead&&Math.hypot(x-P.x,z-P.z)<0.55){gone=true;const L=Math.hypot(b.vx,b.vz);hurt(b.dmg,b.vx/L,b.vz/L)}
@@ -476,7 +492,7 @@ let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual
 window.__mi={G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
-  const K={};await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);lightFires();bake(STATIC);
+  const K={};await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
   for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
   [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/x/drone.glb')]);
