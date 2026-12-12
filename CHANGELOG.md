@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.11.0 (Dec 12, 2026) Hollis & 9th
+- The level is now the real crossroads: Hollis and 9th Avenue cross at the centre with crosswalks, lane lines, sidewalks and curbs, street lamps along both streets, and a sandbag post in the middle of the intersection
+- Real city buildings (Poly Haven facades) frame the north, west and east edges; a broken brick wall closes the south
+- Four zones, each with its own cover: the alien crash site (NW, ruined foundations, scorch and fires), an army checkpoint (NE, sandbags, barrier lines, supply crates, a burnt-out tank), a parking lot (SW, rows of wrecked cars on painted bays), and a plaza (SE, paving, grass beds behind low brick planters, the downed walker)
+- Landmark collision follows each wreck's real footprint, and an enemy wedged out of sight for 8 s comes back in elsewhere, so waves can't stall
+
 ## 0.10.2 (Dec 12, 2026)
 - Loading no longer freezes at 97%: a model that fails to download (GitHub Pages briefly returns errors while publishing) is retried twice, optional models are skipped if they still fail, and a real failure shows Tap To Retry
 

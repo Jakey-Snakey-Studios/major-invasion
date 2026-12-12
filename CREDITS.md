@@ -38,3 +38,4 @@
 - Explosion flipbook: simulated and rendered in Blender (Mantaflow fire and smoke, Cycles) for this game.
 - Dec 12 (0.10.0): tanks "Mammoth Tank Mk II" by GoobNoob and "Stealth Tank" by artmanbox (Sketchfab, CC BY 4.0); pickups and supply crate from Quaternius Sci-Fi Essentials (CC0); pistol: Pole Position, Desert Eagle .44 (Sonniss GDC bundle).
 - Dec 12 (0.10.1): zombies (worker, officer, runner), alien trooper, alien drone and sandbag barricade generated for this game with Meshy (Jacob's Meshy Premium licence).
+- Dec 12 (0.11.0): Bricks105 and Grass004 from ambientCG (CC0); Poly Haven modular facades (CC0).

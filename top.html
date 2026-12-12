@@ -186,34 +186,94 @@ void main() {`).replace('#include <map_fragment>',`vec2 wuv=vWP.xz;vec4 ca=textu
 float n1=fbm(wuv*0.05),n2=fbm(wuv*0.11+17.0);vec4 col=mix(ca,cb,smoothstep(0.42,0.62,n1));col=mix(col,cc,smoothstep(0.55,0.72,n2)*0.8);
 diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.normalMap.repeat.set(44,44);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),gm);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;STATIC.add(ground);
-  // one broken highway crosses the field; everything else is churned ground
-  const road=new THREE.Mesh(new THREE.PlaneGeometry(200,13),PBR('Asphalt031',[50,3.2],{rough:0.6}));road.rotation.x=-Math.PI/2;road.position.set(0,0.01,-16);road.receiveShadow=true;road.material.polygonOffset=true;road.material.polygonOffsetFactor=-1;STATIC.add(road);
+  // ================= HOLLIS & 9TH =================
+  // Two streets cross at the centre (Hollis runs east-west, 9th Avenue north-south). Sidewalks and curbs edge the four
+  // blocks; real Poly Haven facades frame the north, west and east edges; each block is its own zone with low cover:
+  // NW the alien crash site, NE an army checkpoint, SW a parking lot, SE a plaza with the downed walker.
+  const RW=6,SW=9,E=ARENA+0.5;
+  const roadM=PBR('Asphalt031',[1,1],{rough:0.6});roadM.map.repeat.set(3,24);if(roadM.normalMap)roadM.normalMap.repeat.set(3,24);
+  for(const [w,h,rot] of [[2*RW,120,0],[2*RW,120,Math.PI/2]]){const r=new THREE.Mesh(new THREE.PlaneGeometry(w,h),roadM);r.rotation.set(-Math.PI/2,0,rot);r.position.y=0.012;r.receiveShadow=true;r.material.polygonOffset=true;r.material.polygonOffsetFactor=-1;STATIC.add(r)}
   const lineM=new THREE.MeshStandardMaterial({color:0xcfc6a8,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2});
-  for(let i=-ARENA;i<ARENA;i+=6){if(Math.random()<0.25)continue;const l=new THREE.Mesh(new THREE.PlaneGeometry(3,0.16),lineM);l.rotation.set(-Math.PI/2,0,0);l.position.set(i,0.025,-16);STATIC.add(l)}
+  for(let i=-56;i<56;i+=6)for(const [x,z,r] of [[i,0,0],[0,i,Math.PI/2]]){if(Math.abs(i)<SW+1)continue;const l=new THREE.Mesh(new THREE.PlaneGeometry(3,0.16),lineM);l.rotation.set(-Math.PI/2,0,r);l.position.set(x,0.02,z);STATIC.add(l)}
+  for(const [x,z,r] of [[0,SW,0],[0,-SW,0],[SW,0,Math.PI/2],[-SW,0,Math.PI/2]])for(let k=-4;k<=4;k++){const l=new THREE.Mesh(new THREE.PlaneGeometry(0.55,2.6),lineM);l.rotation.set(-Math.PI/2,0,r);l.position.set(x+(r?0:k*1.25),0.02,z+(r?k*1.25:0));STATIC.add(l)}
+  // sidewalks and curbs along both streets, on all four blocks
+  const walk=PBR('PavingStones142',[1,1],{rough:0.85}),curbM=PBR('Concrete046',[1,1],{col:0x9a958d});
+  for(const sx of [-1,1])for(const sz of [-1,1]){const L=E-RW;
+    for(const along of ['x','z']){const g=new THREE.BoxGeometry(along==='x'?L:SW-RW,0.14,along==='x'?SW-RW:L);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(along==='x'?L:3)/2,uv.getY(i)*(along==='x'?3:L)/2);
+      const m=new THREE.Mesh(g,walk);m.receiveShadow=true;if(along==='x')m.position.set(sx*(RW+L/2),0.07,sz*(RW+(SW-RW)/2));else m.position.set(sx*(RW+(SW-RW)/2),0.07,sz*(RW+L/2));STATIC.add(m);
+      const c=new THREE.Mesh(new THREE.BoxGeometry(along==='x'?L:0.28,0.2,along==='x'?0.28:L),curbM);if(along==='x')c.position.set(sx*(RW+L/2),0.1,sz*(RW+0.14));else c.position.set(sx*(RW+0.14),0.1,sz*(RW+L/2));c.receiveShadow=true;STATIC.add(c)}}
+  // city frame: facade buildings on the far side of the north, west and east edges (two floors on touch devices)
+  if(K.apt&&K.fac){const lit=[new THREE.MeshBasicMaterial({color:0xd99a58}),new THREE.MeshBasicMaterial({color:0x7fa8d8})];const fillM=new THREE.MeshStandardMaterial({color:0x17181a,roughness:1}),roofM=PBR('Concrete046',[8,8],{col:0x8a857e,rough:0.95});
+    const APT={shops:['door_window_small_01','door_centered_large_01','door_window_small_05','door_offset_small_03'],win:['window_centered_double_01','window_centered_small_01','window_centered_double_02']};
+    const FAC={shops:['door_recessed_large_01','door_window_small_01'],win:['window_tall_large_02','window_centered_medium_01']};
+    // a row of bays along a building's street face; nx,nz point from the building out to the street
+    const face=(kit,K2,gp,x0,z0,ux,uz,ry,nx,nz,bays,floors,k0)=>{for(let b=0;b<bays;b++){const x=x0+ux*3*(b+1),z=z0+uz*3*(b+1);const shop=K2.shops[(b+k0)%K2.shops.length];
+      piece(kit,'wall_'+shop,x,0,z,ry,gp);piece(kit,shop,x,0,z,ry,gp);piece(kit,'dado_'+shop,x,0,z,ry,gp)||piece(kit,'dado_standard_standard_01',x,0,z,ry,gp);
+      for(let f=1;f<=floors;f++){const w=K2.win[(b+f+k0)%K2.win.length];const hw=piece(kit,'wall_'+w,x,f*3,z,ry,gp),hp=piece(kit,w,x,f*3,z,ry,gp);
+        if(hw&&hp&&(b*7+f*3+k0)%5===0){const q=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.2),lit[(b+f)%2]);q.position.set(x-ux*1.5-nx*0.6,f*3+1.4,z-uz*1.5-nz*0.6);q.rotation.y=ry;gp.add(q)}}
+      piece(kit,'cornice_standard_standard_01',x,floors*3+3,z,ry,gp)}};
+    const FL=TOUCH?1:2,D=10;let k0=0;
+    // [edge normal nx,nz] and the two stretches of each edge either side of the street that leaves through it
+    for(const [nx,nz] of [[0,1],[1,0],[-1,0]])for(const side of [-1,1]){const apt=(k0++%2)===0,kit=apt?K.apt:K.fac,K2=apt?APT:FAC,floors=apt?FL+1:FL,top=floors*3+3;
+      const ry=Math.atan2(nx,nz),ux=Math.cos(ry),uz=-Math.sin(ry);const span=E-SW-1,bays=Math.floor(span/3);
+      const fx=-nx*(E+0.6),fz=-nz*(E+0.6);// the facade line, just outside the arena
+      const along=side*(SW+1+span/2);const cx=fx+(nz?along:0)-nx*D/2,cz=fz+(nx?along:0)-nz*D/2;
+      const gp=new THREE.Group();S.add(gp);BLDG.push({gp,cx,cz,half:Math.max(span/2,D/2),top,fade:1});
+      const x0=fx+(nz?along:0)-ux*(bays*3/2+1.5),z0=fz+(nx?along:0)-uz*(bays*3/2+1.5);face(kit,K2,gp,x0,z0,ux,uz,ry,nx,nz,bays,floors,k0*3);
+      const fill=new THREE.Mesh(new THREE.BoxGeometry(nz?bays*3:D,top-0.2,nz?D:bays*3),fillM);fill.position.set(cx-nx*0.4,(top-0.2)/2,cz-nz*0.4);gp.add(fill);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(nz?bays*3+0.4:D+0.4,0.3,nz?D+0.4:bays*3+0.4),roofM);roof.position.set(cx-nx*0.4,top+0.05,cz-nz*0.4);gp.add(roof)}}
+  // south edge (behind the camera): a low broken wall so the field doesn't just end
   box(-200,-ARENA-2,-200,200);box(ARENA+2,200,-200,200);box(-200,200,-200,-ARENA-2);box(-200,200,ARENA+2,200);
-  // low cover in loose clusters: barrier lines, wrecks, bins, utility boxes, burning barrels
+  const brick=PBR('Bricks105',[1,1],{rough:0.9,col:0xb5aaa0});
+  // a ruined wall run: jagged segments of brick, waist to chest height (top-down low cover)
+  const ruin=(x0,z0,x1,z1,hMin=0.8,hMax=1.7,gap=0.25)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(L/1.6)),dx=(x1-x0)/n,dz=(z1-z0)/n,ry=Math.atan2(-(z1-z0),x1-x0);
+    for(let i=0;i<n;i++){if(Math.random()<gap)continue;const h=rnd(hMin,hMax),g=new THREE.BoxGeometry(1.6,h,0.4);const uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*0.8,uv.getY(j)*h*0.5);
+      const m=new THREE.Mesh(g,brick);m.position.set(x0+dx*(i+0.5),h/2,z0+dz*(i+0.5));m.rotation.y=ry+rnd(-0.06,0.06);m.castShadow=m.receiveShadow=true;STATIC.add(m);solid(m,0.05)}};
+  ruin(-E,E-1,-SW-1,E-1,0.6,1.3,0.3);ruin(SW+1,E-1,E,E-1,0.6,1.3,0.3);
+  // lamps along both streets
+  for(const x of [-32,-20,20,32])for(const z of [-SW+0.6,SW-0.6])lampAt(K.lamp,x,z,z>0?Math.PI:0);for(const z of [-32,-20,20,32])for(const x of [-SW+0.6,SW-0.6])lampAt(K.lamp,x,z,x>0?-Math.PI/2:Math.PI/2);
   const cars=[K.car1,K.car2,K.car3,K.car4,K.car5];
-  [[-6,-14,0.3,1],[9,13,-0.2,1],[-18,6,1.4,1],[19,-7,1.7,0],[28,8,0.1,1],[-29,-6,-0.2,1],[4,-29,1.5,0],[-3,27,1.4,1],[-24,-24,0.8,1],[25,24,2.2,1]].forEach(([x,z,ry,burnt],i)=>carAt(cars[i%cars.length],x,z,ry,burnt));
-  const lines=[[6,-5,0,3],[-7,7,0.2,3],[-10,-4,Math.PI/2,2],[11,4,Math.PI/2,2],[0,-19,0.1,4],[2,19,-0.1,4],[-20,-1,Math.PI/2,3],[21,1,Math.PI/2,3],[-14,-15,0.7,2],[14,14,0.7,2],[-30,16,1.2,2],[30,-16,1.2,2],[16,-26,0.4,2],[-16,26,0.4,2]];
+  // the crossroads: an abandoned roadblock and a sandbag post in the middle, cars caught in the street
+  [[-3.5,-14,1.5,1],[3,15,1.6,0],[-15,2.5,0.1,1],[17,-3,0.05,0]].forEach(([x,z,ry,b],i)=>carAt(cars[i%5],x,z,ry,b));
+  const lines=[[0,-22,0,2],[0,22,0,2],[-22,0,Math.PI/2,2],[22,0,Math.PI/2,2],[16,-16,0,3],[24,-31,0,3],[31,-20,Math.PI/2,2]];
   for(const [x,z,r,n] of lines)for(let k=0;k<n;k++){const ox=Math.cos(r)*k*2.05-(n-1)*Math.cos(r),oz=-Math.sin(r)*k*2.05+(n-1)*Math.sin(r);BARS.push({x:x+ox,z:z+oz,r:r+rnd(-.08,.08)})}
   buildBarriers(K);
-  for(const [x,z] of [[-8.2,-12],[8.4,15],[-12,9],[13,-9],[-25,9],[24,-10],[33,30],[-33,-31]])solid(place(K.trash,x,0,z,rnd(0,6)),0.05);
-  for(const [x,z] of [[9,-21],[-9,22],[23,9],[-22,-9]])solid(place(K.ubox,x,0,z,rnd(0,6)),0.05);
-  for(const [x,z] of [[-11,-10],[12,10],[-27,22],[27,-22],[0,33],[0,-33]]){solid(place(K.stove,x,0,z),0.1);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9})}
-  for(const [x,z,r] of [[-16,-8,0],[16,8,Math.PI],[-8,16,Math.PI/2],[8,-16,-Math.PI/2],[-34,0,0],[34,0,Math.PI]])lampAt(K.lamp,x,z,r)
-  // landmarks from the library (Sketchfab, CC BY): a crashed alien ship, a downed walker, two burnt-out tanks, each still burning
-  if(K.wreck)landmark(K.wreck,-25,21,0.6,15,{tilt:0.1,burnt:false});if(K.mech)landmark(K.mech,25,-26,2.2,5,{tilt:0.45});
-  if(K.tank1)landmark(K.tank1,-27,-15,0.5,8.5);if(K.tank2)landmark(K.tank2,24,17,2.5,7.5);
-  // sandbag barricades (Meshy) as low cover around the field: a ring near the start and emplacements by the landmarks
+  // NW: crash site. The ship ploughed in from the north-west and tore up the block: ruined foundations, scorch, fires
+  if(K.wreck)landmark(K.wreck,-25,-25,0.7,15,{tilt:0.1,burnt:false});
+  ruin(-38,-13,-28,-13);ruin(-38,-13,-38,-22);ruin(-14,-38,-14,-30);ruin(-22,-38,-14,-38,0.6,1.2);
+  for(const [x,z] of [[-13,-21],[-31,-12],[-18,-31]]){place(K.stove,x,0,z);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9});solid(place(K.trash,x+1.2,0,z+0.8,rnd(0,6)),0.05)}
+  for(let i=0;i<6;i++)crater(rnd(-36,-14),rnd(-36,-14),rnd(3,6));
+  // NE: army checkpoint. Sandbag walls, barrier lines, a burnt-out tank, supply crates
+  if(K.tank1)landmark(K.tank1,30,-30,0.6,8.5);
+  if(K.crate)for(const [x,z,r] of [[14,-27,0.2],[15.6,-27.3,0.1],[14.8,-25.4,1.4],[36,-12,0.3]]){const o=place(K.crate,x,0,z,r,1);const b=sizeOf(o),sc=1.4/(b.max.y-b.min.y);o.scale.setScalar(sc);o.position.y=-b.min.y*sc;solid(o,0.05)}
+  for(const [x,z] of [[33,-14],[12,-34]])solid(place(K.ubox,x,0.18,z,rnd(0,6)),0.05);
+  // SW: parking lot. Two rows of wrecked cars on painted bays, a burning one, bins
+  const bayM=new THREE.MeshStandardMaterial({color:0xd8d2bf,roughness:0.8,polygonOffset:true,polygonOffsetFactor:-2});
+  for(const zr of [17,30])for(let i=0;i<6;i++){const x=-14-i*4.2;const l=new THREE.Mesh(new THREE.PlaneGeometry(0.14,5),bayM);l.rotation.x=-Math.PI/2;l.position.set(x+2.1,0.02,zr);STATIC.add(l);
+    if((i*7+zr)%3!==0)carAt(cars[(i+zr)%5],x,zr,Math.PI/2+rnd(-0.12,0.12),(i+zr)%4===0)}
+  if(K.tank2)landmark(K.tank2,-34,23.5,1.4,7);
+  for(const [x,z] of [[-12,23],[-38,13]])solid(place(K.trash,x,0,z,rnd(0,6)),0.05);
+  {const x=-22,z=24;place(K.stove,x,0,z);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9})}
+  // SE: plaza. Paving, grass beds behind low brick planters, the downed walker in the middle
+  const plaza=new THREE.Mesh(new THREE.PlaneGeometry(30,30),PBR('PavingStones142',[22,22],{rough:0.85,col:0xb0aaa0}));plaza.rotation.x=-Math.PI/2;plaza.position.set(25,0.03,25);plaza.receiveShadow=true;plaza.material.polygonOffset=true;plaza.material.polygonOffsetFactor=-1;STATIC.add(plaza);
+  const grass=PBR('Grass004',[2,2],{rough:1,col:0xb8c4a0});
+  for(const [x,z,w,d] of [[16,16,6,6],[34,16,6,6],[16,34,6,6],[34,34,6,6]]){const gm2=new THREE.Mesh(new THREE.PlaneGeometry(w,d),grass);gm2.rotation.x=-Math.PI/2;gm2.position.set(x,0.05,z);gm2.material.polygonOffset=true;gm2.material.polygonOffsetFactor=-2;STATIC.add(gm2);
+    ruin(x-w/2,z-d/2,x+w/2,z-d/2,0.5,0.7,0);ruin(x-w/2,z+d/2,x+w/2,z+d/2,0.5,0.7,0.5)}
+  if(K.mech)landmark(K.mech,25,25,2.2,5,{tilt:0.45});else if(K.tank2)landmark(K.tank2,25,25,2.5,7);
+  {const x=30,z=19;place(K.stove,x,0,z);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9})}
+  // sandbag barricades (Meshy): the post at the crossroads, then emplacements in the zones
   if(K.sand){const b=sizeOf(K.sand.scene),sc=2.6/Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
-    for(const [x,z,r] of [[-4,-6,0.2],[5,8,3.2],[-9,3,1.6],[10,-2,-1.4],[-20,14,0.9],[-21,-10,2.4],[19,-19,-0.6],[18,12,2.8],[0,-26,0],[-3,25,3.1],[31,-4,1.5],[-31,4,-1.6]])solid(place(K.sand,x,-b.min.y*sc,z,r,sc),0.05)}
-  // craters across the field
-  for(let i=0;i<14;i++){const x=rnd(-36,36),z=rnd(-36,36);if(Math.hypot(x,z-2)<8)continue;crater(x,z,rnd(2.5,5))}}
+    for(const [x,z,r] of [[-3.2,-4.2,0],[3.2,4.2,Math.PI],[4.4,-3,Math.PI/2],[-4.4,3,-Math.PI/2],[20,-22,0.3],[27,-20,-0.2],[33,-24,1.6],[-20,-18,2.4],[-30,-30,0.6],[20,30,0],[30,32,3.1],[-16,36,0],[-36,32,1.6]])solid(place(K.sand,x,-b.min.y*sc,z,r,sc),0.05)}
+  // street damage: a few craters in the asphalt
+  for(const [x,z] of [[-2,-30],[2,33],[-31,1],[29,-1],[7,-9]])crater(x,z,rnd(2.6,4))}
+
 const SCAR=[];function crater(x,z,sz){const M2=window.__decM;if(!M2)return SCAR.push([x,z,sz]);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),M2.mS);m.position.set(x,0.028,z);m.rotation.y=Math.random()*6.28;m.scale.setScalar(sz);STATIC.add(m)}
 function landmark(g,x,z,ry,len,{burnt=true,tilt=0,fire=true}={}){const o=prep(g.scene.clone(true));
   if(burnt)o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();if(m.material.color)m.material.color.multiplyScalar(0.38);if(m.material.emissive){m.material.emissive.setRGB(0,0,0);m.material.emissiveMap=null}m.material.roughness=Math.min(1,(m.material.roughness??0.8)+0.25)}});
   o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),sc=len/Math.max(sz.x,sz.z);o.scale.multiplyScalar(sc);
-  o.position.set(-(b.min.x+b.max.x)/2*sc,-b.min.y*sc-0.15,-(b.min.z+b.max.z)/2*sc);const w=new THREE.Group();w.add(o);w.position.set(x,0,z);w.rotation.set(tilt,ry,0);STATIC.add(w);solid(w,0.2);
+  o.position.set(-(b.min.x+b.max.x)/2*sc,-b.min.y*sc-0.15,-(b.min.z+b.max.z)/2*sc);const w=new THREE.Group();w.add(o);w.position.set(x,0,z);w.rotation.set(tilt,ry,0);STATIC.add(w);
+  // collision follows the real footprint: a chain of small boxes along the long axis, not one huge axis-aligned box around a rotated model
+  {const lx=sz.x*sc,lz=sz.z*sc,long=lx>=lz,Lg=Math.max(lx,lz),Wd=Math.min(lx,lz),n=Math.max(1,Math.ceil(Lg/Wd)),h=Wd*0.42;for(let i=0;i<n;i++){const t=(i+0.5)/n-0.5,ax=long?t*Lg:0,az=long?0:t*Lg;const wx=x+ax*Math.cos(ry)+az*Math.sin(ry),wz=z-ax*Math.sin(ry)+az*Math.cos(ry);box(wx-h,wx+h,wz-h,wz+h)}}
   if(fire)FIRES.push({x:x+rnd(-1,1),z:z+rnd(-1,1),y:Math.min(3,sz.y*sc*0.5),t:Math.random()*9,s:1.3});crater(x,z,len*0.9);return w}
 function solid(o,pad){const b=sizeOf(o);box(b.min.x-pad,b.max.x+pad,b.min.z-pad,b.max.z+pad);return o}
 function lampAt(g,x,z,ry){const o=place(g,x,0.18,z,ry);const b=sizeOf(o);const top=b.max.y;const hx=(b.min.x+b.max.x)/2,hz=(b.min.z+b.max.z)/2;
@@ -638,7 +698,9 @@ function navDir(e,dt,ux,uz,L){if(!NQ||L<2.6)return[ux,uz];e.pT=(e.pT||Math.rando
   const q=e.path[e.pi],dx=q.x-e.x,dz=q.z-e.z,l=Math.hypot(dx,dz)||1;return[dx/l,dz/l]}
 function stepEnemies(dt){for(let i=EN.length-1;i>=0;i--){const e=EN[i],c=e.c;e.t+=dt;if(c.mx)c.mx.update(dt);if(e.flashT>0){e.flashT-=dt;if(e.flashT<=0)tint(c,0)}e.busy=Math.max(0,e.busy-dt);
   if(e.dead){e.deadT+=dt;if(e.type==='drone'){e.y=Math.max(0.3,e.y-dt*5);c.root.rotation.z+=dt*5}if(e.rb){if(e.deadT>3.2)dropBody(e);else continue}if(e.deadT>2.2)c.root.position.y-=dt*0.7;if(e.deadT>3.2){freeChar(c);if(e.lz)S.remove(e.lz);EN.splice(i,1);continue}c.root.position.set(e.x,c.root.position.y+(e.type==='drone'?0:0),e.z);if(e.type==='drone')c.root.position.y=e.y;continue}
-  const dx=P.x-e.x,dz=P.z-e.z,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;let vx=0,vz=0;const [nx,nz]=e.type==='drone'?[ux,uz]:navDir(e,dt,ux,uz,L);
+  const dx=P.x-e.x,dz=P.z-e.z,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;let vx=0,vz=0;
+  // failsafe: an enemy that hasn't moved in 8 s while off-screen (wedged behind something) comes back in somewhere else
+  e.stT=(e.stT||0)+dt;if(e.stT>8){if(Math.hypot(e.x-(e.sx??e.x+9),e.z-(e.sz??e.z))<1&&e.type!=='boss'&&!onScreen(e.x,1,e.z)){const [rx,rz]=spawnPoint();e.x=rx;e.z=rz;e.path=null;dropBody(e)}e.stT=0;e.sx=e.x;e.sz=e.z}const [nx,nz]=e.type==='drone'?[ux,uz]:navDir(e,dt,ux,uz,L);
   if(e.type==='stalker'){// a fast skittering hunter: weaves in, then pounces
     e.cd-=dt;if(e.pounce){e.pounce.t-=dt;vx=e.pounce.ux*13;vz=e.pounce.uz*13;if(!e.pounce.hit&&Math.hypot(P.x-e.x,P.z-e.z)<1.1){e.pounce.hit=1;hurt(1,e.pounce.ux,e.pounce.uz)}if(e.pounce.t<=0)e.pounce=null}
     else if(!e.busy){const sp=L>5?7.2:4.6,wv=Math.sin(e.t*5+i)*0.55;vx=(nx-nz*wv)*sp;vz=(nz+nx*wv)*sp;if(L<4.6&&e.cd<=0&&!P.dead){e.cd=1.5;e.pounce={t:0.28,ux,uz};snd('agrunt',{vol:0.35,rate:1.7})}}
@@ -727,7 +789,7 @@ let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual
   if(G.state==='play'){perfT+=raw;perfN++;if(perfT>2){if(perfT/perfN>1/50&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR)}perfT=perfN=0}}}
 window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
-(async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
+(async()=>{const KN={apt:'env_modular_urban_apartments_facade',fac:'env_modular_factory_facade',lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;const XP=n=>'assets/x/'+(TOUCH&&n!=='wreck'&&n!=='crate_tarp_large'?'m/':'')+n+'.glb';
   await Promise.all([...Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)),...[['tank1','tank1'],['tank2','tank2'],['wreck','wreck'],['crate','crate_tarp_large'],...(TOUCH?[]:[['mech','mech']])].map(([k,n])=>load(XP(n)).then(g=>K[k]=g).catch(()=>{})),load('assets/meshy/barricade.glb').then(g=>K.sand=g).catch(()=>{})]);buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
