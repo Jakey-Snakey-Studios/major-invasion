@@ -120,6 +120,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {ConvexObjectBreaker} from 'three/addons/misc/ConvexObjectBreaker.js';
+import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 // =====================================================================================================
 // Major Invasion, isometric prototype. Camera above and behind at an angle (Alienation, Ruiner):
 // move with one stick, aim with the other; dash through danger; frags; waves of aliens, zombies and
@@ -151,7 +153,7 @@ const load=p=>(nReq++,prog(),GL.loadAsync(p).then(g=>{nDone++;prog();return g}))
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 // ---------- sound ----------
 const AC=new (window.AudioContext||window.webkitAudioContext)();const master=AC.createGain();master.gain.value=0.9;master.connect(AC.destination);const BUF={};
-for(const n of ['shot','shot2','shell','jet','ship','ashot','boom','sub','hurt','adie','agrunt','splat','squish','ping','punch','swish','beam','reload','rack','bigshot','ufo'])
+for(const n of ['crumble','shot','shot2','shell','jet','ship','ashot','boom','sub','hurt','adie','agrunt','splat','squish','ping','punch','swish','beam','reload','rack','bigshot','ufo'])
   fetch('sfx/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(d=>BUF[n]=d).catch(()=>{});
 function snd(n,{vol=1,rate=1,det=0.08}={}){const b=BUF[n];if(!b||AC.state!=='running')return;const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=rate*(1+(Math.random()-.5)*det);const g=AC.createGain();g.gain.value=vol;s.connect(g).connect(master);s.start()}
 const music=new Audio('music/gritty_assault.mp3');music.loop=true;music.volume=0.2;
@@ -191,7 +193,8 @@ diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.
   const cars=[K.car1,K.car2,K.car3,K.car4,K.car5];
   [[-6,-14,0.3,1],[9,13,-0.2,1],[-18,6,1.4,1],[19,-7,1.7,0],[28,8,0.1,1],[-29,-6,-0.2,1],[4,-29,1.5,0],[-3,27,1.4,1],[-24,-24,0.8,1],[25,24,2.2,1]].forEach(([x,z,ry,burnt],i)=>carAt(cars[i%cars.length],x,z,ry,burnt));
   const lines=[[6,-5,0,3],[-7,7,0.2,3],[-10,-4,Math.PI/2,2],[11,4,Math.PI/2,2],[0,-19,0.1,4],[2,19,-0.1,4],[-20,-1,Math.PI/2,3],[21,1,Math.PI/2,3],[-14,-15,0.7,2],[14,14,0.7,2],[-30,16,1.2,2],[30,-16,1.2,2],[16,-26,0.4,2],[-16,26,0.4,2]];
-  for(const [x,z,r,n] of lines)for(let k=0;k<n;k++){const ox=Math.cos(r)*k*2.05-(n-1)*Math.cos(r),oz=-Math.sin(r)*k*2.05+(n-1)*Math.sin(r);solid(place(K.bar,x+ox,0,z+oz,r+rnd(-.08,.08)),0.1)}
+  for(const [x,z,r,n] of lines)for(let k=0;k<n;k++){const ox=Math.cos(r)*k*2.05-(n-1)*Math.cos(r),oz=-Math.sin(r)*k*2.05+(n-1)*Math.sin(r);BARS.push({x:x+ox,z:z+oz,r:r+rnd(-.08,.08)})}
+  buildBarriers(K);
   for(const [x,z] of [[-8.2,-12],[8.4,15],[-12,9],[13,-9],[-25,9],[24,-10],[33,30],[-33,-31]])solid(place(K.trash,x,0,z,rnd(0,6)),0.05);
   for(const [x,z] of [[9,-21],[-9,22],[23,9],[-22,-9]])solid(place(K.ubox,x,0,z,rnd(0,6)),0.05);
   for(const [x,z] of [[-11,-10],[12,10],[-27,22],[27,-22],[0,33],[0,-33]]){solid(place(K.stove,x,0,z),0.1);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9})}
@@ -389,7 +392,7 @@ function throwFrag(){if(G.frags<=0)return;G.frags--;drawHud();let tx,tz;if(!TOUC
   const m=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0x3a4a2c,roughness:0.6}));m.castShadow=true;S.add(m);
   FR.push({m,x:P.x,y:1.4,z:P.z,vx:Math.cos(u)*L/t,vz:Math.sin(u)*L/t,vy:(0-1.4+0.5*20*t*t)/t,t:t+0.05});snd('swish',{vol:0.5,rate:0.9})}
 const FR=[];function stepFrags(dt){for(let i=FR.length-1;i>=0;i--){const f=FR[i];f.vy-=20*dt;f.x+=f.vx*dt;f.z+=f.vz*dt;f.y=Math.max(0.15,f.y+f.vy*dt);f.m.position.set(f.x,f.y,f.z);f.t-=dt;if(f.t<=0){S.remove(f.m);FR.splice(i,1);blast(f.x,f.z,4.2,8)}}}
-function blast(x,z,r,dmg){fireball(x,0.6,z,1.2);chunks(x,z,8,1);decal('scorch',x,z,r*1.5);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
+function blast(x,z,r,dmg){for(const b of BARS)if(b.alive&&Math.hypot(b.x-x,b.z-z)<r*0.7+0.8)shatter(b,x,z);fireball(x,0.6,z,1.2);chunks(x,z,8,1);decal('scorch',x,z,r*1.5);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
   for(const e of EN){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r){const k=1-d/r*0.5;hitEnemy(e,dmg*k,e.x,e.z,(e.x-x)/(d||1),(e.z-z)/(d||1),true)}}
   const pd=Math.hypot(P.x-x,P.z-z);if(pd<r*0.6)hurt(2,(P.x-x)/(pd||1),(P.z-z)/(pd||1))}
 function hurt(n,kx=0,kz=0){if(P.inv>0||P.dead>0||G.state!=='play')return;G.hp-=n;P.inv=0.6;P.kx=kx*9;P.kz=kz*9;P.stag=0.25;P.hitT=0.28;drawHud();snd('hurt',{vol:0.6});G.shake=Math.min(1,G.shake+0.5);
@@ -535,7 +538,7 @@ const LZM=new THREE.MeshBasicMaterial({color:new THREE.Color(3,0.25,0.18),transp
 let PW=null;const CHUNKS=[];
 async function initPhys(){try{await RAPIER.init();PW=new RAPIER.World({x:0,y:-20,z:0});
   PW.createCollider(RAPIER.ColliderDesc.cuboid(ARENA+4,0.1,ARENA+4).setTranslation(0,-0.1,0).setFriction(1.2).setRestitution(0.15));
-  for(const c of COL){if(c.x1-c.x0>60||c.z1-c.z0>60)continue;PW.createCollider(RAPIER.ColliderDesc.cuboid((c.x1-c.x0)/2,0.55,(c.z1-c.z0)/2).setTranslation((c.x0+c.x1)/2,0.55,(c.z0+c.z1)/2).setRestitution(0.2))}
+  for(const c of COL){if(c.x1-c.x0>60||c.z1-c.z0>60)continue;c.col=PW.createCollider(RAPIER.ColliderDesc.cuboid((c.x1-c.x0)/2,0.55,(c.z1-c.z0)/2).setTranslation((c.x0+c.x1)/2,0.55,(c.z0+c.z1)/2).setRestitution(0.2))}
   const g=new THREE.BoxGeometry(1,1,1),m=PBR('Concrete046',[0.3,0.3],{col:0x8f8a82});
   for(let i=0;i<36;i++){const o=new THREE.Mesh(g,m);o.castShadow=true;o.visible=false;S.add(o);CHUNKS.push({o,b:null,t:0})}window.__phys=1}catch(e){console.warn('physics',e)}}
 let chunkI=0;
@@ -551,6 +554,46 @@ function stepPhys(dt){if(!PW)return;PW.timestep=Math.min(dt,1/30);PW.step();
     if(c.t>7){PW.removeRigidBody(c.b);c.b=null;c.o.visible=false}}
   for(const e of EN){if(!e.rb)continue;const p=e.rb.translation(),r=e.rb.rotation();_q2.set(r.x,r.y,r.z,r.w);_v2.set(0,-e.rbH,0).applyQuaternion(_q2);e.c.root.position.set(p.x+_v2.x,p.y+_v2.y,p.z+_v2.z);e.c.root.quaternion.copy(_q2);e.x=p.x;e.z=p.z}}
 function dropBody(e){if(e.rb&&PW){PW.removeRigidBody(e.rb);e.rb=null;e.c.root.quaternion.identity()}}
+// =====================================================================================================
+// DESTRUCTIBLE BARRIERS: every concrete barrier is one instance of a shared mesh. A blast close enough
+// swaps it for pre-cut concrete shards (three.js ConvexObjectBreaker on the barrier's hull) that fly on
+// Rapier convex-hull bodies, bounce off the ground and other cover, and settle as rubble
+// =====================================================================================================
+const BARS=[];let BARI=null;const FRAGV=[];const FRAGP=[];let fragM=null;
+function planarUV(g){const p=g.attributes.position,n=g.attributes.normal,uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));let u,v;if(ay>=ax&&ay>=az){u=p.getX(i);v=p.getZ(i)}else if(ax>=az){u=p.getZ(i);v=p.getY(i)}else{u=p.getX(i);v=p.getY(i)}uv[i*2]=u*0.6;uv[i*2+1]=v*0.6}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g}
+function buildBarriers(K){let mesh=null;K.bar.scene.updateMatrixWorld(true);K.bar.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o});if(!mesh)return;
+  const geo=mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);geo.computeBoundingBox();
+  const im=new THREE.InstancedMesh(geo,mesh.material,BARS.length);im.castShadow=im.receiveShadow=true;
+  const Yax=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1);
+  BARS.forEach((b,i)=>{b.i=i;b.alive=true;b.q=new THREE.Quaternion().setFromAxisAngle(Yax,b.r);_m4.compose(_a.set(b.x,0,b.z),b.q,one);im.setMatrixAt(i,_m4);
+    const bb=geo.boundingBox.clone().applyMatrix4(_m4);b.box={x0:bb.min.x-0.1,x1:bb.max.x+0.1,z0:bb.min.z-0.1,z1:bb.max.z+0.1};COL.push(b.box)});
+  S.add(im);BARI=im;
+  // pre-cut three fracture patterns from the barrier's convex hull
+  const pts=[],pa=geo.attributes.position;for(let i=0;i<pa.count;i+=2)pts.push(new THREE.Vector3().fromBufferAttribute(pa,i));
+  const hull=new ConvexGeometry(pts),hb=new THREE.Box3().setFromBufferAttribute(hull.attributes.position),hc=hb.getCenter(new THREE.Vector3()),hs=hb.getSize(new THREE.Vector3());hull.translate(-hc.x,-hc.y,-hc.z);
+  fragM=PBR('Concrete046',[1,1],{col:0xd2ccc2});const brk=new ConvexObjectBreaker(0.35,0.02);
+  for(let v=0;v<3;v++){const m=new THREE.Mesh(hull,fragM);brk.prepareBreakableObject(m,100,new THREE.Vector3(),new THREE.Vector3(),true);
+    const p=new THREE.Vector3(rnd(-hs.x*0.3,hs.x*0.3),hs.y*0.3,hs.z*0.5),parts=brk.subdivideByImpact(m,p,new THREE.Vector3(0,0,-1),2,2).slice(0,14);
+    FRAGV.push(parts.map(f=>{const g=f.geometry;g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());g.translate(-c.x,-c.y,-c.z);planarUV(g);
+      return {g,off:f.position.clone().add(c).add(hc),hull:new Float32Array(g.attributes.position.array)}}))}
+  for(let i=0;i<56;i++){const o=new THREE.Mesh(hull,fragM);o.castShadow=true;o.visible=false;S.add(o);FRAGP.push({o,b:null,t:0})}}
+let fragI=0;
+function resetBarriers(){if(!BARI)return;const one=new THREE.Vector3(1,1,1);for(const b of BARS){if(b.alive)continue;b.alive=true;_m4.compose(_a.set(b.x,0,b.z),b.q,one);BARI.setMatrixAt(b.i,_m4);COL.push(b.box);
+  if(PW){const c=b.box;c.col=PW.createCollider(RAPIER.ColliderDesc.cuboid((c.x1-c.x0)/2,0.55,(c.z1-c.z0)/2).setTranslation((c.x0+c.x1)/2,0.55,(c.z0+c.z1)/2).setRestitution(0.2))}}BARI.instanceMatrix.needsUpdate=true;
+  for(const f of FRAGP){if(f.b&&PW)PW.removeRigidBody(f.b);f.b=null;f.o.visible=false}}
+function shatter(b,ex,ez){if(!b.alive||!PW||!FRAGV.length)return;b.alive=false;_m4.makeScale(0,0,0);BARI.setMatrixAt(b.i,_m4);BARI.instanceMatrix.needsUpdate=true;
+  const k=COL.indexOf(b.box);if(k>=0)COL.splice(k,1);if(b.box.col){PW.removeCollider(b.box.col,false);b.box.col=null}
+  const set=FRAGV[(Math.random()*FRAGV.length)|0];
+  for(const f of set){const s=FRAGP[fragI++%FRAGP.length];if(s.b)PW.removeRigidBody(s.b);_a.copy(f.off).applyQuaternion(b.q);const px=b.x+_a.x,py=Math.max(0.2,_a.y),pz=b.z+_a.z;
+    const dx=px-ex,dz=pz-ez,L=Math.hypot(dx,dz)||1,pow=rnd(5,9)/Math.max(1,L*0.35);
+    const body=PW.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(px,py,pz).setRotation({x:b.q.x,y:b.q.y,z:b.q.z,w:b.q.w}).setLinvel(dx/L*pow+rnd(-1,1),rnd(3,8),dz/L*pow+rnd(-1,1)).setAngvel({x:rnd(-8,8),y:rnd(-5,5),z:rnd(-8,8)}).setLinearDamping(0.15).setAngularDamping(0.4));
+    const cd=RAPIER.ColliderDesc.convexHull(f.hull);if(cd){cd.setDensity(2.4).setFriction(0.9).setRestitution(0.2);PW.createCollider(cd,body)}
+    s.b=body;s.t=0;s.o.geometry=f.g;s.o.visible=true;s.o.scale.setScalar(1)}
+  for(let i=0;i<3;i++)dustFx(b.x+rnd(-1,1),0.2,b.z+rnd(-1,1));chunks(b.x,b.z,4,0.8);snd('crumble',{vol:0.7})}
+function stepShards(dt){for(const s of FRAGP){if(!s.b)continue;s.t+=dt;const p=s.b.translation(),r=s.b.rotation();s.o.position.set(p.x,p.y,p.z);s.o.quaternion.set(r.x,r.y,r.z,r.w);
+  if(s.t>9){s.o.scale.multiplyScalar(Math.max(0,1-dt*2));if(s.t>11){PW.removeRigidBody(s.b);s.b=null;s.o.visible=false}}}}
 // =====================================================================================================
 // PATHFINDING (recast-navigation): enemies follow a navmesh around the cover instead of walking into it
 // =====================================================================================================
@@ -610,7 +653,7 @@ function stepWaves(dt){if(G.toSpawn.length){G.spawnT-=dt;if(G.spawnT<=0&&EN.filt
   else if(!EN.some(e=>!e.dead)&&G.state==='play'&&!G.next){if(G.wave>=WAVES.length)return;G.next=1;setTimeout(()=>{G.next=0;startWave(G.wave+1)},2200)}}
 function endGame(won){if(G.state!=='play')return;G.state='end';$('hud').classList.remove('on');$('eK').textContent=won?'Extracted':'Man Down';LZ.on=false;$('eS').textContent=`Score ${G.score} · Kills ${G.kills} · Wave ${G.wave}`;$('end').classList.add('on');music.pause()}
 function start(){for(const e of EN){freeChar(e.c);if(e.lz)S.remove(e.lz)}EN.length=0;for(const b of BOLTS)S.remove(b.s);BOLTS.length=0;for(const k of PICK)S.remove(k.s);PICK.length=0;
-  for(const b of SB){S.remove(b.m);if(b.beam)S.remove(b.beam)}SB.length=0;LATER.length=0;JET.visible=false;ROTOR.visible=false;if(JETM)JETM.visible=false;if(SHIPM)SHIPM.visible=false;lzLight.intensity=0;lzRing.visible=lzBeam.visible=false;LZ.on=false;for(const k in STRAT)STRAT[k].t=k==='air'?8:14;$('wL').textContent='Wave';
+  resetBarriers();for(const b of SB){S.remove(b.m);if(b.beam)S.remove(b.beam)}SB.length=0;LATER.length=0;JET.visible=false;ROTOR.visible=false;if(JETM)JETM.visible=false;if(SHIPM)SHIPM.visible=false;lzLight.intensity=0;lzRing.visible=lzBeam.visible=false;LZ.on=false;for(const k in STRAT)STRAT[k].t=k==='air'?8:14;$('wL').textContent='Wave';
   Object.assign(G,{hp:G.maxHp,frags:3,score:0,kills:0,wave:0,state:'play',boss:null,next:0,phase:'waves'});Object.assign(P,{x:0,z:2,vx:0,vz:0,ammo:MAG,mags:5,bloom:0,rk:0,rel:0,dashes:2,dead:0,inv:1,kx:0,kz:0});play(P.char,'Idle',{fade:0.01});
   $('title').classList.remove('on');$('end').classList.remove('on');$('hud').classList.add('on');$('boss').style.display='none';drawHud();unlock();startWave(1)}
 $('bPlay').onclick=start;$('bAgain').onclick=start;
@@ -635,7 +678,7 @@ function stepArrows(){let n=0;for(const e of EN){if(e.dead||n>=ARW.length)contin
 let last=performance.now(),acc=0;
 function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   stepLater();if(G.state==='play'){stepPlayer(dt);const wdt=FOC.t>0?dt*0.35:dt;stepEnemies(wdt);stepBolts(wdt);stepFrags(dt);stepStrats(dt);if(G.phase==='extract')stepExtract(dt);else stepWaves(dt)}
-  stepTracers(dt);PA.step(dt);PN.step(dt);BR.update(dt);stepPhys(dt);
+  stepTracers(dt);PA.step(dt);PN.step(dt);BR.update(dt);stepPhys(dt);stepShards(dt);
   if(P.char){P.char.mx.update(dt);heroAnim(dt);heroPose();P.char.root.position.set(P.x,0,P.z);P.char.root.visible=!(P.inv>0&&P.inv<0.5&&false)}
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}muz.intensity*=0.72;
   for(const f of FIRES){if(!f.sp)continue;f.t+=dt;f.sp.material.opacity=0.75+0.2*Math.sin(f.t*7)*Math.sin(f.t*3.1);if(Math.random()<dt*14)PA.add(f.x+rnd(-.8,.8),f.y,f.z+rnd(-.6,.6),rnd(-.3,.3),rnd(1.5,3),rnd(-.3,.3),rnd(.8,1.4),0.18,-0.5,1,.5,.15)}
@@ -643,7 +686,7 @@ function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   stepCam(dt);stepCutaway(dt);if(G.state==='play')stepArrows();R.render(S,cam)}
 let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual)return;const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;tick(dt);
   if(G.state==='play'){perfT+=raw;perfN++;if(perfT>2){if(perfT/perfN>1/50&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR)}perfT=perfN=0}}}
-window.__mi={get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
+window.__mi={BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);

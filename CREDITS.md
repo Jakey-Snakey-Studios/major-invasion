@@ -34,3 +34,4 @@
 - Airstrike jet: "Northstar Fighter Ship" by bcfbox, CC BY 4.0, Sketchfab. Extraction: "Drop Ship" by marsmotion, CC BY 4.0, Sketchfab.
 - Rifle shots: Pole Position, The Warfare 2 Library (AK 5). Explosion: David Dumais, Explosion SFX Pack. Distant blast layer: Pole Position, Warfare 2 (Tank Mine). Magazine and bolt: Dramatic Cat, SVD Dragunov. Shell casings: Pole Position, Lynx 50 Cal. Jet pass: 344 Audio, Air Designed. Dropship: Chupapsound, Essential Sci-Fi. All from the Sonniss GDC game audio bundles, royalty-free.
 - Scorch decal: Kenney Particle Pack, CC0.
+- Barrier crunch: BluezoneCorp, Stone Impact (Sonniss GDC bundle). Fracturing: three.js ConvexObjectBreaker (MIT).

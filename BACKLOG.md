@@ -10,7 +10,9 @@
 ## Next
 - [x] Dropship and jet models from the library, real gun and explosion recordings
 - [ ] Real models: supply pod, sandbags, wrecks, alien structures
-- [ ] Pre-fractured cover in Blender (Cell Fracture) thrown by Rapier
+- [x] Destructible concrete barriers (ConvexObjectBreaker shards on Rapier)
+- [ ] Destructible car wrecks and bins (needs Blender Cell Fracture: they aren't convex)
+- [ ] Rebuild the navmesh tile when cover is destroyed
 - [ ] A rifle reload animation (procedural cant for now)
 - [ ] Memory down to 1.3 GB on the iPad mini
 - [ ] Replace On Foot on the title with the top-down mode
