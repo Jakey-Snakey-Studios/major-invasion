@@ -114,15 +114,12 @@ function bake(root, chunk = 40) {
 // Sodium-amber key from the street lamps, cold blue sky fill, alien green owns every alien threat.
 export const PAL = { key: 0xffa858, fill: 0x5f82b4, ground: 0x1c1712, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
 export function lights() {
-  S.add(new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.35));
+  W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.35); S.add(W.hemi);
   const moon = new THREE.DirectionalLight(PAL.key, 1.35); moon.position.set(-14, 30, 10);
   moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
-  // a dim environment so metal and wet ground pick up some colour
-  const pm = new THREE.PMREMGenerator(W.R), es = new THREE.Scene(); es.background = new THREE.Color(0x05080c);
-  const add = (c, x, y, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m) };
-  add(0x9fb8e0, -6, 9, 4, 8, 6); add(0xffa860, 8, 2, 6, 6, 2); add(0xffa860, -7, 1.5, -6, 5, 1.5); add(0x1a2430, 0, -6, 0, 30, 30);
-  S.environment = pm.fromScene(es, 0.03).texture; S.environmentIntensity = 0.5;
+  // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
+  W.hemi.intensity = 1.55;
   // the two nearest fires light the street around them, flickering
   W.fireL = []; for (let i = 0; i < (TOUCH ? 1 : 2); i++) { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.6); S.add(l); W.fireL.push(l) }
 }
@@ -232,7 +229,7 @@ export async function buildLevel() {
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWP;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);`) };
   gm.customProgramCacheKey = () => 'ground'; if (gm.normalMap) gm.normalMap.repeat.set(40, 40);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.dyn = true; S.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.dyn = true; ground.renderOrder = 2; S.add(ground); // drawn after the roads and walks on top of it, so the depth test skips the hidden ground (overdraw)
   const roadM = PBR('Asphalt031', [3, 24], { rough: 0.6, col: 0x8a8c90 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road' });
   for (const rot of [0, Math.PI / 2]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 120), roadM); r.rotation.set(-Math.PI / 2, 0, rot); r.position.y = 0.012; r.receiveShadow = true; STATIC.add(r) }
   roadM.polygonOffset = true; roadM.polygonOffsetFactor = -1;

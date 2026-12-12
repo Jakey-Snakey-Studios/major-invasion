@@ -10,6 +10,8 @@ Jacob on 0.13.0: "big win on the gameplay, but a failure on graphics and framera
 - Animation: every on-screen enemy animates every frame (only off-screen ones update at half rate).
 - Resolution: the automatic drop stops at 1.0 on desktop and 0.85 on touch (was 0.75, which looked blurry).
 - Gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays.
+- Fill rate (the real bottleneck on iPad-class GPUs, found on the laptop's Intel UHD): the image-based environment light is gone (a brighter sky fill instead), the big ground plane is drawn after the roads and walks so the depth test skips what they cover, and the ground grime reads a baked noise texture instead of hashing noise per pixel.
+- Fixed: live street cars were baked twice-transformed, so their bodies were drawn metres away from where they stood (the "broken cars"); bodies, glass and collision now line up.
 - Burnt cars: blackened, glass gone, settled low and slightly tilted, with a scorch mark; a damaged car darkens before it smokes. The damage vignette is a short edge pulse.
 - Testing: `?tier=touch|phone|desktop` and `?pr=` force a device tier and pixel ratio.
 
