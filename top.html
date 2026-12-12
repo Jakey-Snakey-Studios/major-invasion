@@ -162,11 +162,22 @@ function sizeOf(o){o.updateMatrixWorld(true);return new THREE.Box3().setFromObje
 // The city is built from the real kits: Poly Haven modular facades, street lamps, barriers, bins and real car models.
 // Each building is its own group so it can fade out when it stands between the camera and you.
 function buildCity(K){
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),PBR('Ground037',[60,60],{rough:0.95,col:0x9c8670}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;STATIC.add(ground);
+  // blended battlefield ground: cracked dry mud, red dirt and gravel mixed by world-space noise, so it never reads as one tiled texture
+  const gm=PBR('Ground031',[1,1],{rough:0.95,col:0xb8b0a4});const tB=T('Ground111_c',[1,1],true),tC=T('Gravel043_c',[1,1],true);
+  gm.onBeforeCompile=sh=>{sh.uniforms.tB={value:tB};sh.uniforms.tC={value:tC};
+    sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vWP;\nvoid main() {').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',`varying vec3 vWP;uniform sampler2D tB;uniform sampler2D tC;
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vn(p)*0.55+vn(p*2.03+7.1)*0.3+vn(p*4.1+3.3)*0.15;}
+void main() {`).replace('#include <map_fragment>',`vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.22);vec4 cb=texture2D(tB,wuv*0.2);vec4 cc=texture2D(tC,wuv*0.35);
+float n1=fbm(wuv*0.05),n2=fbm(wuv*0.11+17.0);vec4 col=mix(ca,cb,smoothstep(0.42,0.62,n1));col=mix(col,cc,smoothstep(0.55,0.72,n2)*0.8);
+diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.normalMap.repeat.set(44,44);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),gm);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;STATIC.add(ground);
   // one broken highway crosses the field; everything else is churned ground
-  const road=new THREE.Mesh(new THREE.PlaneGeometry(200,13),PBR('Asphalt031',[50,3.2],{rough:0.6}));road.rotation.x=-Math.PI/2;road.position.set(0,0.01,-4);road.receiveShadow=true;road.material.polygonOffset=true;road.material.polygonOffsetFactor=-1;STATIC.add(road);
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(200,13),PBR('Asphalt031',[50,3.2],{rough:0.6}));road.rotation.x=-Math.PI/2;road.position.set(0,0.01,-16);road.receiveShadow=true;road.material.polygonOffset=true;road.material.polygonOffsetFactor=-1;STATIC.add(road);
   const lineM=new THREE.MeshStandardMaterial({color:0xcfc6a8,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2});
-  for(let i=-ARENA;i<ARENA;i+=6){if(Math.random()<0.25)continue;const l=new THREE.Mesh(new THREE.PlaneGeometry(3,0.16),lineM);l.rotation.set(-Math.PI/2,0,0);l.position.set(i,0.025,-4);STATIC.add(l)}
+  for(let i=-ARENA;i<ARENA;i+=6){if(Math.random()<0.25)continue;const l=new THREE.Mesh(new THREE.PlaneGeometry(3,0.16),lineM);l.rotation.set(-Math.PI/2,0,0);l.position.set(i,0.025,-16);STATIC.add(l)}
   box(-200,-ARENA-2,-200,200);box(ARENA+2,200,-200,200);box(-200,200,-200,-ARENA-2);box(-200,200,ARENA+2,200);
   // low cover in loose clusters: barrier lines, wrecks, bins, utility boxes, burning barrels
   const cars=[K.car1,K.car2,K.car3,K.car4,K.car5];
@@ -283,6 +294,14 @@ function mkBoom(){return [
     beh:[new Q.SizeOverLife(curve(.5,1,1.4,1.8)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,0))),new Q.ApplyForce(UP,CV(1.6)),new Q.RotationOverLife(IV(-.6,.6))]}),
   mkSys({maxParticle:40,startLife:IV(.5,1.1),startSpeed:IV(8,18),startSize:IV(.08,.16),startColor:new Q.ColorRange(V4(1,.8,.4,1),V4(1,.5,.15,1)),emissionBursts:burst(32),shape:new Q.SphereEmitter({radius:.3}),material:FXM.flash,
     renderMode:Q.RenderMode.StretchedBillBoard,speedFactor:.05,beh:[new Q.ApplyForce(DOWN,CV(14)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,.4,.1,0)))]})]}
+
+const DEC=[];{const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);const mS=new THREE.MeshBasicMaterial({map:FXT.smoke,color:0x0a0908,transparent:true,opacity:0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),
+  mB=new THREE.MeshBasicMaterial({map:FXT.puff,color:0x3a0606,transparent:true,opacity:0.75,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),mA=mB.clone();mA.color.set(0x0c4a3a);
+  for(let i=0;i<48;i++){const m=new THREE.Mesh(g,mS);m.visible=false;S.add(m);DEC.push(m)}window.__decM={mS,mB,mA}}
+let decI=0;function decal(kind,x,z,s){const m=DEC[decI++%DEC.length],M2=window.__decM;m.material=kind==='scorch'?M2.mS:kind==='alien'?M2.mA:M2.mB;
+  // one tile of the 3x3 sheet, picked at random
+  const t=(Math.random()*9)|0;if(!m.userData.g){m.geometry=m.geometry.clone();m.userData.g=1}const uv=m.geometry.attributes.uv,u0=(t%3)/3,v0=1-((t/3|0)+1)/3;const base=[[0,1],[1,1],[0,0],[1,0]];for(let k=0;k<4;k++)uv.setXY(k,u0+base[k][0]/3,v0+base[k][1]/3);uv.needsUpdate=true;
+  m.position.set(x,0.03+decI*0.0004%0.02,z);m.rotation.y=Math.random()*6.28;m.scale.setScalar(s);m.visible=true}
 const BOOMS=[mkBoom(),mkBoom(),mkBoom()];let boomI=0;
 function boomFx(x,y,z,s=1){const b=BOOMS[boomI++%BOOMS.length];for(const sys of b){sys.emitter.position.set(x,y,z);sys.emitter.scale.setScalar(s);sys.emitter.updateMatrixWorld(true);sys.restart()}}
 function mkDust(){return mkSys({maxParticle:10,startLife:IV(.4,.8),startSpeed:IV(.6,2),startSize:IV(.4,.8),startColor:new Q.ColorRange(V4(.5,.45,.38,.7),V4(.35,.32,.28,.6)),emissionBursts:burst(5),shape:new Q.ConeEmitter({radius:.1,angle:.6}),material:FXM.puff,
@@ -360,7 +379,7 @@ function throwFrag(){if(G.frags<=0)return;G.frags--;drawHud();let tx,tz;if(!TOUC
   const m=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0x3a4a2c,roughness:0.6}));m.castShadow=true;S.add(m);
   FR.push({m,x:P.x,y:1.4,z:P.z,vx:Math.cos(u)*L/t,vz:Math.sin(u)*L/t,vy:(0-1.4+0.5*20*t*t)/t,t:t+0.05});snd('swish',{vol:0.5,rate:0.9})}
 const FR=[];function stepFrags(dt){for(let i=FR.length-1;i>=0;i--){const f=FR[i];f.vy-=20*dt;f.x+=f.vx*dt;f.z+=f.vz*dt;f.y=Math.max(0.15,f.y+f.vy*dt);f.m.position.set(f.x,f.y,f.z);f.t-=dt;if(f.t<=0){S.remove(f.m);FR.splice(i,1);blast(f.x,f.z,4.2,8)}}}
-function blast(x,z,r,dmg){fireball(x,0.6,z,1.2);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
+function blast(x,z,r,dmg){fireball(x,0.6,z,1.2);decal('scorch',x,z,r*1.6);G.shake=Math.min(1,G.shake+0.7);snd('boom',{vol:0.9});snd('sub',{vol:0.7});G.hitStop=0.05;muz.position.set(x,2,z);muz.intensity=40;
   for(const e of EN){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r){const k=1-d/r*0.5;hitEnemy(e,dmg*k,e.x,e.z,(e.x-x)/(d||1),(e.z-z)/(d||1),true)}}
   const pd=Math.hypot(P.x-x,P.z-z);if(pd<r*0.6)hurt(2,(P.x-x)/(pd||1),(P.z-z)/(pd||1))}
 function hurt(n,kx=0,kz=0){if(P.inv>0||P.dead>0||G.state!=='play')return;G.hp-=n;P.inv=0.6;P.kx=kx*9;P.kz=kz*9;P.stag=0.25;P.hitT=0.28;drawHud();snd('hurt',{vol:0.6});G.shake=Math.min(1,G.shake+0.5);
@@ -421,7 +440,7 @@ function hitEnemy(e,dmg,x,z,dx,dz,blast){if(e.dead)return;e.hp-=dmg;const now=pe
   if(e.type==='boss')$('bossI').style.width=Math.max(0,e.hp/e.max*100)+'%';
   else if(e.c.acts&&!e.busy&&(e.hitN=(e.hitN||0)+1)%3===0){const n=e.c.acts.HitF?['HitF','HitL','HitR'][e.hitN%3]:'Hit';if(e.c.acts[n]){play(e.c,n,{fade:0.04,once:true,ts:1.7});e.busy=0.22}}
   if(e.hp<=0)kill(e)}
-function kill(e){e.dead=true;e.deadT=0;FOC.m=Math.min(1,FOC.m+(e.type==='boss'?1:0.12));drawFocus();if(P.lock===e)P.lock=null;G.kills++;G.hitStop=Math.max(G.hitStop,0.04);G.shake=Math.min(1,G.shake+0.12);const pts={alien:100,zombie:60,drone:120,boss:3000}[e.type];G.score+=pts;drawHud();if(e.lz)e.lz.visible=false;
+function kill(e){e.dead=true;e.deadT=0;if(e.type!=='drone')decal(e.type==='alien'?'alien':'blood',e.x,e.z,e.type==='boss'?3.5:rnd(1.2,1.8));FOC.m=Math.min(1,FOC.m+(e.type==='boss'?1:0.12));drawFocus();if(P.lock===e)P.lock=null;G.kills++;G.hitStop=Math.max(G.hitStop,0.04);G.shake=Math.min(1,G.shake+0.12);const pts={alien:100,zombie:60,drone:120,boss:3000}[e.type];G.score+=pts;drawHud();if(e.lz)e.lz.visible=false;
   if(e.type==='drone'){fireball(e.x,e.y,e.z,0.5);snd('boom',{vol:0.5,rate:1.4})}
   else{snd(e.type==='zombie'?'splat':'adie',{vol:0.5});const d=e.c.acts.DieF||e.c.acts.Death||e.c.acts.DieB||e.c.acts.DieL;if(d)play(e.c,d.getClip().name,{fade:0.05,once:true,ts:1.5})}
   if(e.type==='boss'){$('boss').style.display='none';fireball(e.x,1.5,e.z,2);G.shake=1;snd('boom',{vol:1});setTimeout(()=>endGame(true),2600)}
