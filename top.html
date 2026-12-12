@@ -149,7 +149,9 @@ let nReq=0,nDone=0;const prog=()=>$('ld').textContent='Loading '+Math.round(nDon
 const T=(n,rep=[1,1],srgb=false)=>{nReq++;const t=TL.load('assets/tex/'+(TOUCH?'s/':'')+n+'.webp',()=>{nDone++;prog()});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t};
 const PBR=(n,rep,o={})=>new THREE.MeshStandardMaterial({map:T(n+'_c',rep,true),normalMap:PHONE?null:T(n+'_n',rep),roughness:o.rough??0.9,metalness:o.metal??0,color:o.col??0xffffff});
 const OPT=n=>'assets/opt/'+(TOUCH?'m/':'')+n+'.glb';
-const load=p=>(nReq++,prog(),GL.loadAsync(p).then(g=>{nDone++;prog();return g}));
+// a file that fails (GitHub Pages returns 503s while it publishes) is retried twice before giving up
+const load=p=>(nReq++,prog(),GL.loadAsync(p).catch(()=>new Promise(r=>setTimeout(r,900)).then(()=>GL.loadAsync(p))).catch(()=>new Promise(r=>setTimeout(r,2500)).then(()=>GL.loadAsync(p+'?r='+Date.now()))).then(g=>{nDone++;prog();return g},e=>{nDone++;prog();throw e}));
+const opt=p=>load(p).catch(e=>{console.warn('optional asset skipped',p,e);return null});
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 // ---------- sound ----------
 const AC=new (window.AudioContext||window.webkitAudioContext)();const master=AC.createGain();master.gain.value=0.9;master.connect(AC.destination);const BUF={};
@@ -679,7 +681,7 @@ const CAP=TOUCH?13:20;
 function spawnPoint(){// somewhere on the streets, off to the side of the view but not on top of you
   for(let k=0;k<30;k++){const s=Math.random()<0.5;const x=s?rnd(-ARENA,ARENA):(Math.random()<0.5?-1:1)*rnd(3,7),z=s?(Math.random()<0.5?-1:1)*rnd(3,7):rnd(-ARENA,ARENA);
     if(Math.hypot(x-P.x,z-P.z)>11&&!blocked(x,z,0.6))return [x,z]}return [P.x+14,P.z]}
-function startWave(n){G.wave=n;const w=WAVES[n-1];G.toSpawn=[];for(let i=0;i<w.a;i++)G.toSpawn.push('alien');for(let i=0;i<w.z;i++)G.toSpawn.push('zombie');for(let i=0;i<w.d;i++)G.toSpawn.push('drone');for(let i=0;i<(w.s||0);i++)G.toSpawn.push('stalker');G.toSpawn.sort(()=>Math.random()-0.5);G.hunt=false;
+function startWave(n){G.wave=n;const w=WAVES[n-1];G.toSpawn=[];for(let i=0;i<w.a;i++)G.toSpawn.push('alien');for(let i=0;i<w.z;i++)G.toSpawn.push('zombie');for(let i=0;i<w.d;i++)G.toSpawn.push('drone');if(gStalk)for(let i=0;i<(w.s||0);i++)G.toSpawn.push('stalker');G.toSpawn.sort(()=>Math.random()-0.5);G.hunt=false;
   G.spawnT=0.5;drawHud();if(w.boss){msg('Hostile Revealed','The Marauder',2200);later(1.4,()=>{const [x,z]=spawnPoint();G.boss=spawn('boss',x,z);$('boss').style.display='block';$('bossI').style.width='100%';G.shake=0.8})}else msg('Wave '+n,n===1?'Hold Hollis & 9th':'',1200)}
 function stepWaves(dt){const alive=EN.filter(e=>!e.dead).length;
   if(G.toSpawn.length){G.spawnT-=dt;if(G.spawnT<=0&&alive<CAP){const [x,z]=spawnPoint();const t=G.toSpawn.pop();spawn(t,x,z);
@@ -730,16 +732,16 @@ window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8
   await Promise.all([...Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)),...[['tank1','tank1'],['tank2','tank2'],['wreck','wreck'],['crate','crate_tarp_large'],...(TOUCH?[]:[['mech','mech']])].map(([k,n])=>load(XP(n)).then(g=>K[k]=g).catch(()=>{})),load('assets/meshy/barricade.glb').then(g=>K.sand=g).catch(()=>{})]);buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
   for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
-  [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/meshy/alien_drone.glb')]);
-  [gZV,gTroop]=await Promise.all([Promise.all(['zombie_worker','zombie_officer','zombie_runner'].map(n=>load('assets/meshy/'+n+'.glb').then(g=>(g.vname=n,g)))),load('assets/meshy/alien_trooper.glb')]);
+  [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),opt('assets/meshy/alien_drone.glb').then(g=>g||load('assets/x/drone.glb'))]);
+  [gZV,gTroop]=await Promise.all([Promise.all(['zombie_worker','zombie_officer','zombie_runner'].map(n=>opt('assets/meshy/'+n+'.glb').then(g=>g&&(g.vname=n,g)))).then(a=>a.filter(Boolean)),opt('assets/meshy/alien_trooper.glb')]);
   Promise.all([load((TOUCH?'assets/x/m/':'assets/x/')+'jet.glb'),load((TOUCH?'assets/x/m/':'assets/x/')+'dropship.glb')]).then(([j,d])=>{JETM=fitCraft(j.scene,8);SHIPM=fitCraft(d.scene,11);JETM.visible=SHIPM.visible=false;S.add(JETM,SHIPM)}).catch(e=>console.warn('craft',e));
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o});
-  {const [st,am,hp,gr]=await Promise.all(['stalker','ammo','healthpack','grenade'].map(n=>load('assets/x/'+n+'.glb')));gStalk=st;
+  {const [st,am,hp,gr]=await Promise.all(['stalker','ammo','healthpack','grenade'].map(n=>opt('assets/x/'+n+'.glb')));gStalk=st;
    const fit=(g,sz)=>{const o=prep(g.scene.clone(true));const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),sc=sz/Math.max(...b.getSize(new THREE.Vector3()).toArray());o.position.sub(c).multiplyScalar(sc);o.scale.setScalar(sc);const w=new THREE.Group();w.add(o);return w};
-   PKG.mag=fit(am,0.75);PKG.health=fit(hp,0.75);PKG.frag=fit(gr,0.5)}
+   if(am)PKG.mag=fit(am,0.75);if(hp)PKG.health=fit(hp,0.75);if(gr)PKG.frag=fit(gr,0.5)}
   P.char=makeChar(gHero,1.86);P.char.rifle=P.char.m.getObjectByName('Rifle');P.char.muzzle=P.char.m.getObjectByName('Muzzle');readable(P.char,[0.22,0.42,0.5]);S.add(P.char.root);play(P.char,'Idle');
   // warm the shaders up on the loading screen so the first fight doesn't stutter
-  for(const [t,n] of TOUCH?[['alien',4],['zombie',10],['drone',3],['boss',1],['stalker',4]]:[['alien',10],['zombie',16],['drone',6],['boss',1],['stalker',8]])for(let i=0;i<n;i++){const c=buildChar(t);c.root.position.set(i*2-10,0,-6);S.add(c.root);POOLC[t].push(c)}R.compile(S,cam);for(const t in POOLC)for(const c of POOLC[t])S.remove(c.root);
-  stepCam(0.016);R.render(S,cam);$('ld').textContent='Ready';$('bPlay').style.display='inline-block';G.state='title';window.__ready=true;requestAnimationFrame(frame)})();
+  for(const [t,n] of TOUCH?[['alien',4],['zombie',10],['drone',3],['boss',1],['stalker',4]]:[['alien',10],['zombie',16],['drone',6],['boss',1],['stalker',8]])for(let i=0;i<(t==='stalker'&&!gStalk?0:n);i++){const c=buildChar(t);c.root.position.set(i*2-10,0,-6);S.add(c.root);POOLC[t].push(c)}R.compile(S,cam);for(const t in POOLC)for(const c of POOLC[t])S.remove(c.root);
+  stepCam(0.016);R.render(S,cam);$('ld').textContent='Ready';$('bPlay').style.display='inline-block';G.state='title';window.__ready=true;requestAnimationFrame(frame)})().catch(e=>{console.error('boot',e);const l=$('ld');l.textContent='Connection Hiccup · Tap To Retry';l.style.cursor='pointer';l.style.pointerEvents='auto';l.onclick=()=>location.reload()});
 </script>
 </body></html>

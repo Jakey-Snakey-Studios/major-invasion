@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+## 0.10.2 (Dec 12, 2026)
+- Loading no longer freezes at 97%: a model that fails to download (GitHub Pages briefly returns errors while publishing) is retried twice, optional models are skipped if they still fail, and a real failure shows Tap To Retry
+
 ## 0.10.1 (Dec 12, 2026) Meshy Cast
 - Hordes now mix four zombies: the original cop plus three new Meshy zombies (worker, officer, runner); runners sprint
 - Aliens alternate between the rifle-armed soldier and a new Meshy alien trooper
