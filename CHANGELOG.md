@@ -1,5 +1,29 @@
 # Major Invasion Changelog
 
+## 0.17.0 (Dec 12, 2026) Polish
+Jacob on 0.15.0: "no polish, not ready, way too buggy… The bullet play is the only thing I like." Problems named: NPCs broken, textures and shading don't match, terrain bland; then "sounds are also crap". Feature freeze: no new systems, the shooting untouched; finish or cut.
+- NPC audit: a debug lineup (`?lineup`, `__mi.LINEUP`) poses every character in every clip from the game camera and close up, and reports bone height, bounding box and root drift per clip.
+  - Found 8: stalker prowl sinks 0.42 m and it has no hit or death clip; cop death ends 0.75 m in the air; Marauder death ends about 1.4 m up; zombie deaths float about 0.15 m; the hero's Meshy roll tears the rifle out of his hands; troopers have no weapon; only the hero and the Marauder cast real shadows; each type had its own rim tint.
+  - Fixed 7: dying bodies are kept on the street (lowest joint 6 cm up); troopers carry the rifle, fitted right hand to left hand in their shooting pose and darkened to their look; the roll is a dash (run clip at double speed, slight lean); every character casts a real shadow; one rim colour for all.
+  - Cut 1: the stalker (runners take its slots).
+  - Accepted: the drone has no clips (a rigid flyer); the trooper's hit reaction is a brief arms-out flail.
+- One look:
+  - One material pass over the whole street at boot (`unifyWorld`): albedo capped, roughness at least 0.45 unless wet, metalness capped unless metal, normal maps dropped (one policy, no mismatched bumpiness at this camera height).
+  - A cool moonlit grade (key 0xb4c6e6, fill 0x4d6a9c), darker blue fog, lamp light pools under the lamp heads instead of the posts, two more lamps at the crossroads.
+- The street (all from Jacob's library, ambientCG CC0 decals in one atlas, one draw each): tyre tracks, patched asphalt, grime streaks down the facades; alien growth spreading from the crash site with faint veins; flashing red and blue beacons at the police line.
+- Cut: street trees and litter (no realistic trees or litter in the library; the Meshy jobs still need Jacob's sign-in).
+- Sound, rebuilt from recorded Sonniss GDC sources only (73 files, 1.75 MB, all mono, peaks under -1 dBFS; sustained sounds at -16 LUFS, short transients held by their peaks):
+  - Rifle: close crack from six AK 5 takes (round robin, never the same twice), a body layer an octave down, and a distant tail (SVD 30 m, AK5 hall), plus brass about one shot in three.
+  - Bullet hits by surface: concrete, metal, cars, glass, flesh, alien, with the odd ricochet. Windows shatter.
+  - Voices: zombie moans and deaths, runner shrieks, trooper growls (on aim too), drone chirps; the Marauder roars and stomps. Capped at two voices per type so a horde murmurs.
+  - Explosions: blast + distant low layer; ambience and music duck under them for about a second.
+  - Distance falloff and stereo pan by where the sound sits on screen; a bus compressor with headroom.
+  - Ambience: a filtered distant city, wind gusts, fire hiss near fires, the crash-site hum near the crash site.
+  - Menu clicks, pin pull, magazine and bolt foley.
+  - Music: Holst, Mars (public domain band recording) cut to start loud; the boss gets the climax. The synthetic OpenGameArt tracks are gone.
+  - Cut: footsteps for zombies and the hero (no human footsteps in the library), sirens and fire crackle (none in the library; the fire bed is a recorded hiss).
+- Touch: at most 12 enemies alive at once (was 16).
+
 
 
 ## 0.16.0 (Dec 12, 2026) Squared Away

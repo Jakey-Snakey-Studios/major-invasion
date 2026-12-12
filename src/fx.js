@@ -1,7 +1,7 @@
 // Effects, all batched: billboard sprite sheets, tracers and sparks, ground decals, blob shadows, debris.
 // Each batch is one draw call however many are alive.
 import { THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from './core.js';
-import { snd } from './audio.js';
+import { snd , blastSound } from './audio.js';
 
 // ---------- billboard sprite sheets ----------
 // flipbooks blend between neighbouring frames (0.14.0: smoother explosions); random-frame sheets don't (blend = 0)
@@ -219,7 +219,7 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
   FX.scorch.add(x, z, 4.5 * size);
   flash(x, 3.5, z, 9 * size, 0.35, 0xff8a3a, 16 * size);
   shake(0.55 * size); hitStop(0.07);
-  if (loud) { snd('boom', { vol: 0.95, x, z, gap: 0.05 }); snd('sub', { vol: 0.8, x, z, gap: 0.1 }) }
+  if (loud) blastSound(x, z, Math.min(1.2, 0.75 + size * 0.4))
 }
 // a telegraph ring on the ground (danger zone), drawn each frame while the threat winds up
 export function ring(x, z, r, k) { const c = new THREE.Color().setRGB(1, 0.18 + 0.3 * k, 0.1); FX.rings.add(x, z, r * 2, 0, 1, c) }

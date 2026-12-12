@@ -10,14 +10,11 @@
 - three.js, MIT licence (lib/THREE-LICENSE.txt).
 - Inspired by Major Mayhem (Rocket Jump) and XCOM 2 (Firaxis). No assets from either game are used.
 
-## Sound Effects (CC0)
-- BigSoundBank.com by Joseph Sardin: gun shots, reload, rack, shell, impacts, alien shots, beam, explosion, sub boom, swish, UFO hum. CC0 public domain.
+## Sound Effects (0.17.0)
+All from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (royalty free): Pole Position (Warfare 2 AK 5, Indoor Gun Acoustics 2, Desert Eagle, Lynx 50 shells, Metal Hit Sweeteners), Dramatic Cat (SVD Dragunov, Saiga-12), David Dumais (Explosion SFX Pack, Robotic Creatures), BluezoneCorp (Stone Impact, Sci-Fi Weapon, Alien Tripod, High Voltage), Mechanical Wave (Torturing Metal, Glass, Sound Effects Collection), Sonic Bat (Videogame Foley II), Justsoundeffects (Melee Weapons, Steampunk Gadgets), 344 Audio (Cinematic Fight, Dinosaurs, Air Designed), Chupapsound (Essential Sci-Fi, Traffic In Paris), Unreal SFX (Battle Droid), Rescopic Sound (Sci-Fi Energy Weapons, Distinct Whooshes, User Interaction), CB Sounddesign (Activation 2).
 
-## Music (CC0, OpenGameArt.org)
-- "Alien Invasion Track" by EZduzziteh
-- "Urban Battle" by MintoDog
-- "Intense Fight" by Pro Sensory
-- "Planetary Assault" by vitalezzz (trimmed; `gritty_assault.mp3` is a darker remix of it: highs rolled off, bass lifted, light saturation)
+## Music (0.17.0)
+- Gustav Holst, "Mars, the Bringer of War" from The Planets, performed by the United States Air Force Heritage of America Band (public domain recording, Wikimedia Commons), from Jacob's library. Cut into a fight section and a boss section.
 
 ## Characters And Animation
 - Alien Soldier and Parasite (the Marauder) characters, Pro Rifle Pack and Pro Magic Pack animations: Adobe Mixamo (mixamo.com), used under the Mixamo terms for use inside games.
@@ -46,3 +43,6 @@
 - Ricochets and distant gunshot tails: Sonniss GDC Game Audio Bundle (royalty free), the same files as Dead Man's Hand (Justsoundeffects Steampunk Gadgets ricochets; Dramatic Cat).
 - Removed with the old modes: the Sketchfab hero and SWAT squad, the alien creature, the mech, and the Rapier, recast and three.quarks libraries.
 - Buildings, interiors, poles, scaffolding, sandbag nests and fence (0.15.0): built in code for this game from simple shapes, textured with the ambientCG sets above (PaintedPlaster013, Bricks105, Concrete046, PavingStones142).
+
+## Added Dec 12 (0.17.0 Polish)
+- Decals: ambientCG (CC0) TireTracks001, AsphaltDamage001, Leaking003, Leaking005, from Jacob's Game Assets\Decals.

@@ -112,14 +112,14 @@ function bake(root, chunk = 40) {
 // ---------- lights ----------
 // Art direction (night): world mid-dark (asphalt and brick 15-35% value), the cast lighter with rim light, danger brightest.
 // Sodium-amber key from the street lamps, cold blue sky fill, alien green owns every alien threat.
-export const PAL = { key: 0xffa858, fill: 0x5f82b4, ground: 0x1c1712, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
+export const PAL = { key: 0xb4c6e6, fill: 0x4d6a9c, ground: 0x15130f, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
 export function lights() {
   W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.35); S.add(W.hemi);
-  const moon = new THREE.DirectionalLight(PAL.key, 1.35); moon.position.set(-14, 30, 10);
+  const moon = new THREE.DirectionalLight(PAL.key, 1.15); moon.position.set(-14, 30, 10);
   moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
-  W.hemi.intensity = 1.55;
+  W.hemi.intensity = 1.45;
   // the two nearest fires light the street around them, flickering
   W.fireL = []; for (let i = 0; i < (TOUCH ? 1 : 2); i++) { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.6); S.add(l); W.fireL.push(l) }
 }
@@ -132,6 +132,9 @@ export function stepWorld(dt, px, pz) {
       if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.18, 0.17, 0.17], a0: 0.55, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
   const near = W.fires.slice().sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
+  if (W.creepT) W.creepT.value += dt;
+  if (W.beacons) { const ph = (CLOCK.t * 2.2) % 1, red = ph < 0.5, on = (ph % 0.5) < 0.32; if (on) for (const [bx2, bz2] of W.beacons) { if (Math.hypot(bx2 - px, bz2 - pz) > 34) continue; const c = red ? [1, 0.15, 0.1] : [0.2, 0.4, 1];
+    FX.glow.add({ x: bx2, y: 2.1, z: bz2, life: 0.034, s0: 1.4, c, a0: 0.9, a1: 0.9 }); FX.glow.add({ x: bx2, y: 0.15, z: bz2, life: 0.034, s0: 7, c, a0: 0.22, a1: 0.22 }) } }
   // burning cars keep burning
   for (const c of W.cars) if (c.dead && c.fireT > 0) c.fireT -= dt;
   stepBuildings(dt, px, pz);
@@ -284,12 +287,12 @@ export async function buildLevel() {
   // lamps along both streets: model, a warm head glow and a pool of light on the ground
   const pools = []; W.lampHeads = []; const LP = [];
   // Meshy street light (6.6 m, twin arms reaching over the road), by the kerb
-  for (const x of [-32, -20, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, Math.PI / 2]);
+  for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, Math.PI / 2]); // 0.17.0: plus the crossroads corners
   for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, 0]);
   W.lampK = kit(K.lamp, LP.length, true); const lb = W.lampK.box;
   LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
     const hx = x, hz = z, top = lb.max.y;
-    pools.push([hx, hz]); W.lampHeads.push(hx, top - 0.5, hz); lamp(i, x, z, ry, hx, hz, top) });
+    const ox = ry ? 0 : -Math.sign(x) * 2.2, oz = ry ? -Math.sign(z) * 2.2 : 0; pools.push([hx + ox, hz + oz]); W.lampHeads.push(hx + ox, top - 0.5, hz + oz); lamp(i, x, z, ry, hx, hz, top) });
   // hydrants on the corners
   if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
     HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + 0.14, z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
@@ -376,18 +379,54 @@ export async function buildLevel() {
   addBox(0, -E - 5, 60, 5, 0, 9); addBox(0, E + 5, 60, 5, 0, 9); addBox(-E - 5, 0, 5, 60, 0, 9); addBox(E + 5, 0, 5, 60, 0, 9);
 
   // lamp light: additive pools on the ground and glowing heads, one draw each
-  { const pm = new THREE.InstancedMesh(new THREE.CircleGeometry(4.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffa050, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }), pools.length);
+  { const pm = new THREE.InstancedMesh(new THREE.CircleGeometry(5.4, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff9a44, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }), pools.length);
     pools.forEach(([x, z], i) => { _m4.makeTranslation(x, 0.21, z); pm.setMatrixAt(i, _m4) }); pm.renderOrder = 1; S.add(pm); W.poolIM = pm;
     const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
     const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xffb16a, size: 1.6, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(pts); W.heads = pts }
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
-  buildBuildings(); extras(K);
+  buildBuildings(); extras(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   return K;
 }
 
+// ---------- set dressing (0.17.0): library decals, alien creep, checkpoint beacons ----------
+// decal atlas (assets/tex/decals.webp, from Game Assets\Decals, ambientCG CC0): [0] tyre tracks, [1] patched asphalt, [2] [3] wall leaks
+function decalSet(cell, n, mat) { const g = new THREE.PlaneGeometry(1, 1), uv = g.attributes.uv, cx = cell % 2, cy = 1 - (cell / 2 | 0);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + uv.getX(i)) / 2, (cy + uv.getY(i)) / 2);
+  const im = new THREE.InstancedMesh(g, mat, n); im.count = 0; im.renderOrder = 1; im.receiveShadow = true; S.add(im); return im }
+function dressing() {
+  const dt = tex('decals', [1, 1], true); dt.wrapS = dt.wrapT = THREE.ClampToEdgeWrapping;
+  const dm = new THREE.MeshStandardMaterial({ map: dt, transparent: true, depthWrite: false, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4 });
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), put = (im, x, y, z, rx, ry, sx, sy) => { e.set(rx, ry, 0, 'YXZ'); q.setFromEuler(e); im.setMatrixAt(im.count++, _m4.compose(_v.set(x, y, z), q, new THREE.Vector3(sx, sy, 1))) };
+  const road = (x, z) => Math.abs(x) < RW - 0.6 || Math.abs(z) < RW - 0.6;
+  // skid marks: long dark tyre tracks swerving along both streets (cars fled the crossroads)
+  const tyre = decalSet(0, 24, dm); let k = 0;
+  while (tyre.count < 22 && k++ < 400) { const along = Math.random() < 0.5, a = rnd(-36, 36), b = rnd(-RW + 1.2, RW - 1.2), x = along ? a : b, z = along ? b : a;
+    if (!road(x, z) || Math.hypot(x, z) < 3) continue; put(tyre, x, 0.03, z, -Math.PI / 2, (along ? Math.PI / 2 : 0) + rnd(-0.25, 0.25), rnd(0.9, 1.15), rnd(5, 9)) }
+  // patched and broken asphalt on the streets and in the parking lot
+  const pm2 = dm.clone(); pm2.color.setHex(0x4c4c52); pm2.opacity = 0.75; const patch = decalSet(1, 20, pm2); k = 0;
+  while (patch.count < 18 && k++ < 400) { const x = rnd(-38, 38), z = rnd(-38, 38); if (!(road(x, z) || (x < -SW - 1 && z > SW + 1))) continue; const sz = rnd(1.6, 3.4); put(patch, x, 0.025, z, -Math.PI / 2, rnd(0, 6.28), sz, sz * rnd(0.6, 1)) }
+  // water and grime streaks down the city-frame facades
+  const leak = [decalSet(2, 18, dm), decalSet(3, 18, dm)];
+  for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0]]) for (let i = 0; i < 9; i++) { const along = rnd(-E + 3, E - 3); if (Math.abs(along) < SW + 1.5) continue;
+    const fx = -nx * (E + 0.6) + nx * 0.06 + (nz ? along : 0), fz = -nz * (E + 0.6) + nz * 0.06 + (nx ? along : 0), h = rnd(3.5, 6);
+    put(leak[i % 2], fx, rnd(3.2, 6.5), fz, 0, Math.atan2(nx, nz), rnd(1.8, 3.2), h) }
+  // alien creep: a dark organic mat spreading from the crash site with faint living veins (shader over the ground)
+  const cm = new THREE.MeshStandardMaterial({ color: 0x0f0c14, roughness: 0.35, metalness: 0.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
+  cm.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; sh.uniforms.uT = W.creepT = { value: 0 };
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vCW;uniform float uT;' + GN + '\nvoid main() {')
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      {vec2 d=vCW.xz-vec2(-25.0,-25.0);float r=length(d);float n=gf(vCW.xz*0.55)*0.6+gf(vCW.xz*0.12)*0.4;float edge=smoothstep(0.0,0.35,(15.0-r)/15.0+n*0.55-0.42);
+       diffuseColor.a=edge*0.92;diffuseColor.rgb*=0.7+n*0.6;float v=1.0-abs(gf(vCW.xz*0.35+7.0)-0.5)*60.0;float m=smoothstep(0.55,0.75,gf(vCW.xz*0.12+3.0));totalEmissiveRadiance+=vec3(0.05,0.16,0.12)*clamp(v,0.0,1.0)*m*edge*(0.5+0.25*sin(uT*1.3+r*0.4));}`) };
+  cm.customProgramCacheKey = () => 'creep';
+  const creep = new THREE.Mesh(new THREE.CircleGeometry(19, 48).rotateX(-Math.PI / 2), cm); creep.position.set(-25, 0.035, -25); creep.renderOrder = 1; creep.receiveShadow = true; S.add(creep);
+  // the army checkpoint's beacons keep flashing red and blue
+  W.beacons = [[27.5, -22.5], [33.5, -24], [22, -33]];
+  for (const im of [tyre, patch, ...leak]) im.instanceMatrix.needsUpdate = true;
+}
 // ---------- buildings (0.15.0): XCOM 2 style modular kit ----------
 // Rules (see claude/major-invasion-top-down.md): hand-made pieces on a 3 m grid; every wall piece has three authored states
 // (intact, damaged, destroyed); cover comes from the pieces; only blasts break structure; a roof falls when enough walls are gone;
@@ -484,7 +523,7 @@ export function buildBuildings() {
         if (!o) seg(-1.5, 1.5, hH); else if (o[2] > 0) seg(-1.5, 1.5, Math.min(hH, 0.85)); else { seg(-1.5, o[0], hH); seg(o[1], 1.5, hH) } W.dirty = true };
       p.onState = st => { W.shake = shake; const ox = p.x + p.nx * 0.6, oz = p.z + p.nz * 0.6; p.setBoxes(); B.dirty = true;
         const col = new THREE.Color(b.wall).multiplyScalar(0.7);
-        if (st === 1) { burst(ox, oz, TOUCH ? 5 : 8, col, 0.32, 0.9, 1.6); dustCloud(ox, oz, TOUCH ? 3 : 5, 1.2, [0.55, 0.52, 0.48]); snd('crumble', { vol: 0.6, x: p.x, z: p.z }); if (p.type === 'window') burst(ox, oz, 5, new THREE.Color(0x8fa4b0), 0.1, 1.1, 1.6) }
+        if (st === 1) { burst(ox, oz, TOUCH ? 5 : 8, col, 0.32, 0.9, 1.6); dustCloud(ox, oz, TOUCH ? 3 : 5, 1.2, [0.55, 0.52, 0.48]); snd('crumble', { vol: 0.6, x: p.x, z: p.z }); if (p.type === 'window') { snd('hitglass', { vol: 0.7, x: p.x, z: p.z, gap: 0.08 }) } if (p.type === 'window') burst(ox, oz, 5, new THREE.Color(0x8fa4b0), 0.1, 1.1, 1.6) }
         else { burst(ox, oz, TOUCH ? 8 : 14, col, 0.4, 1.2, 1.4); burst(p.x - p.nx * 0.8, p.z - p.nz * 0.8, TOUCH ? 4 : 7, col, 0.35, 0.9, 1.2); dustCloud(p.x, p.z, TOUCH ? 6 : 9, 1.8, [0.5, 0.47, 0.43]); FX.scorch.add(ox, oz, 2.4); snd('crumble', { vol: 0.95, x: p.x, z: p.z }); W.shake && W.shake(0.35);
           if (!B.fallen && B.pieces.filter(q => q.state >= 2).length >= Math.ceil(B.pieces.length * 0.34)) collapse(B) } };
       p.setBoxes(); B.pieces.push(p); W.props.push(p); W.bldWalls.push(p) }

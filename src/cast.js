@@ -14,9 +14,17 @@ function texLum(t) { const im = t && t.image; if (!im || !im.width) return 0.35;
   try { const cv = document.createElement('canvas'); cv.width = cv.height = 24; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let s = 0, n = 0;
     for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255; if (l < 0.02) continue; s += l; n++ } return LUMC[t.uuid] = n ? s / n : 0.35 } catch (e) { return 0.35 } }
 const GRADE = new THREE.Color(0.93, 0.95, 1.0);
+// one material response for the world (0.17.0): no bright outliers (jersey barriers and crates glowed against the night street),
+// no mirror-smooth or chrome props, same no-normal-map policy as the cast. Albedo x colour is capped at the cast's level.
+export function unifyWorld(root) { const seen = new Set(); let n = 0;
+  root.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of [].concat(o.material)) { if (seen.has(m) || !m.isMeshStandardMaterial || m.transparent || m.blending !== THREE.NormalBlending) continue; seen.add(m);
+    const tl = m.map ? texLum(m.map) : 1, cl = 0.299 * m.color.r + 0.587 * m.color.g + 0.114 * m.color.b, L = tl * cl;
+    if (L > 0.42) { m.color.multiplyScalar(0.42 / L); n++ }
+    if (m.roughness < 0.45 && !m.userData.wet) m.roughness = 0.45; if (m.metalness > 0.5 && !m.userData.metal) m.metalness = 0.5; m.normalMap = null; m.needsUpdate = true } });
+  return n }
 // one look for the whole cast: levelled albedo, a little desaturation toward the night grade, a coloured rim so they read on dark ground
 function look(root, rim, boost) {
-  const rc = new THREE.Color(...rim), seen = new Set();
+  const rc = new THREE.Color(0.16, 0.2, 0.28), seen = new Set(); // 0.17.0: one cool moonlight rim for everyone (was red for zombies, green for aliens)
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m);
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
     if (m.map && m.color) m.color.setScalar(clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
@@ -35,7 +43,7 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   // extra clips retargeted offline onto this rig (0.16.0: Mixamo's Pro Rifle Pack on the Meshy rifleman, tools/retarget)
   if (ex) for (const j of ex.clips) g.animations.push(THREE.AnimationClip.parse(j));
   const scene = g.scene; if (prepare) prepare(scene);
-  scene.traverse(o => { if (o.isMesh) { o.castShadow = key === 'hero' || key === 'boss'; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
+  scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.17.0: every character casts the same real shadow (one shadow look for the whole cast) // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
   look(scene, rim, boost);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];

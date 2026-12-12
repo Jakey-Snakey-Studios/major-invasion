@@ -27,7 +27,7 @@ R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.0;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow setup on every device (studio rule: unified shadow quality)
 export const S = new THREE.Scene();
-S.background = new THREE.Color(0x0b1420); S.fog = new THREE.FogExp2(0x0b1420, 0.011);
+S.background = new THREE.Color(0x0a111c); S.fog = new THREE.FogExp2(0x0a111c, 0.012);
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
 export const draw = () => R.render(S, cam);
 export function fitView() {

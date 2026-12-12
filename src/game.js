@@ -1,14 +1,23 @@
 // Major Invasion: the mission loop (Helldivers 1 bones). Drop in, hold Hollis & 9th through four waves and the
 // Marauder, call stratagems, then hold the landing zone until the dropship takes you out.
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
-import { loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn } from './audio.js';
+import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
-import { TPL, rig, play as playClip } from './cast.js';
+import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
+import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 export const CHANGES = [
+  ['0.17.0 Polish', 'Feature freeze: nothing new, the shooting is untouched. Everything that was there is finished or cut',
+    'Characters: every enemy checked clip by clip. Bodies no longer hang in the air after dying, the alien troopers carry their rifles, the hero dashes instead of a roll that tore the rifle from his hands, and every character casts the same real shadow',
+    'The stalker is cut: its animation sank into the street and it had no hit or death',
+    'One look: every surface goes through one material pass (no shiny or plastic outliers), a cooler moonlit grade, lamp light falls under the lamps',
+    'The street: tyre marks, patched asphalt, grime streaks on the walls, alien growth spreading from the crash site, flashing emergency lights at the police line',
+    'Sound rebuilt from real recordings: layered rifle shots with a street echo, brass, surface hits (concrete, metal, cars, glass, flesh, alien), a voice for each enemy type, the Marauder\'s footsteps, explosions that push everything else down, a night-city bed with wind, fire and the crash-site hum, and menu clicks',
+    'Music: Holst\'s Mars, the Bringer of War (a public domain band recording), cut to start in the thick of it',
+    'Touch: at most 12 enemies at once (was 16) to keep fights smooth'],
   ['0.16.0 Squared Away', 'Pause menu: the button under the objective, Esc or P, or a controller\'s Menu button. Resume, Restart, Settings (motion, sound, music) and Quit. The game pauses itself when you switch away',
     'Your soldier is fixed: real rifle animations (Mixamo Pro Rifle Pack) on the Meshy rifleman, the rifle held in both hands and shouldered, eight-way running, the barrel lines up with your aim',
     'No drop pod and no reinforcements: one life, death is death',
@@ -29,7 +38,7 @@ export const CHANGES = [
     'Night look on every device: sodium lamps, cold sky, alien green for every alien threat',
     'About 22 MB to download, a third of the draw calls']
 ];
-const CAP = PHONE ? 12 : TOUCH ? 16 : 22;
+const CAP = TOUCH ? 12 : 22;  // 0.17.0: touch capped at 12 alive (16 pushed fights past 100 draw calls)
 // four waves, then the Marauder; each entry is [type, count]
 const WAVES = [  // 0.16.0: one life, so a gentler first two waves and a steeper finish (was 26/52/71/90 enemies)
   [['walker', 16], ['runner', 4]],
@@ -90,7 +99,7 @@ const BEAC = [];
 function callStrat(kind) {
   if (G.strat[kind] > 0 || P.dead || G.state !== 'play') return;
   G.strat[kind] = kind === 'air' ? 32 : 45; const d = clamp(IN_AIMDIST.v, 6, 16), tx = clamp(P.x + P.ax * d, -38, 38), tz = clamp(P.z + P.az * d, -38, 38);
-  const b = { kind, x: tx, z: tz, t: 0, dx: P.ax, dz: P.az }; BEAC.push(b); snd('ping', { vol: 0.7 }); snd('static', { vol: 0.35 });
+  const b = { kind, x: tx, z: tz, t: 0, dx: P.ax, dz: P.az }; BEAC.push(b); snd('ping', { vol: 0.7 }); snd('radio', { vol: 0.45 });
   if (kind === 'air') later(2.2, () => airstrike(b)); else later(2.6, () => resupply(b));
 }
 function airstrike(b) {
@@ -184,6 +193,8 @@ function touchMove(e) { if (G.paused) return; for (const t of e.changedTouches) 
 function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
 addEventListener('touchstart', touchStart, { passive: false }); addEventListener('touchmove', touchMove, { passive: false }); addEventListener('touchend', touchEnd); addEventListener('touchcancel', touchEnd);
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); f() }) };
+// UI clicks (0.17.0): every menu and pause button answers with a recorded click
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.classList.contains('tb')) { unlock(); snd('click', { vol: 0.5, gap: 0.05 }) } }, true);
 btn('bDash', () => IN.dash = true);
 // Frag on touch: press to pull the pin, drag out from the button to aim (direction and distance), let go to throw; a tap throws at the auto-aim target
 const FD = { on: false, id: 0, x0: 0, y0: 0, dx: 0, dy: 0, drag: false };
@@ -264,7 +275,7 @@ export function pause() {
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }
 function setPanel(on) { $('pause').classList.toggle('set', on); padFocus(0) }
-function quitToTitle() { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); G.state = 'title'; clearEnemies(); clearPickups(); clearLater(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) }
+function quitToTitle() { ambience(false); G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); G.state = 'title'; clearEnemies(); clearPickups(); clearLater(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) }
 $('bPause').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause() });
 $('pResume').onclick = resume; $('pRestart').onclick = () => { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); start() };
 $('pSet').onclick = () => setPanel(true); $('pBack').onclick = () => setPanel(false); $('pQuit').onclick = quitToTitle;
@@ -305,7 +316,7 @@ function tick(rdt, doDraw = true) {
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
     if (++hudN % 4 === 0) hud(); arrows();
   } else if (P.c && P.c.mx) P.c.mx.update(sdt);
-  stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt);
+  stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt); if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); FX.blobs.put(P.x, P.z, 1.3); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : e.fly ? 0.9 : 1.2); FX.blobs.end();
   stepCam(rdt, P.x, P.z, G.state === 'play' ? P.ax : 0, G.state === 'play' ? P.az : -0.3);
   if (doDraw) draw();
@@ -320,6 +331,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx()]);
+  console.log('unified materials', unifyWorld(S));
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
@@ -333,7 +345,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   if (G.showcase) start();
   if (/bench/.test(location.hash)) runBench();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
-$('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
+$('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { ambience(false); G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
 $('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').innerHTML = '<h3>What\'s New</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
 $('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
 $('bMotion').onclick = () => { CAM.motion = CAM.motion > 0.5 ? 0.3 : 1; $('bMotion').textContent = CAM.motion > 0.5 ? 'Motion: Full' : 'Motion: Reduced'; try { localStorage.setItem('mi_motion', CAM.motion) } catch (e) {} };
@@ -342,7 +354,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, NADE, pullPin, throwNade, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
-  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { } };
+  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { }, LINEUP, TPL, AUDIO };
 
 // ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------
 const BENCH = { on: false };
