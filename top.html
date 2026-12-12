@@ -202,6 +202,9 @@ diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.
   // landmarks from the library (Sketchfab, CC BY): a crashed alien ship, a downed walker, two burnt-out tanks, each still burning
   if(K.wreck)landmark(K.wreck,-25,21,0.6,15,{tilt:0.1,burnt:false});if(K.mech)landmark(K.mech,25,-26,2.2,5,{tilt:0.45});
   if(K.tank1)landmark(K.tank1,-27,-15,0.5,8.5);if(K.tank2)landmark(K.tank2,24,17,2.5,7.5);
+  // sandbag barricades (Meshy) as low cover around the field: a ring near the start and emplacements by the landmarks
+  if(K.sand){const b=sizeOf(K.sand.scene),sc=2.6/Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
+    for(const [x,z,r] of [[-4,-6,0.2],[5,8,3.2],[-9,3,1.6],[10,-2,-1.4],[-20,14,0.9],[-21,-10,2.4],[19,-19,-0.6],[18,12,2.8],[0,-26,0],[-3,25,3.1],[31,-4,1.5],[-31,4,-1.6]])solid(place(K.sand,x,-b.min.y*sc,z,r,sc),0.05)}
   // craters across the field
   for(let i=0;i<14;i++){const x=rnd(-36,36),z=rnd(-36,36);if(Math.hypot(x,z-2)<8)continue;crater(x,z,rnd(2.5,5))}}
 const SCAR=[];function crater(x,z,sz){const M2=window.__decM;if(!M2)return SCAR.push([x,z,sz]);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),M2.mS);m.position.set(x,0.028,z);m.rotation.y=Math.random()*6.28;m.scale.setScalar(sz);STATIC.add(m)}
@@ -526,8 +529,10 @@ function stepExtract(dt){if(!LZ.on)return;LZ.t=Math.max(0,LZ.t-dt);lzRing.rotati
 // ENEMIES
 // =====================================================================================================
 const EN=[];
-const POOLC={alien:[],zombie:[],drone:[],boss:[],stalker:[]};let gStalk=null;
-function buildChar(type){let c;if(type==='alien'){c=makeChar(gAlien,2.0);arm(c);readable(c,[0.16,0.4,0.52])}else if(type==='zombie'){c=makeChar(gZomb,1.8);readable(c,[0.45,0.3,0.22])}else if(type==='drone')c=makeDrone();else if(type==='stalker'){c=makeChar(gStalk,0.95);readable(c,[0.2,0.5,0.45],1.1)}else{c=makeChar(gMaraud,3.1);readable(c,[0.6,0.2,0.18],0.95)}c.type=type;return c}
+const POOLC={alien:[],zombie:[],drone:[],boss:[],stalker:[]};let gStalk=null,gZV=[],gTroop=null,zvI=0,alI=0;
+// Meshy characters name their clips by action; give them the names the game asks for
+function alias(c){const A=c.acts,m={'Hit Reaction':'Hit','Gunshot Reaction':'Hit','Shot and Fall Forward':'DieF','Shot and Fall Backward':'DieB','Zombie Scream':'Attack'};for(const k in m)if(A[k]&&!A[m[k]])A[m[k]]=A[k];if(!A.Aim&&A.Idle)A.Aim=A.Idle;return c}
+function buildChar(type){let c;if(type==='alien'){if(gTroop&&(alI++%2)){c=alias(makeChar(gTroop,2.05));c.variant='trooper';readable(c,[0.18,0.42,0.55])}else{c=makeChar(gAlien,2.0);arm(c);readable(c,[0.16,0.4,0.52])}}else if(type==='zombie'){const vs=[gZomb,...gZV],g=vs[zvI++%vs.length];c=g===gZomb?makeChar(gZomb,1.8):alias(makeChar(g,1.78));c.variant=g.vname||'cop';readable(c,[0.45,0.3,0.22])}else if(type==='drone')c=makeDrone();else if(type==='stalker'){c=makeChar(gStalk,0.95);readable(c,[0.2,0.5,0.45],1.1)}else{c=makeChar(gMaraud,3.1);readable(c,[0.6,0.2,0.18],0.95)}c.type=type;return c}
 function getChar(type){const c=POOLC[type].pop()||buildChar(type);c.root.rotation.set(0,0,0);c.root.visible=true;tint(c,0);if(c.mx){c.mx.stopAllAction();c.cur=null}return c}
 function freeChar(c){S.remove(c.root);POOLC[c.type].push(c)}
 function spawn(type,x,z){let c=getChar(type),hp,r=0.45;
@@ -636,7 +641,7 @@ function stepEnemies(dt){for(let i=EN.length-1;i>=0;i--){const e=EN[i],c=e.c;e.t
     e.cd-=dt;if(e.pounce){e.pounce.t-=dt;vx=e.pounce.ux*13;vz=e.pounce.uz*13;if(!e.pounce.hit&&Math.hypot(P.x-e.x,P.z-e.z)<1.1){e.pounce.hit=1;hurt(1,e.pounce.ux,e.pounce.uz)}if(e.pounce.t<=0)e.pounce=null}
     else if(!e.busy){const sp=L>5?7.2:4.6,wv=Math.sin(e.t*5+i)*0.55;vx=(nx-nz*wv)*sp;vz=(nz+nx*wv)*sp;if(L<4.6&&e.cd<=0&&!P.dead){e.cd=1.5;e.pounce={t:0.28,ux,uz};snd('agrunt',{vol:0.35,rate:1.7})}}
     play(c,'Prowl',{ts:e.pounce?2.2:1.5})}
-  else if(e.type==='zombie'){const sp=(e.lunge&&e.lunge.t>0)||(e.busy>0&&!e.lunge)?0:(L<9?3.6:2.4);vx=nx*sp;vz=nz*sp;if(L<3&&e.cd<=0&&!P.dead){e.cd=1.4;play(c,'Attack',{once:true,fade:0.06,ts:1.3});e.busy=0.55;tint(c,0.25);e.flashT=0.3;e.lunge={t:0.32,ux,uz}}e.cd-=dt;if(e.lunge){e.lunge.t-=dt;if(e.lunge.t<=0&&e.lunge.t>-0.2){vx=e.lunge.ux*9;vz=e.lunge.uz*9;if(Math.hypot(P.x-e.x,P.z-e.z)<1.3){hurt(1,e.lunge.ux,e.lunge.uz);e.lunge=null}}else if(e.lunge.t<=-0.2)e.lunge=null}
+  else if(e.type==='zombie'){const sp=(e.lunge&&e.lunge.t>0)||(e.busy>0&&!e.lunge)?0:(c.variant==='zombie_runner'?(L<12?5.2:3.4):(L<9?3.6:2.4));vx=nx*sp;vz=nz*sp;if(L<3&&e.cd<=0&&!P.dead){e.cd=1.4;play(c,'Attack',{once:true,fade:0.06,ts:1.3});e.busy=0.55;tint(c,0.25);e.flashT=0.3;e.lunge={t:0.32,ux,uz}}e.cd-=dt;if(e.lunge){e.lunge.t-=dt;if(e.lunge.t<=0&&e.lunge.t>-0.2){vx=e.lunge.ux*9;vz=e.lunge.uz*9;if(Math.hypot(P.x-e.x,P.z-e.z)<1.3){hurt(1,e.lunge.ux,e.lunge.uz);e.lunge=null}}else if(e.lunge.t<=-0.2)e.lunge=null}
     if(!e.busy)play(c,L<9?'Run':'Walk',{fade:0.2,ts:L<9?1.1:1})}
   else if(e.type==='alien'){// keep a firing distance, strafe, then a red aiming laser and a plasma bolt you can dash through
     const few=G.hunt;const want=few?(L>6?1:0):(L>13?1:L<8?-1:0);const side=((e.t*0.4+i)%2<1)?1:-1;if(e.aim<=0&&!e.busy){vx=(want>0?nx:ux)*want*3.2+(-uz)*side*1.6;vz=(want>0?nz:uz)*want*3.2+ux*side*1.6}
@@ -722,10 +727,11 @@ window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;const XP=n=>'assets/x/'+(TOUCH&&n!=='wreck'&&n!=='crate_tarp_large'?'m/':'')+n+'.glb';
-  await Promise.all([...Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)),...[['tank1','tank1'],['tank2','tank2'],['wreck','wreck'],['crate','crate_tarp_large'],...(TOUCH?[]:[['mech','mech']])].map(([k,n])=>load(XP(n)).then(g=>K[k]=g).catch(()=>{}))]);buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
+  await Promise.all([...Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)),...[['tank1','tank1'],['tank2','tank2'],['wreck','wreck'],['crate','crate_tarp_large'],...(TOUCH?[]:[['mech','mech']])].map(([k,n])=>load(XP(n)).then(g=>K[k]=g).catch(()=>{})),load('assets/meshy/barricade.glb').then(g=>K.sand=g).catch(()=>{})]);buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
   for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
-  [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/x/drone.glb')]);
+  [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/meshy/alien_drone.glb')]);
+  [gZV,gTroop]=await Promise.all([Promise.all(['zombie_worker','zombie_officer','zombie_runner'].map(n=>load('assets/meshy/'+n+'.glb').then(g=>(g.vname=n,g)))),load('assets/meshy/alien_trooper.glb')]);
   Promise.all([load((TOUCH?'assets/x/m/':'assets/x/')+'jet.glb'),load((TOUCH?'assets/x/m/':'assets/x/')+'dropship.glb')]).then(([j,d])=>{JETM=fitCraft(j.scene,8);SHIPM=fitCraft(d.scene,11);JETM.visible=SHIPM.visible=false;S.add(JETM,SHIPM)}).catch(e=>console.warn('craft',e));
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o});
   {const [st,am,hp,gr]=await Promise.all(['stalker','ammo','healthpack','grenade'].map(n=>load('assets/x/'+n+'.glb')));gStalk=st;

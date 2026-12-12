@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.10.1 (Dec 12, 2026) Meshy Cast
+- Hordes now mix four zombies: the original cop plus three new Meshy zombies (worker, officer, runner); runners sprint
+- Aliens alternate between the rifle-armed soldier and a new Meshy alien trooper
+- New alien drone model (Meshy)
+- Twelve sandbag barricades (Meshy) as low cover around the field
+
 ## 0.10.0 (Dec 12, 2026) Swarms And Landmarks
 - Sidearm (Helldivers style): when the rifle and spare mags run dry the pistol comes out, slower but never empty, so you can always fight back; any ammo pickup or resupply puts the rifle back
 - Swarms: bigger waves (13 to 31 enemies), zombies arrive in hordes of four, up to 20 at once (13 on phones and tablets), faster spawns, and the last few stop hanging back and come for you
