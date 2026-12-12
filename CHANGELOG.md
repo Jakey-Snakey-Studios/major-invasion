@@ -2,6 +2,34 @@
 
 
 
+## 0.16.0 (Dec 12, 2026) Squared Away
+Jacob on 0.15.0: "needs a lot more, but it's made progress. The gunplay is good, I like the instant fire/hit." Gunplay untouched.
+- Pause menu: plate button under the objective, Esc or P, a controller's Menu button (D-pad or stick plus A to choose, B to back out). Resume, Restart, Settings (Motion, Sound 100/50/Off, Music, saved on the device), Quit To Title. Auto-pauses when the page goes to the background or the window loses focus. A held grenade is put away on pause.
+- Hero fixed. He was the Meshy rifleman on Meshy's own auto-rig clips. The rifle was oriented to the body in "Run and Shoot", so it hung vertically between hands clasped at the chest. Now:
+  - Mixamo's Pro Rifle Pack (idle aiming, eight-way runs, two deaths) is retargeted offline onto the Meshy skeleton (A-pose to T-pose by matching bone directions; `tools/retarget`).
+  - The rifle lies along right hand to left hand in the aim pose, so both hands stay on it in every clip.
+  - The body faces the aim, the run clip follows the move direction relative to it, and the stride phase carries across direction changes.
+  - The chest twists until the barrel itself points at the aim.
+  - Reload tips the rifle down and in.
+- Death is death: no drop pod and no reinforcements. You start on the street, one life; the Lives plate is gone.
+- Grenades:
+  - Hold right click or G/Q to aim. A dotted arc and a 5 m blast ring show where it will settle, and the ring reddens as the 2.4 s fuse burns.
+  - Release to throw. Cook too long and it goes off in your hand.
+  - Real bounce and roll (ground and cover), a clink on each bounce, a dust shockwave and extra hit-stop on the blast.
+  - Touch: press Frag and drag out to aim (direction and distance; the button reads Drag). A tap still quick-throws at the auto-aim target, at least 6 m out.
+  - You can't fire while holding a grenade.
+- Doors: double glass doors in every door opening (one instanced draw). They swing away from whoever walks up (you or the invaders), close behind them, shrink to waist height in the cutaway, and blow off when the wall is hit by a blast.
+- Pacing (one life):
+  - Waves of 20, 32, 40 and 51 enemies (were 26, 52, 71 and 90).
+  - An 11 s breather between waves with a countdown, a field dressing (up to about +38 HP) and a ready resupply.
+  - Pods ease off when you're hurt or swamped, and arrive three times as fast when the street is nearly empty.
+  - The extraction hold is 30 s (was 40). Trooper rounds 7 (was 8), drone bolts 8 (was 10); your own blasts only hurt you inside 70% of the radius.
+- Performance:
+  - The horde casts no real shadows (blob shadows only; the hero and the Marauder keep theirs), and the horde is frustum-culled off screen.
+  - Every texture uploads on the loading screen, so a new enemy type doesn't hitch.
+  - The grenade preview runs once per rendered frame.
+  - Cloud measurements on the tablet tier: an empty street is 49 draw calls; heavy fights peak at 84–107. A two-minute mission shows no leak: GPU geometries settle at about 107 and textures at about 129.
+
 ## 0.15.0 (Dec 12, 2026) Buildings
 - Three buildings built from a modular XCOM 2 style kit on a 3 m grid: a diner (SE), a pharmacy (NE) and an auto repair garage (SW). Storefront windows and doors, a lit sign and striped awning on each front, furnished rooms (diner booths and counter, pharmacy shelves, garage lifts, drums and bench)
 - Destruction with authored states: every wall piece goes intact, then damaged (notched top, holes, glass gone, chunks at its foot), then destroyed (rubble heap, room exposed). Only blasts break walls (frags, airstrikes, car and drone explosions); cover drops from full to waist-high to none, and enemies re-path through the gaps. Knock out a third of a building's walls and the roof caves in

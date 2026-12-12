@@ -7,8 +7,15 @@ import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide,
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 export const CHANGES = [
+  ['0.16.0 Squared Away', 'Pause menu: the button under the objective, Esc or P, or a controller\'s Menu button. Resume, Restart, Settings (motion, sound, music) and Quit. The game pauses itself when you switch away',
+    'Your soldier is fixed: real rifle animations (Mixamo Pro Rifle Pack) on the Meshy rifleman, the rifle held in both hands and shouldered, eight-way running, the barrel lines up with your aim',
+    'No drop pod and no reinforcements: one life, death is death',
+    'Grenades: hold to aim with an arc and a blast ring, the fuse burns while you hold (cook it, but not too long), it bounces and rolls, a dust shockwave on the blast. On touch, press Frag and drag out to aim; tap for a quick throw',
+    'Doors: glass doors on every building swing open for you and for the invaders, and a blast blows them off',
+    'Pacing: gentler first waves, a breather between waves that patches you up and readies a resupply, a countdown to the next wave, no long stretches of empty street, shorter extraction hold',
+    'Faster in big fights: the horde uses soft shadows and isn\'t drawn off screen; textures load up front so a new enemy type doesn\'t stutter'],
   ['0.15.0 Buildings', 'Three buildings on the block: a diner, a pharmacy and an auto repair garage, with storefront windows, doors, signs, awnings and furnished rooms you can fight through', 'XCOM 2 style destruction: blasts crack walls, then knock them down to rubble; cover drops from full to waist-high to none and enemies path through the gaps; knock out enough walls and the roof caves in', 'Step inside or behind a building and its roof fades and the walls drop to waist height, so you never lose sight of yourself', 'New street detail: power poles with sagging wires, sandbag nests, scaffolding, a fenced garage yard, newspaper boxes and rubble piles', 'Benchmark now also blows open a building wall'],
   ['0.14.1 Benchmark', 'Benchmark button on the title screen: a 45 second auto-played fight with a big wave and an airstrike, then a results card (frame rate, slowest frames, hitches) measured on your own device'],
   ['0.14.0 Street Level', 'Movement fixed: animations no longer slide and snap back, legs follow your movement while the chest aims, feet match your speed', 'A real rifle-ready stance, rifle held in both hands', 'The giant white light is gone (a runaway explosion light)', 'New street: Meshy street lights, parked cars in real colours, benches, bus stops, bins, cones, raised planters, an asphalt car park and a concrete checkpoint', 'Smoother explosions, cleaner roads, closer camera, the airstrike jet no longer fills the screen, harder-hitting drop-in'],
@@ -180,9 +187,9 @@ const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e =>
 btn('bDash', () => IN.dash = true);
 // Frag on touch: press to pull the pin, drag out from the button to aim (direction and distance), let go to throw; a tap throws at the auto-aim target
 const FD = { on: false, id: 0, x0: 0, y0: 0, dx: 0, dy: 0, drag: false };
-$('bFrag').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); if (G.state !== 'play' || G.paused || !pullPin()) return; Object.assign(FD, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, drag: false }) });
+$('bFrag').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); if (G.state !== 'play' || G.paused || !pullPin()) return; Object.assign(FD, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, drag: false }); $('bFrag').classList.add('aim'); $('bFrag').lastChild.textContent = 'Drag' });
 addEventListener('pointermove', e => { if (!FD.on || e.pointerId !== FD.id) return; FD.dx = e.clientX - FD.x0; FD.dy = e.clientY - FD.y0; FD.drag = Math.hypot(FD.dx, FD.dy) > 14 });
-const fragUp = e => { if (!FD.on || e.pointerId !== FD.id) return; if (NADE.hold && G.state === 'play') throwNade(...nadeAim()); FD.on = false; FD.drag = false };
+const fragUp = e => { if (!FD.on || e.pointerId !== FD.id) return; if (NADE.hold && G.state === 'play') throwNade(...nadeAim()); FD.on = false; FD.drag = false; $('bFrag').classList.remove('aim'); $('bFrag').lastChild.textContent = 'Frag' };
 addEventListener('pointerup', fragUp); addEventListener('pointercancel', fragUp); btn('bRel', () => IN.reload = true); btn('sAir', () => callStrat('air')); btn('sSup', () => callStrat('sup'));
 // screen-space stick -> world direction (the camera looks north, screen up is -z)
 const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
@@ -253,7 +260,7 @@ function portrait() {
 export function pause() {
   if (G.state !== 'play' || G.paused || G.bot) return; G.paused = true; pauseAudio(true);
   mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' }
-  cancelNade(); FD.on = false; setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
+  cancelNade(); FD.on = false; $('bFrag').classList.remove('aim'); setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }
 function setPanel(on) { $('pause').classList.toggle('set', on); padFocus(0) }

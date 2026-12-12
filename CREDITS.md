@@ -41,7 +41,7 @@
 - Dec 12 (0.11.0): Bricks105 and Grass004 from ambientCG (CC0); Poly Haven modular facades (CC0).
 
 ## Added Dec 12 (0.13.0 Rebuild)
-- Hero: resistance rifleman generated for this game with Meshy (Jacob's Meshy Premium licence). Rifle: taken from the earlier hero's Pro Rifle Pack model (Mixamo).
+- Hero: resistance rifleman generated for this game with Meshy (Jacob's Meshy Premium licence). Rifle: taken from the earlier hero's Pro Rifle Pack model (Mixamo). Since 0.16.0 the hero moves with Mixamo's Pro Rifle Pack (idle aiming, eight-way runs, deaths), retargeted onto the Meshy rig (tools/retarget).
 - Fire hydrant from Jacob's Game Assets library (Poly Haven, CC0), simplified for this game.
 - Ricochets and distant gunshot tails: Sonniss GDC Game Audio Bundle (royalty free), the same files as Dead Man's Hand (Justsoundeffects Steampunk Gadgets ricochets; Dramatic Cat).
 - Removed with the old modes: the Sketchfab hero and SWAT squad, the alien creature, the mech, and the Rapier, recast and three.quarks libraries.

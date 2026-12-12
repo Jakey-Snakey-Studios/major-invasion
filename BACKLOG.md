@@ -1,6 +1,6 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.16.0. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## P1 (Fix Now)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
@@ -8,6 +8,11 @@ Stage: Rebuild (0.13.0, Dec 12, 2026). One top-down game, Helldivers 1 bones. Se
 - [ ] Jacob's device pass on the iPad mini: feel of the twin sticks and auto-aim, roll, shot cam, readability at night
 
 ## P2 (Jacob Asked)
+- [x] Dec 12 notes: pause menu, hero rig/grip/animation, no drop pod or respawn, grenade system, pacing and optimisation, doors, plugin pass (0.16.0)
+- [ ] Meshy jobs waiting for Jacob's Meshy sign-in (the session can't use his browser): a modern assault rifle (replaces the Mixamo-pack rifle), a frag grenade, ammo box, medkit, supply crate, a city bus, street trees and planter shrubs. Then file them under `Game Assets/Meshy/Major Invasion` for the other games (the library was connected read-only on Dec 12, so nothing new could be written there)
+- [ ] Interiors next: a second storey on the diner with stairs and a floor that drops (XCOM 2), and the upper floor fading when you're under it
+- [ ] Grenade on a controller (the game has no gamepad gameplay yet; only the pause menu reads a controller)
+- [ ] Pacing check with Jacob on the iPad: does wave 3 still spike? (The bot never dodges, so its deaths overstate it)
 - [x] Buildings and XCOM 2 style destruction that doesn't look bad; more street elements (0.15.0)
 - [ ] A city bus and bus-route props (no bus model in the repo or kit; Meshy job when signed in)
 - [ ] Second storey on one building with a floor that can drop (XCOM 2's falling floors)
@@ -21,7 +26,8 @@ Stage: Rebuild (0.13.0, Dec 12, 2026). One top-down game, Helldivers 1 bones. Se
 ## P3 (Polish And Ideas)
 - [ ] Squadmates: Meshy medic and heavy (rigged and animated already) following the player
 - [ ] Alien brute as a static objective (needs a rig to fight)
-- [ ] A real reload animation (Standing Reload is one-handed); proper strafe clips (today the run plays sideways with the chest turned)
+- [ ] A real reload animation (0.16.0 tips the rifle; the Pro Rifle Pack has no reload). Strafe clips done (0.16.0)
+- [ ] Retarget Pro Rifle Pack walk and crouch clips for a slow, careful mode indoors
 - [ ] Objectives before extraction (destroy alien spawners), as in Helldivers 1
 - [ ] Music shortlist for Jacob to audition (currently Gritty Assault and Intense Fight)
 - [ ] Stalker model is still 13k triangles with four 1024 px maps on desktop

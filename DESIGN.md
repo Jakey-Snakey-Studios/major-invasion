@@ -44,3 +44,23 @@ Sources: Helldivers 1, Alienation, Enter the Gungeon, Nuclear Throne ("The Art o
 - **Pacing:** Left 4 Dead's AI Director (Valve, 2008) shapes intensity into build-up, sustained peak, peak fade and relax ([Michael Booth, "The AI Systems of Left 4 Dead", 2009](https://cdn.fastly.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf)). Here: pods every 1.6–3.4 s up to an alive cap, pods slow while you're under 35 health (peak fade), a 6 s relax between waves. Helldivers 1 (2015) escalates with reinforcements rather than timers (general knowledge).
 - **Telegraphs:** Into the Breach (2018) shows every enemy's next action; XCOM 2 (2016) draws aim and overwatch lines; Enter the Gungeon (2016) gives each enemy a readable wind-up before it fires (general knowledge). Here: lunge rings, alien green aim lasers, leap lines, boss slam rings and charge lanes, all before damage.
 - **Destruction:** XCOM 2 (2016) degrades cover with pre-made damage states and opens building fronts with explosives (general knowledge); Broforce (2015) is the opposite end (everything destructible), too costly for an iPad mini. Here: intact, damaged and destroyed states swapped on damage, cover full to half to none, nav grid rebuilt.
+
+## 0.16.0 Consult: Grenades, Pacing, Buildings (Dec 12, 2026)
+
+Quick consult (GameGene plus general knowledge). GameGene had strong pacing records and nothing on grenade handling or real-time cutaways; those rest on general knowledge, marked so.
+
+**Pacing (one life now).**
+- Left 4 Dead: Mike Booth avoided hand-placed scripts and let the AI Director place threats. It estimates each survivor's intensity and holds big threats back when that runs too high. Boss fights sit outside this tuning. [GameGene, from Booth's talk](https://gamegene.app/library/records/claims/6edb4751-ce2d-42a9-a6fe-cb1c7c1b3e7c)
+- Dead Cells: kept the L4D Director idea and built its levels as waves of peaks and breathers. [GameGene](https://gamegene.app/library/records/claims/970c051b-61ff-4c1b-9c98-b1f437117ae3); joseki "Shape tension and release into waves" ([GameGene](https://gamegene.app/joseki/shape-tension-and-release-into-waves)).
+- Applied here:
+  - Wave sizes are 20, 32, 40 and 51 (were 26, 52, 71 and 90).
+  - The 11 s breather shows a countdown, gives a field dressing (+3.5 HP/s) and readies a resupply.
+  - Pods slow while you're hurt or have 8 or more enemies within 7 m. They come three times as fast when fewer than four are alive, so there's no dead air.
+  - The extraction hold is 30 s.
+- Bot playtest (bot never dodges, so it's harsher than a person): it now reaches wave 3–4 in about 2 minutes. Alien bolts did most of its damage. Trooper rounds went from 8 to 7, drone bolts from 10 to 8, and your own blasts only hurt you inside 70% of their radius.
+
+**Grenades.** Helldivers (cook from the pin pull; held too long, it goes off in your hand), Counter-Strike-style bounce and roll, and Brawl Stars-style press-and-drag aiming on touch [general knowledge, unverified].
+- Hold to aim: a dotted arc to the first bounce, then a blast ring (5 m) where it will settle. The ring turns red as the 2.4 s fuse burns.
+- The preview runs the same physics as the throw. A tap still quick-throws at the auto-aim target.
+
+**Buildings.** XCOM 2's cutaway and breaching were already in place (0.15.0). 0.16.0 adds doors that open for anyone, shrink in the cutaway and blow off. Door Kickers is the real-time reference for doors as moments [general knowledge; search: [Door Kickers](https://en.wikipedia.org/wiki/Door_Kickers)]. Next: a second storey with a drop-through floor.
