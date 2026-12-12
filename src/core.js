@@ -54,7 +54,8 @@ export const LOAD = { req: 0, done: 0, onProg: null };
 const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
 const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
 const FLOATIFY = ['position', 'normal', 'uv', 'tangent'];
-function dequant(g) { g.scene.traverse(o => { if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
+function dequant(g) { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m.normalMap) { m.normalMap = null; m.needsUpdate = true } // no normal maps on any device (fill rate; unified look)
+  if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
   const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
   o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
 export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g) }, e => { LOAD.done++; prog(); throw e }) }
