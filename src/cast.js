@@ -21,7 +21,7 @@ function look(root, rim, boost) {
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
     if (m.map && m.color) m.color.setScalar(clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
     if (m.roughness !== undefined) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
-    if (TOUCH) m.normalMap = null;
+    m.normalMap = null;
     m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
