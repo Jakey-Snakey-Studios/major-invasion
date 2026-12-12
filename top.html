@@ -547,7 +547,7 @@ window.__mi={G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o});
   P.char=makeChar(gHero,1.86);P.char.rifle=P.char.m.getObjectByName('Rifle');P.char.muzzle=P.char.m.getObjectByName('Muzzle');readable(P.char,[0.22,0.42,0.5]);S.add(P.char.root);play(P.char,'Idle');
   // warm the shaders up on the loading screen so the first fight doesn't stutter
-  for(const [t,n] of [['alien',10],['zombie',12],['drone',6],['boss',1]])for(let i=0;i<n;i++){const c=buildChar(t);c.root.position.set(i*2-10,0,-6);S.add(c.root);POOLC[t].push(c)}R.compile(S,cam);for(const t in POOLC)for(const c of POOLC[t])S.remove(c.root);
+  for(const [t,n] of TOUCH?[['alien',4],['zombie',10],['drone',3],['boss',1]]:[['alien',10],['zombie',12],['drone',6],['boss',1]])for(let i=0;i<n;i++){const c=buildChar(t);c.root.position.set(i*2-10,0,-6);S.add(c.root);POOLC[t].push(c)}R.compile(S,cam);for(const t in POOLC)for(const c of POOLC[t])S.remove(c.root);
   stepCam(0.016);R.render(S,cam);$('ld').textContent='Ready';$('bPlay').style.display='inline-block';G.state='title';window.__ready=true;requestAnimationFrame(frame)})();
 </script>
 </body></html>

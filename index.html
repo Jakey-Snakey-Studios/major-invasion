@@ -692,7 +692,7 @@ function tick(dt){
 // =====================================================================================================
 (async()=>{try{await build()}catch(e){console.error(e);$('ldT').textContent='Could not load: '+e.message;return}
   G.state='title';reset();P.x=P.px=6;P.face=1;show('title');requestAnimationFrame(frame);window.__ready=true})();
-window.__mi={G,P,IN,EN,COL,HAZ,spawn,cam,S,R,start,stepPlayer,THREE,solidAt,findFloor,tick:dt=>tick(dt),get camP(){return camP}};
+window.__mi={aimFix,G,P,IN,EN,COL,HAZ,spawn,cam,S,R,start,stepPlayer,THREE,solidAt,findFloor,tick:dt=>tick(dt),get camP(){return camP}};
 // Showcase mode (#showcase): the studio's Game Showcase page plays an attract demo. The hero runs the level himself.
 if(/showcase/.test(location.hash)){const cap=(t,s='')=>{try{if(parent!==window)parent.postMessage({jssCap:{t,s}},'*')}catch(e){}};
   const go=()=>{if(!window.__ready)return setTimeout(go,300);musicOn=false;start();cap('Run, Jump, Shoot','A side-scroller in the spirit of Duke Nukem: Manhattan Project');let jt=0,said={};
