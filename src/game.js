@@ -1,7 +1,7 @@
 // Major Invasion: the mission loop (Helldivers 1 bones). Drop in, hold Hollis & 9th through four waves and the
 // Marauder, call stratagems, then hold the landing zone until the dropship takes you out.
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
-import { loadSfx, snd, music, unlock } from './audio.js';
+import { loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist } from './actors.js';
@@ -39,7 +39,7 @@ setHooks({
   onKill(e, blast) { G.multi.push(CLOCK.t); G.multi = G.multi.filter(t => CLOCK.t - t < 0.6); if (G.multi.length >= 4) { shotCam(e.x, e.z, 0.6); G.multi.length = 0 }
     if (e.type === 'boss') { shotCam(e.x, e.z, 1.4); explosion(e.x, e.z, 1.6); later(0.3, () => explosion(e.x + 1.5, e.z - 1, 1)); G.boss = null; later(2.2, startExtract) } },
   onPlayerHit() { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on') },
-  onPlayerDown() { later(2.2, reinforce) },
+  onPlayerDown() { later(2.4, lose) },  // death is death (0.16.0): no reinforcements
   horde(x, z) { for (let i = 0; i < 8; i++) queue('walker', 1, true) },
   blast
 });
@@ -126,13 +126,7 @@ export function start() {
   resetPlayer(0, 4); G.state = 'play'; G.t0 = CLOCK.t; G.strat = { air: 4, sup: 10 }; G.boss = null; G.lz = null;
   for (const id of ['title', 'end']) $(id).classList.remove('on'); $('hud').classList.add('on'); document.body.classList.add('play'); $('boss').classList.remove('on');
   music('fight'); startWave(0);
-  // drop-in: a pod streak, then you stand up in a cloud of dust
-  P.c.root.position.y = 20; P.inv = 2; G.drop = 0.5; snd('jet', { vol: 0.5 });
-}
-function reinforce() {
-  if (G.state !== 'play') return;
-  if (P.lives <= 0) return lose();
-  const keep = { lives: P.lives - 1, kills: P.kills, shots: P.shots, hits: P.hits, taken: P.taken }; resetPlayer(clamp(P.x, -30, 30), clamp(P.z, -30, 30)); Object.assign(P, keep); const lives = P.lives; P.c.root.position.y = 20; G.drop = 0.5; P.inv = 2.5; banner('Reinforced', lives + ' Left'); hud();
+  P.inv = 1.2; // you start on the street, rifle up (0.16.0: the drop pod is gone)
 }
 function lose() { G.state = 'end'; endScreen('Mission Failed', 'Hollis & 9th Fell'); music(null) }
 function win() { G.state = 'end'; endScreen('Extracted', 'Hollis & 9th Held'); if (SHIP) SHIP.position.y += 0.1; music(null); snd('ship', { vol: 0.8 }) }
@@ -146,6 +140,7 @@ function endScreen(k, t) {
 // ---------- input: keyboard and mouse; floating twin sticks on touch ----------
 const KEY = {};
 addEventListener('keydown', e => { KEY[e.code] = true; unlock(); if (G.state !== 'play') return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return G.paused ? (document.getElementById('pause').classList.contains('set') ? setPanel(false) : resume()) : pause() } if (G.paused) return;
   if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if (e.code === 'KeyG' || e.code === 'KeyQ') IN.frag = true;
   if (e.code === 'Digit1') callStrat('air'); if (e.code === 'Digit2') callStrat('sup') });
 addEventListener('keyup', e => KEY[e.code] = false);
@@ -177,6 +172,7 @@ btn('bDash', () => IN.dash = true); btn('bFrag', () => IN.frag = true); btn('bRe
 // screen-space stick -> world direction (the camera looks north, screen up is -z)
 const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
 function readInput() {
+  if (G.testIn) return; // tests drive IN directly
   if (G.bot) return botInput();
   if (TOUCH) { const [mx, mz] = stickVec(ST.L); IN.mx = mx; IN.mz = mz;
     const [ax, az, al] = stickVec(ST.R); IN.fire = al > 0.4;
@@ -210,7 +206,7 @@ function hud() {
   $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < 35);
   $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle';
   $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
-  $('gN').textContent = P.frags; $('lN').textContent = P.lives;
+  $('gN').textContent = P.frags;
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`;
   const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Regroup' : 'Wave ' + (G.wave + 1) + ' Of 4';
   $('obj').textContent = obj; $('kN').textContent = P.kills;
@@ -232,9 +228,45 @@ function portrait() {
   const c = P.c, cvs = document.createElement('canvas'); cvs.width = cvs.height = 160;
   const r2 = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true }); r2.toneMapping = THREE.AgXToneMapping; r2.outputColorSpace = THREE.SRGBColorSpace;
   const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0x9ab4d8, 0x30241a, 1.6)); const k = new THREE.DirectionalLight(0xffc080, 3); k.position.set(1, 2, 2); sc.add(k);
-  const c2 = rig(TPL.hero); playClip(c2, 'idle'); c2.mx.update(0.6); const m = c2.root; m.rotation.set(0, 0.35, 0); sc.add(m);
+  const c2 = rig(TPL.hero); playClip(c2, 'R Idle Aiming'); c2.mx.update(0.6); const m = c2.root; m.rotation.set(0, 0.35, 0); sc.add(m);
   const pc = new THREE.PerspectiveCamera(22, 1, 0.1, 20); pc.position.set(0.35, 1.62, 1.55); pc.lookAt(0, 1.5, 0); r2.render(sc, pc);
   $('por').style.backgroundImage = `url(${cvs.toDataURL()})`; r2.dispose(); sc.remove(m);
+}
+
+
+// ---------- pause (0.16.0): Esc / P, the on-screen button, the controller's Menu button; auto when the page goes to the background ----------
+export function pause() {
+  if (G.state !== 'play' || G.paused || G.bot) return; G.paused = true; pauseAudio(true);
+  mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' }
+  setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
+}
+export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }
+function setPanel(on) { $('pause').classList.toggle('set', on); padFocus(0) }
+function quitToTitle() { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); G.state = 'title'; clearEnemies(); clearPickups(); clearLater(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) }
+$('bPause').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause() });
+$('pResume').onclick = resume; $('pRestart').onclick = () => { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); start() };
+$('pSet').onclick = () => setPanel(true); $('pBack').onclick = () => setPanel(false); $('pQuit').onclick = quitToTitle;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause() });
+addEventListener('blur', () => pause()); addEventListener('pagehide', () => pause());
+// settings: motion, sound level, music; saved on the device
+const SET = { sfx: 1, mus: true }; try { Object.assign(SET, JSON.parse(localStorage.getItem('mi_set') || '{}')) } catch (e) {}
+function applySet() { setSfxVol(SET.sfx); setMusicOn(SET.mus); $('pSfx').textContent = 'Sound: ' + (SET.sfx ? Math.round(SET.sfx * 100) + '%' : 'Off'); $('pMus').textContent = 'Music: ' + (SET.mus ? 'On' : 'Off');
+  $('pMotion').textContent = $('bMotion').textContent; try { localStorage.setItem('mi_set', JSON.stringify(SET)) } catch (e) {} }
+$('pSfx').onclick = () => { SET.sfx = SET.sfx >= 1 ? 0.5 : SET.sfx > 0 ? 0 : 1; applySet() }; $('pMus').onclick = () => { SET.mus = !SET.mus; applySet() };
+$('pMotion').onclick = () => { $('bMotion').click(); applySet() };
+// controller: Menu (9) toggles, B (1) backs out, the D-pad or left stick moves between buttons, A (0) presses
+let padPrev = [], padI = 0, padT = 0;
+function padButtons() { return [...$('pause').querySelectorAll('.btn')].filter(b => b.offsetParent) }
+function padFocus(i) { const b = padButtons(); if (!b.length) return; padI = (i + b.length) % b.length; if (navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) b[padI].focus({ preventScroll: true }) }
+function pollPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (const p of pads) if (p) { gp = p; break } if (!gp) return;
+  const pr = i => gp.buttons[i] && gp.buttons[i].pressed, edge = i => pr(i) && !padPrev[i];
+  if (edge(9) && G.state === 'play') G.paused ? resume() : pause();
+  else if (G.paused) { const ay = gp.axes[1] || 0, t = performance.now();
+    if (edge(1)) $('pause').classList.contains('set') ? setPanel(false) : resume();
+    else if (edge(0)) { const b = padButtons()[padI]; if (b) b.click() }
+    else if (edge(12) || (ay < -0.6 && t - padT > 220)) { padT = t; padFocus(padI - 1) } else if (edge(13) || (ay > 0.6 && t - padT > 220)) { padT = t; padFocus(padI + 1) } }
+  padPrev = gp.buttons.map(b => b.pressed);
 }
 
 // ---------- the frame ----------
@@ -245,11 +277,7 @@ function tick(rdt, doDraw = true) {
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
     readInput();
-    if (G.drop > 0) { G.drop -= rdt; P.c.root.position.y = Math.max(0, G.drop / 0.5 * 20); FX.lines.add({ A: [P.x, P.c.root.position.y + 8, P.z], B: [P.x, P.c.root.position.y + 1, P.z], life: 0.05, w: 0.5, c: [0.6, 0.85, 1] });
-      if (G.drop <= 0) { P.c.root.position.y = 0; explosion(P.x, P.z, 0.75, { loud: true, debris: true }); blast(P.x, P.z, 3.5, 200); shake(0.8);
-        for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; FX.puff.add({ x: P.x + Math.cos(a) * 0.8, y: 0.3, z: P.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 9, vy: 0.4, vz: Math.sin(a) * 9, life: 1.1, s0: 1, s1: 2.6, c: [0.55, 0.52, 0.5], a0: 0.5, a1: 0, drag: 3.5 }) }
-        snd('crumble', { vol: 0.8 }) } }
-    else stepPlayer(sdt, IN);
+    stepPlayer(sdt, IN);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
@@ -261,7 +289,7 @@ function tick(rdt, doDraw = true) {
   if (doDraw) draw();
 }
 // gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now;
+function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
@@ -285,10 +313,10 @@ $('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').inne
 $('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
 $('bMotion').onclick = () => { CAM.motion = CAM.motion > 0.5 ? 0.3 : 1; $('bMotion').textContent = CAM.motion > 0.5 ? 'Motion: Full' : 'Motion: Reduced'; try { localStorage.setItem('mi_motion', CAM.motion) } catch (e) {} };
 try { const m = +localStorage.getItem('mi_motion'); if (m) { CAM.motion = m; $('bMotion').textContent = m > 0.5 ? 'Motion: Full' : 'Motion: Reduced' } } catch (e) {}
-$('ver').textContent = 'v' + VERSION;
+$('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
-window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
+window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
   bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { } };
 
 // ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------

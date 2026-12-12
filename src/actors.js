@@ -10,7 +10,7 @@ import { snd } from './audio.js';
 const RIM = { hero: [0.1, 0.1, 0.12], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
 export async function loadCast() {
   await Promise.all([
-    template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95 }),
+    template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95, extra: 'assets/anim/hero_rifle.json' }),
     template('worker', 'assets/lo/c_zombie_worker.glb', 1.78, { rim: RIM.zed }),
     template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed }),
     template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed }),
@@ -28,11 +28,12 @@ let RIFLE = null; const PK = {}, CRAFT = {};
 function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
   o.position.set(-c.x * k, keepY ? -c.y * k : -b.min.y * k, -c.z * k); o.scale.setScalar(k); const w = new THREE.Group(); w.add(o); return w }
 
-// Dead Man's Hand's attachGun: a holder cancels the hand's world scale, the gun is measured and gripped a fixed way along
-// its length, and a muzzle node sits at the tip. Tuned for the Meshy rig's RightHand.
-const GUNFIT = { len: 0.86, grip: 0.32 };
+// The rifle on the hand bone, fitted to the Pro Rifle Pack's aim pose (0.16.0). The barrel runs from the right hand
+// through the left hand, so both hands sit on the gun in every clip of the pack (they were authored holding a rifle).
+// 0.13.0-0.15.0 oriented it to the body's forward in Meshy's "Run and Shoot" pose, which left it hanging vertically.
+const GUNFIT = { len: 0.86, grip: 0.3 };
 function attachGun(c) {
-  const hand = bone(c, /RightHand$/); if (!hand || !RIFLE) return null;
+  const hand = bone(c, /RightHand$/), lh = bone(c, /LeftHand$/); if (!hand || !lh || !RIFLE) return null;
   // 1. normalise the model: long axis on +X, barrel toward +X, length GUNFIT.len, grip at the origin
   const gun = RIFLE.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
   const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
@@ -40,44 +41,38 @@ function attachGun(c) {
   if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
   const g2 = new THREE.Group(); g2.add(a); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a); sz = b.getSize(new THREE.Vector3());
   const k = GUNFIT.len / sz.x; a.scale.multiplyScalar(k); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a);
-  // barrel end = the thinner end
   const span = [[1e9, -1e9], [1e9, -1e9]], v = new THREE.Vector3(), L = b.max.x - b.min.x;
   a.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const e = v.x < b.min.x + L * 0.2 ? 0 : v.x > b.max.x - L * 0.2 ? 1 : -1; if (e < 0) continue; span[e][0] = Math.min(span[e][0], v.y); span[e][1] = Math.max(span[e][1], v.y) } });
   if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
   const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
-  // 2. pose the rig in its shooting stance and orient the gun along the body's forward axis
-  const act = c.acts['Run and Shoot'] || c.acts.idle; act.reset().play(); act.time = 0.15; c.mx.update(0); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  // 2. pose the rig in the rifle aim, barrel along right hand -> left hand, level side to side
+  const act = c.acts['R Idle Aiming']; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const rp = hand.getWorldPosition(new THREE.Vector3()), lp = lh.getWorldPosition(new THREE.Vector3());
+  const X = lp.clone().sub(rp).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
   const holder = new THREE.Group(), ws = new THREE.Vector3(); hand.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); hand.add(holder);
   const pivot = new THREE.Group(); pivot.add(g2); holder.add(pivot); holder.updateMatrixWorld(true);
-  const X = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3().crossVectors(X, Y);
-  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
   const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
-  const palm = hand.getWorldPosition(new THREE.Vector3()); palm.y -= 0.02; pivot.position.copy(holder.worldToLocal(palm.clone()));
+  const palm = rp.clone().addScaledVector(X, 0.06).addScaledVector(Y, -0.045); pivot.position.copy(holder.worldToLocal(palm));
   const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip);
-  act.stop(); c.gun = pivot; c.tip = tip; return tip;
+  act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return tip;
 }
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
-export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); aimIdle(P.c); play(P.c, 'Aim Idle'); P.c.spine = ['Spine', 'Spine01', 'Spine02'].map(n => bone(P.c, new RegExp('^' + n + '$'))).filter(Boolean); return P }
-// a real rifle-ready idle: legs and hips breathe with the Idle clip, the upper body holds the Run and Shoot aim pose
-// (the pose the rifle is fitted to), so the gun is two-handed and nothing walks in place
-const UPPER = /Spine|neck|Head|Shoulder|Arm|ForeArm|Hand/;
-function aimIdle(c) {
-  const idle = c.acts.Idle || c.acts.idle, aim = c.acts['Run and Shoot']; if (!idle || !aim) return;
-  const ic = idle.getClip(), ac = aim.getClip(), tracks = [];
-  for (const tr of ic.tracks) { const bn = tr.name.split('.')[0]; if (UPPER.test(bn)) continue; tracks.push(tr) }
-  for (const tr of ac.tracks) { const bn = tr.name.split('.')[0]; if (!UPPER.test(bn) || !tr.name.endsWith('.quaternion')) continue;
-    const it = tr.createInterpolant(); const v = Array.from(it.evaluate(0.15)); tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, [0, ic.duration], v.concat(v))) }
-  const clip = new THREE.AnimationClip('Aim Idle', ic.duration, tracks); c.acts['Aim Idle'] = c.mx.clipAction(clip);
-}
-// twin-stick body: the legs run along the movement, the chest turns to the aim (split across three spine bones after the mixer)
-export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead) return;
-  const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(c.root.rotation.y, want), -1.5, 1.5); if (Math.abs(d) < 0.01) return;
-  const q = new THREE.Quaternion(), pq = new THREE.Quaternion(); for (const b of c.spine) { b.parent.getWorldQuaternion(pq); q.setFromAxisAngle(_Y, d / c.spine.length); const loc = pq.clone().invert().multiply(q).multiply(pq); b.quaternion.premultiply(loc); b.updateMatrixWorld(true) } }
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = ['Spine02', 'Spine01', 'Spine'].map(n => bone(P.c, new RegExp('^' + n + '$'))).filter(Boolean); return P }
+// twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
+// (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _gx = new THREE.Vector3();
+export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead || P.roll > 0 || !c.gun) return;
+  c.root.updateMatrixWorld(true); c.gun.getWorldQuaternion(_q); _gx.set(1, 0, 0).applyQuaternion(_q);
+  const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(Math.atan2(_gx.x, _gx.z), want), -1.4, 1.4); if (Math.abs(d) < 0.005) return;
+  for (const b of c.spine) { b.parent.getWorldQuaternion(_q2); _q.setFromAxisAngle(_Y, d / c.spine.length); const loc = _q2.clone().invert().multiply(_q).multiply(_q2); b.quaternion.premultiply(loc); b.updateMatrixWorld(true) }
+  // reload: tip the rifle down and in while the mag is swapped
+  if (P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.quaternion.copy(c.gunQ); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) } else c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
 export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 });
-  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); play(P.c, 'Aim Idle', { fade: 0 }) || play(P.c, 'idle', { fade: 0 }) }
+  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; play(P.c, 'R Idle Aiming', { fade: 0 }) }
 const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
 export function stepPlayer(dt, IN) {
   if (P.dead) return;
@@ -103,18 +98,18 @@ export function stepPlayer(dt, IN) {
   if (IN.frag) { IN.frag = false; if (P.frags > 0) throwFrag() }
   animPlayer(dt, ml);
 }
+// eight-way rifle locomotion (Pro Rifle Pack): the body faces the aim, the clip follows the move direction relative to it
+const DIR8 = ['R Run Forward', 'R Run Forward Left', 'R Run Left', 'R Run Backward Left', 'R Run Backward', 'R Run Backward Right', 'R Run Right', 'R Run Forward Right'];
 function animPlayer(dt, ml) {
   const c = P.c; c.root.position.set(P.x, 0, P.z);
   const sp = Math.hypot(P.vx, P.vz), aimY = P.face;
-  // body yaw: idle faces the aim; moving, the legs follow the movement (or run backward when the aim is behind it)
-  let bodyY = aimY, back = false;
-  if (sp > 0.8 && P.roll <= 0) { const mv = Math.atan2(P.vx, P.vz), rel = angDiff(mv, aimY); back = Math.abs(rel) > 1.9; bodyY = back ? mv + Math.PI : mv }
-  P.body = (P.body ?? bodyY) + clamp(angDiff(P.body ?? bodyY, bodyY), -14 * dt, 14 * dt); c.root.rotation.y = P.body;
+  P.body = (P.body ?? aimY) + clamp(angDiff(P.body ?? aimY, aimY), -16 * dt, 16 * dt); c.root.rotation.y = P.body;
   if (P.roll > 0) { P.roll -= dt; c.root.rotation.y = Math.atan2(P.vx, P.vz); if (play(c, 'Roll Behind Cover', { once: true, ts: 2.6, fade: 0.06 })) return }
-  if (P.hurtT > 0.25 && sp < 1) return;
-  if (sp > 0.8) play(c, 'Run and Shoot', { fade: 0.12, ts: (back ? -1 : 1) * strideTs(c, 'Run and Shoot', sp, 0.5, 2.7) });
-  else if (P.reload > 0) play(c, 'Standing Reload', { fade: 0.15, ts: 2.2 });
-  else play(c, 'Aim Idle', { fade: 0.2 }) || play(c, 'idle', { fade: 0.2 });
+  if (sp > 0.8) { const rel = angDiff(P.body, Math.atan2(P.vx, P.vz)), i = ((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8, name = DIR8[i];
+    const prev = c.cur, ph = prev && DIR8.includes(prev.getClip().name) ? prev.time / prev.getClip().duration : -1;
+    const was = c.cur; play(c, name, { fade: 0.14, ts: strideTs(c, name, sp, 0.6, 2.2) });
+    if (c.cur !== was && ph >= 0) c.cur.time = ph * c.cur.getClip().duration; }  // keep the stride phase across direction changes
+  else play(c, 'R Idle Aiming', { fade: 0.18 });
 }
 const _m = new THREE.Vector3();
 export function muzzlePos() { if (P.c.tip) { P.c.tip.getWorldPosition(_m); return _m } return _m.set(P.x + P.ax * 0.8, 1.3, P.z + P.az * 0.8) }
@@ -224,8 +219,7 @@ function stepBolts(dt) {
 export function hurtPlayer(dmg, dx = 0, dz = 0) {
   if (P.inv > 0 || P.dead) return; P.hp -= dmg; P.taken += dmg; P.hurtT = 0.35; P.inv = 0.25; P.vx += dx * 4; P.vz += dz * 4;
   shake(0.25 + dmg / 60); snd('hurt', { vol: 0.7, gap: 0.15 }); hitFX(P.x, 1.2, P.z, dx, dz, false); HOOK.onPlayerHit(dmg);
-  if (P.c.acts.hit && Math.random() < 0.5) play(P.c, 'Gunshot Reaction', { once: true, ts: 2.5, fade: 0.05 });
-  if (P.hp <= 0) { P.hp = 0; P.dead = true; play(P.c, 'Shot and Fall Forward', { once: true, fade: 0.1 }); HOOK.onPlayerDown() }
+  if (P.hp <= 0) { P.hp = 0; P.dead = true; play(P.c, Math.abs(angDiff(P.body || 0, Math.atan2(-dx, -dz))) < 1.6 ? 'R Death From The Front' : 'R Death From The Back', { once: true, fade: 0.1 }); HOOK.onPlayerDown() }
 }
 
 // ---------- the AI ----------

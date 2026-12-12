@@ -113,6 +113,16 @@ html.touch body.play .tb{display:block}.tb b{display:block;width:22px;height:22p
 html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}
 @media (max-height:440px){#card{transform:scale(.82);transform-origin:0 0}#gear{top:calc(max(10px,env(safe-area-inset-top)) + 70px);transform:scale(.85);transform-origin:0 0}
   #sAir{top:calc(max(10px,env(safe-area-inset-top)) + 106px)}#sSup{top:calc(max(10px,env(safe-area-inset-top)) + 170px)}.tb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 128px)!important}}
+/* pause (0.16.0): a plate button by the objective, Esc / P / the controller's Menu button, auto on background */
+#bPause{position:fixed;z-index:5;display:none;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 68px);width:52px;height:44px;cursor:pointer;color:var(--khaki)}
+body.play #bPause{display:block}#bPause b{display:block;width:18px;height:18px;margin:0 auto;background:linear-gradient(90deg,currentColor 0 34%,transparent 34% 66%,currentColor 66%)}
+#pause{z-index:8;background:rgba(4,7,10,.78)}#pause .panel{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:260px}
+#pause .logo{font-size:clamp(44px,8vw,70px);margin-bottom:8px}#pause .btn{width:260px}#pause .btn.g{margin:0}
+#pause .main{display:contents}#pause .sub{display:none}#pause.set .main{display:none}#pause.set .sub{display:flex;flex-direction:column;align-items:center;gap:10px}
+#pause .hint{font:500 13px Plex;color:#7d8a90;margin-top:6px}html.touch #pause .hint{display:none}
+html.paused #msg,html.paused #arrows{visibility:hidden}
+.btn:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+@media (max-height:440px){#pause .logo{font-size:40px;margin-bottom:0}#pause .panel{gap:7px}#pause .btn{min-height:40px;padding:8px 20px;font-size:17px}#bPause{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}}
 #loadbar{width:220px;height:3px;background:#1d262c;margin:0 auto}
 #bench{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(6,9,14,.86)}#bench.on{display:grid}#bench .panel{max-width:min(560px,92vw);background:#121820;border:1px solid var(--edge);padding:22px 24px;text-align:left}#bench h3{font:900 30px BSS;margin:0 0 4px;text-align:center}#bench .sub{font:500 14px Plex;color:var(--khaki);text-align:center;margin-bottom:14px}#bench table{width:100%;border-collapse:collapse;font:500 15px Plex}#bench td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07)}#bench td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#bench .row{justify-content:center;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}#benchTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:59;font:800 15px BSS;letter-spacing:.06em;color:#14100a;background:var(--amber);padding:6px 14px;display:none}#benchTag.on{display:block}
 </style>
@@ -121,7 +131,7 @@ html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}
 <div id="hud">
   <div id="card" class="plate"><div id="por"></div><div id="hpw"><div class="nm">Cpl. Reyes<em>Resistance</em></div><div id="hpb"><i id="hpI"></i></div>
     <div id="ammo"><span id="aN">30</span><span id="aL">Rifle</span><span id="mags"></span></div></div></div>
-  <div id="gear"><div class="plate">Frag <b id="gN">3</b></div><div class="plate">Dash <span id="dsh"></span></div><div class="plate">Lives <b id="lN">2</b></div></div>
+  <div id="gear"><div class="plate">Frag <b id="gN">3</b></div><div class="plate">Dash <span id="dsh"></span></div></div>
   <div id="objw" class="plate"><div id="obj">Wave 1 Of 4</div><small><span id="kN">0</span> Kills</small></div>
   <div id="boss" class="plate">The Marauder<div><i id="bossI"></i></div></div>
   <div id="msg"><b id="msgT"></b><span id="msgS"></span></div>
@@ -134,10 +144,15 @@ html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}
 <div id="title" class="scr on"><div class="panel"><div class="logo">Major<br>Invasion</div>
   <div class="tag" id="ld">Loading 0%</div><button id="bPlay" class="btn" style="display:none">Deploy</button>
   <div class="row"><button id="bNew" class="btn g">What's New</button><button id="bMotion" class="btn g">Motion: Full</button><button id="bBench" class="btn g">Benchmark</button></div>
-  <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Right Click · Reload R · Airstrike 1 · Resupply 2</div></div></div>
+  <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Right Click · Reload R · Airstrike 1 · Resupply 2 · Pause Esc</div></div></div>
 <div id="benchTag"></div><div id="bench"><div class="panel"><h3>Benchmark Results</h3><div class="sub" id="bSub"></div><table id="bTab"></table><div class="row"><button class="btn" id="bCopy">Copy Results</button><button class="btn g" id="bBack">Back To Title</button></div></div></div>
 <div id="end" class="scr"><div class="panel"><div id="eK">Extracted</div><div class="logo" style="font-size:clamp(46px,8vw,76px)" id="eT">Hollis &amp; 9th Held</div>
   <div id="eS"></div><button id="bAgain" class="btn">Deploy Again</button><button id="bMenu" class="btn g">Title</button></div></div>
+<button id="bPause" class="plate" aria-label="Pause"><b></b></button>
+<div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div>
+  <div class="main"><button class="btn" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pSet">Settings</button><button class="btn g" id="pQuit">Quit To Title</button></div>
+  <div class="sub"><button class="btn g" id="pMotion">Motion: Full</button><button class="btn g" id="pSfx">Sound: 100%</button><button class="btn g" id="pMus">Music: On</button><button class="btn" id="pBack">Back</button></div>
+  <div class="hint">Esc Or P To Resume</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
 <script type="module" src="src/game.js"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>

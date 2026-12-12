@@ -30,8 +30,10 @@ function look(root, rim, boost) {
     m.customProgramCacheKey = () => 'cast'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
-export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null } = {}) {
-  const g = await (optional ? opt(path) : load(path)); if (!g) return null;
+export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null, extra = null } = {}) {
+  const [g, ex] = await Promise.all([optional ? opt(path) : load(path), extra ? fetch(extra).then(r => r.json()) : null]); if (!g) return null;
+  // extra clips retargeted offline onto this rig (0.16.0: Mixamo's Pro Rifle Pack on the Meshy rifleman, tools/retarget)
+  if (ex) for (const j of ex.clips) g.animations.push(THREE.AnimationClip.parse(j));
   const scene = g.scene; if (prepare) prepare(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false } });
   look(scene, rim, boost);

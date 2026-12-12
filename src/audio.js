@@ -25,3 +25,8 @@ export function music(name) { if (cur === TR[name]) return; const old = cur; cur
 function fade(old, nu) { let t = 0; const id = setInterval(() => { t += 0.05; if (old) old.volume = Math.max(0, want * (1 - t)); if (nu) nu.volume = Math.min(want, want * t); if (t >= 1) { clearInterval(id); if (old) old.pause() } }, 50) }
 export function unlock() { if (AC.state !== 'running') AC.resume(); if (cur && cur.paused) cur.play().catch(() => {}) }
 export function setMusicVol(v) { want = v; if (cur) cur.volume = v }
+// pause and settings (0.16.0): everything stops while paused; sound and music levels persist
+let paused = false, musicOn = true;
+export function pauseAudio(on) { paused = on; if (on) { if (AC.state === 'running') AC.suspend(); if (cur) cur.pause() } else { AC.resume(); if (cur && musicOn) cur.play().catch(() => {}) } }
+export function setSfxVol(v) { master.gain.value = 0.9 * v }
+export function setMusicOn(on) { musicOn = on; want = on ? 0.22 : 0; if (cur) { cur.volume = want; if (!on) cur.pause(); else if (!paused) cur.play().catch(() => {}) } }
