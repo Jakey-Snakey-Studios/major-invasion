@@ -72,7 +72,7 @@ export const blocked = (x, z) => BLOCK[cell(x, z)] === 1;
 
 // ---------- helpers ----------
 function prep(o, cast = true) { o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = true } }); return o }
-function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.scene.clone(true)); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o }
+function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.scene.clone(true), false); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o }
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
 function fitTo(o, len, axis = 'h') { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), s = b.getSize(_v); const k = len / (axis === 'y' ? s.y : Math.max(s.x, s.z)); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o }
 const burn = (o, k = 0.3) => o.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); if (m.material.color) m.material.color.multiplyScalar(k); if (m.material.emissive) { m.material.emissive.setRGB(0, 0, 0); m.material.emissiveMap = null } m.material.roughness = 0.95; m.material.metalness = 0.1 } });
@@ -90,12 +90,13 @@ function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45 } = {}) {
 }
 // merge every static mesh per material, chunked so frustum culling still helps
 function bake(root, chunk = 40) {
-  root.updateMatrixWorld(true); const groups = new Map(), drop = [];
+  // geometry goes into root's local space (baking straight to world space double-moved every live car's body)
+  root.updateMatrixWorld(true); const groups = new Map(), drop = [], inv = root.matrixWorld.clone().invert(), _lm = new THREE.Matrix4();
   root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || o.material.transparent) return;
     const g0 = o.geometry; g0.computeBoundingBox(); const c = g0.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
       for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
-    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(o.matrixWorld); if (g.index) g = g.toNonIndexed();
+    if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (g.index) g = g.toNonIndexed();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
     const key = o.material.uuid + '|' + o.castShadow + '|' + Math.floor(c.x / chunk) + '|' + Math.floor(c.z / chunk);
     if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, gs: [] }); groups.get(key).gs.push(g); drop.push(o) });
@@ -110,7 +111,7 @@ export const PAL = { key: 0xffa858, fill: 0x5f82b4, ground: 0x1c1712, fog: 0x0a1
 export function lights() {
   S.add(new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.35));
   const moon = new THREE.DirectionalLight(PAL.key, 1.35); moon.position.set(-14, 30, 10);
-  moon.castShadow = true; moon.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // a dim environment so metal and wet ground pick up some colour
   const pm = new THREE.PMREMGenerator(W.R), es = new THREE.Scene(); es.background = new THREE.Color(0x05080c);
@@ -137,9 +138,11 @@ export function stepWorld(dt, px, pz) {
 // cars: shoot or blast them enough and they blow up (big blast that hurts everything near), then burn
 export function damageCar(c, dmg, hooks) {
   if (c.dead) return; c.hp -= dmg;
-  if (c.hp < c.max * 0.4 && !c.smoking) { c.smoking = true; W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 0.45 }) }
+  if (c.hp < c.max * 0.4 && !c.smoking) { c.smoking = true; burn(c.o, 0.72); FX.scorch.add(c.x, c.z, 2.2); W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 0.45 }) }
   if (c.hp > 0) return;
-  c.dead = true; burn(c.o, 0.22); c.o.position.y += 0.15; c.o.rotation.z += rnd(-0.12, 0.12); c.o.rotation.x += rnd(-0.06, 0.06);
+  // burnt shell: blackened, glass gone, settled low on its rims and slightly tilted (no mesh deformation)
+  c.dead = true; c.o.traverse(m => { if (m.isMesh && m.material && (m.material.transparent || m.material.opacity < 1 || /glass|window/i.test(m.material.name))) m.visible = false });
+  c.o.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.set(0x5c544c); m.material.roughness = 0.95; m.material.metalness = 0.2; if (m.material.emissive) m.material.emissive.setRGB(0, 0, 0) } }); c.o.position.y -= 0.12; c.o.rotation.z += rnd(-0.06, 0.06); c.o.rotation.x += rnd(-0.04, 0.04); FX.scorch.add(c.x, c.z, 3.2);
   c.box.h = 0.95; explosion(c.x, c.z, 1.35); hooks.blast(c.x, c.z, 6.5, 240, c, true);
   const f = W.fires.find(f => f.x === c.x && f.z === c.z); if (f) f.s = 1.2; else W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 1.2 });
 }
@@ -147,7 +150,7 @@ export function damageCar(c, dmg, hooks) {
 // Each piece: intact -> damaged -> destroyed. Cover degrades full -> half -> none and the nav grid updates.
 // Repeated props are instanced (one draw per material for all of them); a state swap is a matrix and colour change.
 // kit(g, n): an InstancedMesh per sub-mesh of a model, so many copies cost a few draws
-function kit(g, n, cast = true) {
+function kit(g, n, cast = false) {
   const parts = []; g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, n); im.castShadow = cast; im.receiveShadow = true; im.userData.local = o.matrixWorld.clone(); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(im); parts.push(im) });
   const k = { parts, n, M: [], set(i, m) { this.M[i] = m.clone(); for (const im of parts) { _m4.multiplyMatrices(m, im.userData.local); im.setMatrixAt(i, _m4); im.instanceMatrix.needsUpdate = true } },
@@ -171,8 +174,8 @@ export function hurtProp(p, dmg, big, hooks) {
 function sandbag(K, x, z, r, sc, y0) { const p = { x, z, hp: 140, max: 140, state: 0, i: W.sand.count++, r, sc, y0 };
   p.box = addBox(x, z, 1.3, 0.55, r, 1.05, p);
   p.onState = st => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), p.r);
-    if (st === 1) { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.6, p.z), q, new THREE.Vector3(p.sc * 1.06, p.sc * 0.6, p.sc))); W.sand.kit.color(p.i, DAMAGED); p.box.h = 0.62; burst(p.x, p.z, 4, SANDC, 0.25, 0.7); dustCloud(p.x, p.z, 3, 0.8, [0.55, 0.5, 0.42]) }
-    else { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.22, p.z), q, new THREE.Vector3(p.sc * 1.15, p.sc * 0.22, p.sc * 1.1))); W.sand.kit.color(p.i, RUBBLE); p.box.on = false; W.dirty = true; burst(p.x, p.z, 7, SANDC, 0.3, 1); dustCloud(p.x, p.z, 5, 1, [0.55, 0.5, 0.42]); snd('crumble', { vol: 0.5, x: p.x, z: p.z }) } };
+    if (st === 1) { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.6, p.z), q, new THREE.Vector3(p.sc * 1.06, p.sc * 0.6, p.sc))); W.sand.kit.color(p.i, DAMAGED); p.box.h = 0.62; burst(p.x, p.z, 4, CONC, 0.25, 0.7); dustCloud(p.x, p.z, 3, 0.8, [0.6, 0.58, 0.55]) }
+    else { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.22, p.z), q, new THREE.Vector3(p.sc * 1.15, p.sc * 0.22, p.sc * 1.1))); W.sand.kit.color(p.i, RUBBLE); p.box.on = false; W.dirty = true; burst(p.x, p.z, 7, CONC, 0.3, 1); dustCloud(p.x, p.z, 5, 1, [0.6, 0.58, 0.55]); snd('crumble', { vol: 0.5, x: p.x, z: p.z }) } };
   W.props.push(p); return p }
 function barrier(b) { b.hp = 220; b.max = 220; b.state = 0;
   b.onState = st => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), b.r);
@@ -210,12 +213,13 @@ export function blastProps(x, z, r, dmg, hooks, skip) {
 }
 // ---------- build ----------
 export async function buildLevel() {
-  const O = n => 'assets/opt/' + (TOUCH ? 'm/' : '') + n + '.glb', X = n => 'assets/x/' + (TOUCH && /tank|jet|dropship/.test(n) ? 'm/' : '') + n + '.glb';
+  // every level prop comes from assets/lo: decimated for the top-down camera (0.13.1), one set for all devices
+  const O = n => 'assets/lo/' + n + '.glb', X = O;
   const K = {};
   const KN = { apt: 'env_modular_urban_apartments_facade', fac: 'env_modular_factory_facade', lamp: 'env_street_lamp_01', bar: 'env_concrete_road_barrier_02', trash: 'env_metal_trash_can', stove: 'env_barrel_stove', ubox: 'env_utility_box_01', car1: 'car_kiri86', car2: 'car_urban' };
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     ...[['tank1', 'tank1'], ['tank2', 'tank2'], ['wreck', 'wreck'], ['crate', 'crate_tarp_large']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
-    opt('assets/meshy/barricade.glb').then(g => K.sand = g), opt('assets/v2/hydrant.glb').then(g => K.hyd = g)]);
+    opt(O('barrier_jersey')).then(g => K.sand = g), opt(O('hydrant')).then(g => K.hyd = g)]);
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true);
@@ -262,14 +266,14 @@ export async function buildLevel() {
   const brick = PBR('Bricks105', [1, 1], { rough: 0.9, col: 0xb5aaa0 });
   const ruin = (x0, z0, x1, z1, hMin = 0.8, hMax = 1.6, gap = 0.25) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.6)), dx = (x1 - x0) / n, dz = (z1 - z0) / n, ry = Math.atan2(-(z1 - z0), x1 - x0);
     for (let i = 0; i < n; i++) { if (Math.random() < gap) continue; const h = rnd(hMin, hMax), g = new THREE.BoxGeometry(1.6, h, 0.4); const uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 0.8, uv.getY(j) * h * 0.5);
-      const m = new THREE.Mesh(g, brick), x = x0 + dx * (i + 0.5), z = z0 + dz * (i + 0.5), r = ry + rnd(-0.06, 0.06); m.position.set(x, h / 2, z); m.rotation.y = r; prep(m); STATIC.add(m); addBox(x, z, 0.82, 0.24, r, h) } };
+      const m = new THREE.Mesh(g, brick), x = x0 + dx * (i + 0.5), z = z0 + dz * (i + 0.5), r = ry + rnd(-0.06, 0.06); m.position.set(x, h / 2, z); m.rotation.y = r; prep(m, true); STATIC.add(m); addBox(x, z, 0.82, 0.24, r, h) } };
   ruin(-E, E - 1, -SW - 1, E - 1, 0.6, 1.3, 0.3); ruin(SW + 1, E - 1, E, E - 1, 0.6, 1.3, 0.3);
 
   // lamps along both streets: model, a warm head glow and a pool of light on the ground
   const pools = []; W.lampHeads = []; const LP = [];
   for (const x of [-32, -20, 20, 32]) for (const z of [-SW + 0.6, SW - 0.6]) LP.push([x, z, z > 0 ? Math.PI : 0]);
   for (const z of [-32, -20, 20, 32]) for (const x of [-SW + 0.6, SW - 0.6]) LP.push([x, z, x > 0 ? -Math.PI / 2 : Math.PI / 2]);
-  W.lampK = kit(K.lamp, LP.length); const lb = W.lampK.box;
+  W.lampK = kit(K.lamp, LP.length, true); const lb = W.lampK.box;
   LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.18, z), q, new THREE.Vector3(1, 1, 1)));
     const hx0 = (lb.min.x + lb.max.x) / 2, hz0 = (lb.min.z + lb.max.z) / 2, hx = x + hx0 * Math.cos(ry) + hz0 * Math.sin(ry), hz = z - hx0 * Math.sin(ry) + hz0 * Math.cos(ry), top = lb.max.y + 0.18;
     pools.push([hx, hz]); W.lampHeads.push(hx, top - 0.35, hz); lamp(i, x, z, ry, hx, hz, top) });
@@ -280,7 +284,7 @@ export async function buildLevel() {
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
   const carKits = [K.car1, K.car2, K.car1];
-  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true)); let b = new THREE.Box3().setFromObject(o);
+  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); let b = new THREE.Box3().setFromObject(o);
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.rotation.y = Math.PI / 2; o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o) }
     o.scale.setScalar(4.4 / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
     const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.2); W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
@@ -296,7 +300,7 @@ export async function buildLevel() {
     const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox(); const bb = geo.boundingBox;
     const lines = [[0, -22, 0, 2], [0, 22, 0, 2], [-22, 0, Math.PI / 2, 2], [22, 0, Math.PI / 2, 2], [16, -16, 0, 3], [24, -31, 0, 3], [31, -20, Math.PI / 2, 2], [-8, -33, 0, 2], [-30, 11, 0, 2]];
     for (const [x, z, r, n] of lines) for (let k = 0; k < n; k++) { const ox = Math.cos(r) * k * 2.05 - (n - 1) * Math.cos(r), oz = -Math.sin(r) * k * 2.05 + (n - 1) * Math.sin(r); W.bars.push({ x: x + ox, z: z + oz, r: r + rnd(-.08, .08) }) }
-    const im = new THREE.InstancedMesh(geo, mesh.material, W.bars.length); im.castShadow = !TOUCH; im.receiveShadow = true; const Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    const im = new THREE.InstancedMesh(geo, mesh.material, W.bars.length); im.castShadow = true; im.receiveShadow = true; const Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     W.bars.forEach((b, i) => { b.i = i; _m4.compose(_v.set(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(Y, b.r), one); im.setMatrixAt(i, _m4);
       b.box = addBox(b.x + (bb.min.x + bb.max.x) / 2 * Math.cos(b.r), b.z - (bb.min.x + bb.max.x) / 2 * Math.sin(b.r), (bb.max.x - bb.min.x) / 2 + 0.05, (bb.max.z - bb.min.z) / 2 + 0.05, b.r, bb.max.y, b); im.setColorAt(i, WHITE); barrier(b) });
     S.add(im); W.barIM = im }
@@ -328,14 +332,14 @@ export async function buildLevel() {
   grass.polygonOffset = true; grass.polygonOffsetFactor = -2;
   if (K.tank2) landmark(K.tank2, 25, 25, 2.5, 7);
   stove(30, 19);
-  // sandbag posts (Meshy) at the crossroads and around the zones
+  // cover posts: Poly Haven Jersey barriers (the Meshy sandbag pile read as a wrecked car from above)
   if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-36, 32, 1.6], [-6, -18, 0.1], [6, 18, 3.1]];
-    W.sand = { kit: kit(K.sand, SP.length), count: 0 }; const b = W.sand.kit.box, sc = 2.6 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; const b = W.sand.kit.box, sc = 2.6 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
     for (const [x, z, r] of SP) { const y0 = -b.min.y * sc; const p = sandbag(K, x, z, r, sc, y0); W.sand.kit.set(p.i, _m4.compose(new THREE.Vector3(x, y0, z), new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), r), new THREE.Vector3(sc, sc, sc))); W.sand.kit.color(p.i, WHITE) } }
   // manholes, oil stains, rubble
   { const mh = new THREE.MeshStandardMaterial({ map: tex('ManholeCover001_c', [1, 1], true), roughness: 0.5, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: -3 });
     for (const [x, z] of [[2.5, -14], [-2.5, 13], [-13, -2.5], [14, 2.5], [2.5, -31], [-2.5, 30], [30, 2.5], [-31, -2.5]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20).rotateX(-Math.PI / 2), mh); m.position.set(x, 0.022, z); STATIC.add(m) } }
-  { const n = TOUCH ? 120 : 260, g = new THREE.DodecahedronGeometry(0.5, 0), m = PBR('Concrete046', [0.4, 0.4], { col: 0x8f8a82, rough: 0.95 }), im = new THREE.InstancedMesh(g, m, n); im.castShadow = !TOUCH; im.receiveShadow = true;
+  { const n = TOUCH ? 120 : 260, g = new THREE.DodecahedronGeometry(0.5, 0), m = PBR('Concrete046', [0.4, 0.4], { col: 0x8f8a82, rough: 0.95 }), im = new THREE.InstancedMesh(g, m, n); im.castShadow = false; im.receiveShadow = true;
     const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let k = 0;
     while (k < n) { let x, z; const r = Math.random(); if (r < 0.5) { const al = rnd(-E, E), side = (Math.random() < 0.5 ? -1 : 1) * rnd(SW - 0.4, SW + 1.6); if (Math.abs(al) < SW + 0.5) continue; if (Math.random() < 0.5) { x = al; z = side } else { x = side; z = al } } else if (r < 0.8) { x = rnd(-38, -12); z = rnd(-38, -12) } else { x = rnd(-E, E); z = rnd(E - 3, E) }
       const s0 = rnd(0.08, 0.36); e.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); q.setFromEuler(e); v.set(x, s0 * 0.3, z); sc.set(s0 * rnd(0.8, 1.6), s0 * rnd(0.5, 1), s0 * rnd(0.8, 1.4)); _m4.compose(v, q, sc); im.setMatrixAt(k++, _m4) }

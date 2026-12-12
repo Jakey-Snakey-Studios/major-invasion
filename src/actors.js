@@ -1,6 +1,6 @@
 // The player (Meshy resistance rifleman with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
-import { THREE, S, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
+import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
 import { TPL, template, rig, play, clipLen, bone } from './cast.js';
 import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
@@ -11,18 +11,18 @@ const RIM = { hero: [0.12, 0.3, 0.36], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42,
 export async function loadCast() {
   await Promise.all([
     template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95 }),
-    template('worker', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_worker.glb', 1.78, { rim: RIM.zed }),
-    template('officer', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_officer.glb', 1.8, { rim: RIM.zed }),
-    template('runner', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_runner.glb', 1.72, { rim: RIM.zed }),
-    template('cop', 'assets/opt/' + (TOUCH ? 'm/' : '') + 'mixamo_copzombie.glb', 1.78, { rim: RIM.zed }),
-    template('trooper', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'alien_trooper.glb', 2.0, { rim: RIM.alien }),
-    template('stalker', 'assets/x/' + (TOUCH ? 'm/' : '') + 'stalker.glb', 1.05, { rim: RIM.alien, optional: true }),
-    template('drone', 'assets/meshy/alien_drone.glb', 0.9, { rim: RIM.alien }),
-    template('boss', 'assets/opt/' + (TOUCH ? 'm/' : '') + 'mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
+    template('worker', 'assets/lo/c_zombie_worker.glb', 1.78, { rim: RIM.zed }),
+    template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed }),
+    template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed }),
+    template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed }),
+    template('trooper', 'assets/lo/c_alien_trooper.glb', 2.0, { rim: RIM.alien }),
+    template('stalker', 'assets/lo/stalker.glb', 1.05, { rim: RIM.alien, optional: true }),
+    template('drone', 'assets/lo/c_alien_drone.glb', 0.9, { rim: RIM.alien }),
+    template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
-    ...[['mag', 'ammo', 0.75], ['health', 'healthpack', 0.8], ['frag', 'grenade', 0.5], ['crate', 'crate_tarp_large', 1.6]].map(([k, n, sz]) => opt('assets/x/' + n + '.glb').then(g => { if (g) { if (k === 'crate') g.scene.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); PK[k] = fit(g.scene, sz) } })),
-    opt('assets/x/' + (TOUCH ? 'm/' : '') + 'jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 9, true) }),
-    opt('assets/x/' + (TOUCH ? 'm/' : '') + 'dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
+    ...[['mag', 'ammo', 0.75], ['health', 'healthpack', 0.8], ['frag', 'grenade', 0.5], ['crate', 'crate_tarp_large', 1.6]].map(([k, n, sz]) => opt((n === 'ammo' ? 'assets/lo/' : 'assets/x/') + n + '.glb').then(g => { if (g) { if (k === 'crate') g.scene.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); PK[k] = fit(g.scene, sz) } })),
+    opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 9, true) }),
+    opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
 }
 let RIFLE = null; const PK = {}, CRAFT = {};
 function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
@@ -192,7 +192,7 @@ function kill(e, dx, dz, blast) {
 // ---------- enemy shots: fast visible bolts you can dodge ----------
 const BOLTS = [];
 function bolt(x, y, z, tx, tz, sp, dmg, col = [0.36, 1, 0.62]) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1; BOLTS.push({ x, y, z, vx: dx / d * sp, vz: dz / d * sp, life: 1.2, dmg, col });
-  flash(x, y, z, 2.5, 0.06, 0x5dffa0, 7); snd('ashot', { vol: 0.42, x, z, gap: 0.04 }) }
+  FX.glow.add({ x, y, z, life: 0.06, s0: 1.1, s1: 0.6, c: col, a0: 0.5, a1: 0 }); snd('ashot', { vol: 0.42, x, z, gap: 0.04 }) }
 function stepBolts(dt) {
   for (let i = BOLTS.length - 1; i >= 0; i--) { const b = BOLTS[i]; const ox = b.x, oz = b.z; b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
     FX.lines.add({ A: [ox - b.vx * 0.02, b.y, oz - b.vz * 0.02], B: [b.x, b.y, b.z], life: 0.05, w: 0.16, c: b.col });
@@ -210,8 +210,10 @@ export function hurtPlayer(dmg, dx = 0, dz = 0) {
 
 // ---------- the AI ----------
 const SEP = 0.95;
+const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 export function stepEnemies(dt, sdt) {
   stepBolts(sdt); stepNades(sdt);
+  cam.updateMatrixWorld(); FRU.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   // separation through a coarse spatial hash
   const H = new Map(); for (const e of EN) if (e.alive && !e.fly) { const k = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0); (H.get(k) || H.set(k, []).get(k)).push(e) }
   let animN = 0;
@@ -234,7 +236,8 @@ export function stepEnemies(dt, sdt) {
     const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
     e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
     c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
-    if (c.mx) { const far = Math.abs(e.x - CAM.x) > 22 || Math.abs(e.z - CAM.z) > 18; if (!far || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(far ? sdt * 2 : sdt) }
+    // every on-screen enemy animates every frame; only off-screen ones update at half rate
+    if (c.mx) { _sph.center.set(e.x, 1, e.z); const off = !FRU.intersectsSphere(_sph); if (!off || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(off ? sdt * 2 : sdt) }
   }
 }
 // walk the flow field, or go straight when the path is clear and close

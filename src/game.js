@@ -7,8 +7,9 @@ import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide,
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 export const CHANGES = [
+  ['0.13.1 Smooth And Clean', 'Every street prop and enemy rebuilt light for a top-down camera: about a quarter of the triangles', 'Gun light no longer strobes or bleaches the street: one steady muzzle glow while firing', 'Same shadows on every device, every enemy animates every frame, no blurry resolution drop', 'Cover posts are clean concrete barriers; burnt cars settle as blackened shells'],
   ['0.13.0 Rebuild', 'One lean top-down game: the side-scroller, isometric test, street shooter and vehicle mode are gone',
     'You play the Meshy resistance rifleman, the same look as the invaders, rifle seated on the hand',
     'Snappier feel: instant shots, tracers, recoil, brass, gunsmoke, hit-stop on kills, roll dodge',
@@ -235,7 +236,7 @@ function portrait() {
 
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
-function tick(rdt) {
+function tick(rdt, doDraw = true) {
   CLOCK.f = (CLOCK.f || 0) + 1;
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
@@ -252,9 +253,11 @@ function tick(rdt) {
   stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt);
   FX.blobs.begin(); FX.blobs.put(P.x, P.z, 1.3); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : e.fly ? 0.9 : 1.2); FX.blobs.end();
   stepCam(rdt, P.x, P.z, G.state === 'play' ? P.ax : 0, G.state === 'play' ? P.az : -0.3);
-  draw();
+  if (doDraw) draw();
 }
-function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; tick(raw);
+// gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now;
+  const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- boot ----------

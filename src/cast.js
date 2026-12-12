@@ -19,21 +19,21 @@ function look(root, rim, boost) {
   const rc = new THREE.Color(...rim), seen = new Set();
   root.traverse(o => { if (!o.isMesh || !o.material || seen.has(o.material)) return; const m = o.material; seen.add(m);
     if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null }
-    if (m.map && m.color) m.color.setScalar(clamp(0.42 / Math.max(0.05, texLum(m.map)), 0.6, 2.4) * boost);
+    if (m.map && m.color) m.color.setScalar(clamp(0.34 / Math.max(0.05, texLum(m.map)), 0.7, 1.6) * boost);
     if (m.roughness !== undefined) { m.roughnessMap = null; m.metalnessMap = null; m.metalness = 0.05; m.roughness = 0.62 }
     if (TOUCH) m.normalMap = null;
     m.transparent = false; m.depthWrite = true; m.side = THREE.FrontSide;
     m.onBeforeCompile = sh => { sh.uniforms.rimC = { value: rc }; sh.uniforms.gradeC = { value: GRADE };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;uniform vec3 gradeC;\nvoid main() {')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.28);}')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*0.8;}') };
+        .replace('#include <map_fragment>', '#include <map_fragment>\n{float gl=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));diffuseColor.rgb=mix(diffuseColor.rgb,gl*gradeC,0.14);}')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rf=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=rimC*rf*rf*rf*0.5;}') };
     m.customProgramCacheKey = () => 'cast'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
 export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null } = {}) {
   const g = await (optional ? opt(path) : load(path)); if (!g) return null;
   const scene = g.scene; if (prepare) prepare(scene);
-  scene.traverse(o => { if (o.isMesh) { o.castShadow = !TOUCH; o.receiveShadow = false; o.frustumCulled = false } });
+  scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false } });
   look(scene, rim, boost);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];

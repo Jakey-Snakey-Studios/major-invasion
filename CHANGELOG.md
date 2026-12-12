@@ -1,5 +1,18 @@
 # Major Invasion Changelog
 
+## 0.13.1 (Dec 12, 2026) Smooth And Clean
+Jacob on 0.13.0: "big win on the gameplay, but a failure on graphics and framerate" (laptop: low framerate, choppy animations, broken cars and assets; lighting broken during gunfire). Then: 60 fps on iPad and phones is the target, the laptop is gravy; one shadow quality across the whole game.
+- Triangles: every level prop decimated for the top-down camera (`assets/lo/`): street lamps 13.9k to 0.9k, concrete barriers 10.7k to 0.5k, cars about 18k to 4k (number plates, badges and interiors removed), facade kits down by about 60%, tanks, crates, hydrants, trash cans and stoves cut to match. Enemies 5.5k to 11k down to about 3.2k (Marauder 6k), stalker 13k to 4.5k, dropship 90k to 8k, jet 16.6k to 4k.
+- Quantized models are unpacked to plain floats on load, so merged and transformed geometry can't come out scrambled (the spiky "broken" shapes).
+- Cover posts: Poly Haven Jersey barriers replace the Meshy sandbag pile, which read as a wrecked car from above.
+- Lighting: one dedicated muzzle light follows the gun with a smoothed envelope while firing (no per-shot light pool, so no strobing and no bleached disc); smaller, fainter muzzle glow; enemy shots are sprites only; explosion flashes capped. The light count never changes (no shader recompiles).
+- Shadows, the same everywhere (studio rule): one 1024 PCF map on every device; casters are characters, cars, landmarks, cover and lamps; small clutter, facades and debris receive only.
+- Animation: every on-screen enemy animates every frame (only off-screen ones update at half rate).
+- Resolution: the automatic drop stops at 1.0 on desktop and 0.85 on touch (was 0.75, which looked blurry).
+- Gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays.
+- Burnt cars: blackened, glass gone, settled low and slightly tilted, with a scorch mark; a damaged car darkens before it smokes. The damage vignette is a short edge pulse.
+- Testing: `?tier=touch|phone|desktop` and `?pr=` force a device tier and pixel ratio.
+
 ## 0.13.0 (Dec 12, 2026) Rebuild
 Jacob: "major invasion needs a rework, it's too bloated for how not good it is." Kept: top-down only (Helldivers 1). Fresh, small codebase.
 - Cut: the side-scroller, isometric prototype, classic street shooter, style frame and vehicle mode (`drive/`), plus every asset only they used (history keeps them). Old `top.html` links forward to the game.

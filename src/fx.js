@@ -96,7 +96,7 @@ class Decals {
 class Chunks {
   constructor(cap) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.1 });
-    this.im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, cap); this.im.count = 0; this.im.frustumCulled = false; this.im.castShadow = !TOUCH;
+    this.im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, cap); this.im.count = 0; this.im.frustumCulled = false; this.im.castShadow = false;
     this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.im.setColorAt(0, new THREE.Color());
     this.cap = cap; this.C = []; this.o = new THREE.Object3D(); S.add(this.im);
   }
@@ -131,12 +131,19 @@ class Blobs {
 }
 
 // ---------- a few real lights for flashes (muzzle, blasts), the rest is sprites ----------
+// The light count never changes (no shader recompiles): a small pool for explosions only, plus one dedicated
+// muzzle light that follows the player's gun with a smoothed envelope while firing (never re-pooled per shot,
+// so sustained fire can't strobe or stack into a white disc). Enemy shots are sprites only.
 const LIGHTS = [];
-for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const l = new THREE.PointLight(0xffb070, 0, 14, 1.6); l.userData = { t: 0, d: 1, i0: 0 }; S.add(l); LIGHTS.push(l) }
+for (let i = 0; i < (TOUCH ? 1 : 2); i++) { const l = new THREE.PointLight(0xffb070, 0, 16, 2); l.userData = { t: 0, d: 1, i0: 0 }; S.add(l); LIGHTS.push(l) }
 export function flash(x, y, z, i, d, color = 0xffb070, range = 14) {
   let l = LIGHTS[0]; for (const L of LIGHTS) if (L.intensity < l.intensity) l = L;
-  l.position.set(x, y, z); l.color.set(color); l.distance = range; l.userData.i0 = i; l.userData.t = 0; l.userData.d = d; l.intensity = i;
+  i = Math.min(i, TOUCH ? 7 : 9); if (l.intensity > i) return;
+  l.position.set(x, Math.max(y, 3), z); l.color.set(color); l.distance = range; l.userData.i0 = i; l.userData.t = 0; l.userData.d = d; l.intensity = i;
 }
+const MZ = new THREE.PointLight(0xffb070, 0, 6, 2); MZ.userData = { lvl: 0, hot: 0 }; S.add(MZ);
+const MZ_CAP = 1.3;
+export function muzzleLight(x, y, z) { MZ.position.set(x, y + 1.6, z); MZ.userData.hot = 0.09 }
 
 export const FX = {};
 export function initFX() {
@@ -160,6 +167,7 @@ export function stepFX(dt) {
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt);
   for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; l.intensity = Math.max(0, u.i0 * (1 - u.t / u.d) ** 2) } }
+  { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
 export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow', 'lines', 'lasers', 'chunks', 'scorch', 'blood', 'ichor']) FX[k].clear() }
@@ -168,8 +176,8 @@ export function clearFX() { for (const k of ['boom', 'fire', 'smoke', 'puff', 'f
 const WHITE = [1, 1, 1];
 export function muzzle(x, y, z, dx, dz) {
   FX.flashS.add({ x: x + dx * 0.25, y, z: z + dz * 0.25, life: 0.05, s0: 0.9, s1: 1.2, c: [1, 0.85, 0.6], a0: 1, a1: 0.2 });
-  FX.glow.add({ x, y, z, life: 0.06, s0: 2.2, s1: 1.4, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
-  flash(x, y + 0.3, z, 2.2, 0.05, 0xffb070, 6);
+  FX.glow.add({ x, y, z, life: 0.05, s0: 1.3, s1: 0.9, c: [1, 0.6, 0.25], a0: 0.45, a1: 0 });
+  muzzleLight(x, y, z);
 }
 export function tracer(ax, ay, az, bx, by, bz, enemy = false) {
   FX.lines.add({ A: [ax, ay, az], B: [bx, by, bz], life: enemy ? 0.09 : 0.06, w: enemy ? 0.16 : 0.09, c: enemy ? [1, 0.25, 0.18] : [1, 0.85, 0.55], slide: true });
@@ -207,7 +215,7 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
   if (debris) for (let i = 0; i < (TOUCH ? 4 : 7); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
     FX.chunks.add({ x, y: 0.5, z, vx: Math.cos(a) * sp, vy: rnd(5, 11), vz: Math.sin(a) * sp, s: [rnd(0.08, 0.2), rnd(0.06, 0.14), rnd(0.08, 0.18)], col: ROCK, life: rnd(3, 4.5) }) }
   FX.scorch.add(x, z, 4.5 * size);
-  flash(x, 3, z, 14 * size, 0.4, 0xff8a3a, 18 * size);
+  flash(x, 3.5, z, 9 * size, 0.35, 0xff8a3a, 16 * size);
   shake(0.55 * size); hitStop(0.07);
   if (loud) { snd('boom', { vol: 0.95, x, z, gap: 0.05 }); snd('sub', { vol: 0.8, x, z, gap: 0.1 }) }
 }

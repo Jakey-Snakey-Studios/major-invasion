@@ -5,8 +5,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 export { THREE };
 
 export const $ = id => document.getElementById(id);
-export const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-export const PHONE = TOUCH && Math.min(screen.width, screen.height) <= 500;
+// ?tier=touch|phone|desktop forces a device tier (testing the iPad budget on a laptop); ?pr= forces the pixel ratio
+const Q = new URLSearchParams(location.search), TIER = Q.get('tier');
+export const TOUCH = TIER ? TIER !== 'desktop' : matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+export const PHONE = TIER ? TIER === 'phone' : TOUCH && Math.min(screen.width, screen.height) <= 500;
 export const SHOWCASE = /showcase/.test(location.hash);
 document.documentElement.classList.toggle('touch', TOUCH);
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -17,12 +19,13 @@ export const ARENA = 40;
 
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = Math.min(devicePixelRatio, PHONE ? 1.25 : TOUCH ? 1.5 : 1.5);
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
+const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
 // a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
 R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.0;
-R.shadowMap.enabled = true; R.shadowMap.type = PHONE ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow setup on every device (studio rule: unified shadow quality)
 export const S = new THREE.Scene();
 S.background = new THREE.Color(0x0b1420); S.fog = new THREE.FogExp2(0x0b1420, 0.011);
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
@@ -34,7 +37,8 @@ export function fitView() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', fitView); fitView();
-export function lowerRes() { if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); R.setPixelRatio(PR) } }
+// last resort only: the cost is cut elsewhere first, and it never drops below a sharp floor
+export function lowerRes() { if (PR > PR_MIN) { PR = Math.max(PR_MIN, PR - 0.15); R.setPixelRatio(PR) } }
 
 // ---------- game clock timers (never setTimeout for gameplay) ----------
 export const CLOCK = { t: 0 };
@@ -49,7 +53,11 @@ const TL = new THREE.TextureLoader();
 export const LOAD = { req: 0, done: 0, onProg: null };
 const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
 const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
-export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return g }, e => { LOAD.done++; prog(); throw e }) }
+const FLOATIFY = ['position', 'normal', 'uv', 'tangent'];
+function dequant(g) { g.scene.traverse(o => { if (!o.geometry) return; for (const n of FLOATIFY) { const a = o.geometry.attributes[n]; if (!a || a.array instanceof Float32Array) continue;
+  const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
+  o.geometry.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)) } }); return g }
+export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return dequant(g) }, e => { LOAD.done++; prog(); throw e }) }
 export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
 export function tex(n, rep = [1, 1], srgb = false) {
   LOAD.req++;
