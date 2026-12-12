@@ -254,7 +254,7 @@ export async function buildLevel() {
 
   // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
   { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;
-    const lotC = PBR('Concrete046', [1, 1], { rough: 0.9, col: 0x8a857c }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.35 }); lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1;
+    const lotC = PBR('Concrete046', [1, 1], { rough: 0.9, col: 0x5c5853 }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.6 });  // 0.17.0: darker, it read as a bright flat slab at night lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1;
     for (const [m, x, z] of [[lotA, -(SW + E) / 2, (SW + E) / 2], [lotC, (SW + E) / 2, -(SW + E) / 2]]) { const L = new THREE.Mesh(new THREE.PlaneGeometry(E - SW, E - SW), m); L.rotation.x = -Math.PI / 2; L.position.set(x, 0.02, z); L.receiveShadow = true; STATIC.add(L) } }
   // city frame: modular facades just outside the north, west and east edges (lit windows here and there)
   W.fronts = [];
