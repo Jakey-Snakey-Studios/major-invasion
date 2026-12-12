@@ -24,12 +24,13 @@ export const CHANGES = [
 ];
 const CAP = PHONE ? 12 : TOUCH ? 16 : 22;
 // four waves, then the Marauder; each entry is [type, count]
-const WAVES = [
-  [['walker', 20], ['runner', 6]],
-  [['walker', 24], ['runner', 8], ['trooper', 5], ['stalker', 3]],
-  [['walker', 28], ['runner', 9], ['trooper', 7], ['drone', 4], ['stalker', 4]],
-  [['walker', 32], ['runner', 11], ['trooper', 9], ['drone', 6], ['stalker', 6]]
+const WAVES = [  // 0.16.0: one life, so a gentler first two waves and a steeper finish (was 26/52/71/90 enemies)
+  [['walker', 16], ['runner', 4]],
+  [['walker', 20], ['runner', 6], ['trooper', 4], ['stalker', 2]],
+  [['walker', 22], ['runner', 8], ['trooper', 5], ['drone', 3], ['stalker', 2]],
+  [['walker', 26], ['runner', 10], ['trooper', 7], ['drone', 4], ['stalker', 4]]
 ];
+const RELAX = 11;  // the breather between waves: patch up, resupply is ready, a countdown to the next wave
 export const G = { state: 'load', wave: 0, queue: [], podT: 0, relax: 0, phase: 'wave', boss: null, lz: null, hold: 0, t0: 0, multi: [], strat: { air: 0, sup: 0 }, showcase: SHOWCASE, bot: SHOWCASE, manual: false };
 document.documentElement.classList.toggle('sc', SHOWCASE);
 const IN = { mx: 0, mz: 0, ax: 0, az: -1, fire: false, dash: false, frag: false, reload: false };
@@ -47,7 +48,7 @@ setHooks({
 function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
   let killed = 0;
   if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r), dx = (e.x - x) / (d || 1), dz = (e.z - z) / (d || 1); const was = e.alive; damage(e, dmg * (0.35 + 0.65 * k), dx, dz, 3, true); if (was && !e.alive) killed++ } }
-  const pd = Math.hypot(P.x - x, P.z - z); if (pd < r) hurtPlayer((enemyFire ? dmg : dmg * 0.35) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
+  const pd = Math.hypot(P.x - x, P.z - z); if (pd < (enemyFire ? r : r * 0.7)) hurtPlayer((enemyFire ? dmg : dmg * 0.35) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
   blastProps(x, z, r, dmg, { blast }, skip);
   if (killed >= 3) shotCam(x, z, 0.55);
 }
@@ -59,18 +60,20 @@ function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; for (const [
 function spawnPoint() {
   // 20-28 m from you, off screen when possible, on open ground (pods walk in from just out of view)
   let best = null, bs = -1;
-  for (let k = 0; k < 14; k++) { const a = rnd(0, 6.283), d = rnd(15, 21), x = clamp(P.x + Math.sin(a) * d, -38.5, 38.5), z = clamp(P.z + Math.cos(a) * d, -38.5, 38.5);
+  for (let k = 0; k < 14; k++) { const a = rnd(0, 6.283), d = rnd(14, 19), x = clamp(P.x + Math.sin(a) * d, -38.5, 38.5), z = clamp(P.z + Math.cos(a) * d, -38.5, 38.5);
     if (blocked(x, z)) continue; const off = Math.abs(x - CAM.x) > 19 || z < CAM.z - 13 || z > CAM.z + 12; const s = (off ? 2 : 0) + Math.min(1, Math.hypot(x - P.x, z - P.z) / 18) + Math.random() * 0.4; if (s > bs) { bs = s; best = [x, z] } }
   return best || W.spawns[(Math.random() * W.spawns.length) | 0];
 }
 function stepDirector(dt) {
   if (G.phase === 'wave' || G.phase === 'boss' || G.phase === 'extract') {
-    G.podT -= dt * (P.hp < 35 && G.phase === 'wave' ? 0.45 : 1); // peak fade (Left 4 Dead's Director): ease off while you're hurt
+    let near = 0; for (const e of EN) if (e.alive && Math.abs(e.x - P.x) < 7 && Math.abs(e.z - P.z) < 7) near++;
+    G.podT -= dt * (P.hp < 35 && G.phase === 'wave' ? 0.45 : 1) * (near > 7 ? 0.3 : 1) * (alive() < 4 ? 3 : 1); // peak fade: ease off while you're hurt or swamped; build-up: no dead air when the street is empty // peak fade (Left 4 Dead's Director): ease off while you're hurt
     if (G.podT <= 0 && G.queue.length && alive() < CAP) { const [x, z] = spawnPoint(); const n = Math.min(G.queue.length, CAP - alive(), 3 + ((Math.random() * 3) | 0));
       for (let i = 0; i < n; i++) { const t = G.queue.shift(); spawn(t, x + rnd(-2, 2), z + rnd(-2, 2)) } G.podT = rnd(1.6, 3.4) * (G.phase === 'extract' ? 0.7 : 1) }
-    if (G.phase === 'wave' && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = 6; if (G.wave < WAVES.length - 1) banner('Wave Cleared', 'Resupply While You Can') }
+    if (G.phase === 'wave' && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < WAVES.length - 1 ? 'Patch Up · Resupply Ready' : 'Something Big Is Coming') }
   }
-  if (G.phase === 'relax') { G.relax -= dt; if (G.relax <= 0) { if (G.wave < WAVES.length - 1) startWave(G.wave + 1); else startBoss() } }
+  if (G.phase === 'relax') { G.relax -= dt; if (!P.dead) P.hp = Math.min(P.max, P.hp + dt * 3.5);  // field dressing: up to about +38 over the breather
+    if (G.relax <= 0) { if (G.wave < WAVES.length - 1) startWave(G.wave + 1); else startBoss() } }
   if (G.phase === 'extract') stepExtract(dt);
 }
 function startBoss() { G.phase = 'boss'; const [x, z] = [0, -36]; G.boss = spawn('boss', x, z); banner('The Marauder', 'Bring It Down'); music('boss'); for (let i = 0; i < 6; i++) queue('walker', 1); hud(); $('boss').classList.add('on') }
@@ -109,7 +112,7 @@ function stepStrats(dt) {
 }
 
 // ---------- extraction ----------
-function startExtract() { G.phase = 'extract'; G.lz = { x: 0, z: -24 }; G.hold = 40; banner('Extraction Called', 'Hold The Landing Zone'); music('fight'); $('boss').classList.remove('on'); for (const [t, n] of [['walker', 18], ['runner', 8], ['trooper', 5], ['stalker', 3]]) queue(t, n); hud() }
+function startExtract() { G.phase = 'extract'; G.lz = { x: 0, z: -24 }; G.hold = 30; banner('Extraction Called', 'Hold The Landing Zone'); music('fight'); $('boss').classList.remove('on'); for (const [t, n] of [['walker', 18], ['runner', 8], ['trooper', 5], ['stalker', 3]]) queue(t, n); hud() }
 let SHIP = null;
 function stepExtract(dt) {
   const lz = G.lz, inside = Math.hypot(P.x - lz.x, P.z - lz.z) < 5;
@@ -220,7 +223,7 @@ function hud() {
   $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
   $('gN').textContent = P.frags;
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`;
-  const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Regroup' : 'Wave ' + (G.wave + 1) + ' Of 4';
+  const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of 4';
   $('obj').textContent = obj; $('kN').textContent = P.kills;
   for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%' }
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';

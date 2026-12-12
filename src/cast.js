@@ -35,11 +35,13 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   // extra clips retargeted offline onto this rig (0.16.0: Mixamo's Pro Rifle Pack on the Meshy rifleman, tools/retarget)
   if (ex) for (const j of ex.clips) g.animations.push(THREE.AnimationClip.parse(j));
   const scene = g.scene; if (prepare) prepare(scene);
-  scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false } });
+  scene.traverse(o => { if (o.isMesh) { o.castShadow = key === 'hero' || key === 'boss'; o.receiveShadow = false; o.frustumCulled = key === 'hero' } }); // 0.16.0: the horde uses the blob shadows only (half the draw calls in a big fight)
   look(scene, rim, boost);
   const clips = {}; for (const c of g.animations) { const a = ALIAS[c.name] || c.name; if (!clips[a]) clips[a] = c; clips[c.name] = c }
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];
   if (first) { mx.clipAction(first).play(); mx.update(0.01) } probe.updateMatrixWorld(true);
+  // generous bounds for culling the horde off screen (skinned bounds come from one pose)
+  scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.6 } });
   const b = new THREE.Box3().setFromObject(probe, true); const k = h / Math.max(0.001, b.max.y - b.min.y);
   // in-place clips: measure each clip's stride (metres per second at this height) from the root bone's travel, then strip
   // the root's horizontal travel so the game alone moves the character (0.14.0: the hero slid 1.4 m and snapped back)

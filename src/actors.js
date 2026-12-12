@@ -95,7 +95,7 @@ export function stepPlayer(dt, IN) {
   if ((IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
   IN.reload = false;
   if (IN.fire && !NADE.hold && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
-  if (IN.frag) { IN.frag = false; if (pullPin()) { const [tx, tz] = nadeTarget(IN_AIMDIST.v); throwNade(tx, tz) } } // quick throw (tap, bot)
+  if (IN.frag) { IN.frag = false; if (pullPin()) { const [tx, tz] = nadeTarget(Math.max(6, IN_AIMDIST.v)); throwNade(tx, tz) } } // quick throw (tap, bot)
   animPlayer(dt, ml);
 }
 // eight-way rifle locomotion (Pro Rifle Pack): the body faces the aim, the clip follows the move direction relative to it
@@ -200,8 +200,8 @@ const DEF = {
   walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.45, dmg: 9, cool: 1.1, alien: false, score: 10 },
   runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.32, dmg: 8, cool: 1.0, alien: false, score: 15 },
   stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
-  trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 8, cool: 2.4, alien: true, score: 30 },
-  drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 10, cool: 2.8, alien: true, score: 25, fly: 3 },
+  trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
+  drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
   boss: { tpl: ['boss'], hp: 4200, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
