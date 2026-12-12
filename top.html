@@ -151,7 +151,7 @@ const load=p=>(nReq++,prog(),GL.loadAsync(p).then(g=>{nDone++;prog();return g}))
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 // ---------- sound ----------
 const AC=new (window.AudioContext||window.webkitAudioContext)();const master=AC.createGain();master.gain.value=0.9;master.connect(AC.destination);const BUF={};
-for(const n of ['shot','ashot','boom','sub','hurt','adie','agrunt','splat','squish','ping','punch','swish','beam','reload','rack','bigshot','ufo'])
+for(const n of ['shot','shot2','shell','jet','ship','ashot','boom','sub','hurt','adie','agrunt','splat','squish','ping','punch','swish','beam','reload','rack','bigshot','ufo'])
   fetch('sfx/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(d=>BUF[n]=d).catch(()=>{});
 function snd(n,{vol=1,rate=1,det=0.08}={}){const b=BUF[n];if(!b||AC.state!=='running')return;const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=rate*(1+(Math.random()-.5)*det);const g=AC.createGain();g.gain.value=vol;s.connect(g).connect(master);s.start()}
 const music=new Audio('music/gritty_assault.mp3');music.loop=true;music.volume=0.2;
@@ -381,7 +381,7 @@ function fire(){if(P.rel>0)return;if(P.ammo<=0){reload();return}P.ammo--;if(P.am
   let L=wallHit(ox,oz,dx,dz,30),hit=null;for(const e of EN){if(e.dead)continue;const ex=e.x-ox,ez=e.z-oz,t=ex*dx+ez*dz;if(t<0||t>L)continue;const perp=Math.abs(ex*dz-ez*dx);if(perp<(e.type==='boss'?1.1:0.55)&&onScreen(e.x,1,e.z)){L=t;hit=e}}
   const end=_b.set(ox+dx*L,hit?(hit.type==='drone'?hit.y:1.2):oy,oz+dz*L);tracer(_a.set(ox,oy,oz),end);
   MFL.position.set(ox,oy,oz);MFL.scale.setScalar(rnd(0.9,1.3));MFL.visible=true;MFL.userData.t=0.04;muz.position.set(ox,oy+0.4,oz);muz.intensity=4;
-  snd('shot',{vol:0.32,rate:rnd(1,1.08)});G.shake=Math.min(1,G.shake+0.05);if(Math.random()<0.5)later(0.35,()=>snd('shell',{vol:0.12,rate:rnd(.9,1.2)}));
+  snd(Math.random()<0.5?'shot':'shot2',{vol:0.6,rate:rnd(0.96,1.06)});G.shake=Math.min(1,G.shake+0.05);if(Math.random()<0.5)later(0.3,()=>snd('shell',{vol:0.28,rate:rnd(.9,1.2)}));
   for(let i=0;i<2;i++)PA.add(ox,oy,oz,dx*rnd(2,5)+rnd(-1,1),rnd(0,1),dz*rnd(2,5)+rnd(-1,1),0.08,0.35,0,1,.8,.5,6);
   if(hit)hitEnemy(hit,1,end.x,end.z,dx,dz);else{sparks(end.x,end.y,end.z,5);dustFx(end.x,Math.max(0.05,end.y-1),end.z)}}
 function throwFrag(){if(G.frags<=0)return;G.frags--;drawHud();let tx,tz;if(!TOUCH&&mouseXY){tx=IN.gx;tz=IN.gz}else{tx=P.x+P.ax*10;tz=P.z+P.az*10}
@@ -462,11 +462,16 @@ function stepStrats(dt){for(const k in STRAT){const s=STRAT[k];if(s.t>0){s.t=Mat
     b.t-=dt;if(b.beam){b.beam.material.opacity=0.35+0.25*Math.sin(G.time*18);b.beam.scale.x=b.beam.scale.z=1+0.4*Math.sin(G.time*9)}
     if(b.k==='air'&&b.t<=0.9&&!b.jet){b.jet=1;jetPass(b)}
     if(b.t<=0){S.remove(b.m);if(b.beam)S.remove(b.beam);SB.splice(i,1);if(b.k==='air')airstrike(b);else resupply(b)}}}
-// the jet itself is above the camera; you see its shadow race over the street and hear it
+// real craft from the library (Sketchfab, CC BY): a Northstar fighter for airstrikes, the Drop Ship for extraction.
+// fitCraft wraps a model so its longest horizontal axis points down +X, centred, scaled to a length in metres
+let JETM=null,SHIPM=null;
+function fitCraft(src,len){const m=prep(src);m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}});const b=new THREE.Box3().setFromObject(m),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+  const inner=new THREE.Group();inner.add(m);m.position.sub(c);if(sz.z>sz.x)inner.rotation.y=Math.PI/2;inner.scale.setScalar(len/Math.max(sz.x,sz.z));const g=new THREE.Group();g.add(inner);g.userData.inner=inner;return g}
+// the jet streaks over low and fast; its shadow races across the street
 const jetM=new THREE.MeshBasicMaterial({map:glowTex,color:0x000000,transparent:true,opacity:0.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
 const JET=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),jetM);JET.visible=false;S.add(JET);
 function jetPass(b){const [dx,dz]=b.dir;JET.visible=true;JET.scale.set(9,1,4.5);JET.rotation.y=-Math.atan2(dz,dx);const t0=G.time,x0=b.x-dx*45,z0=b.z-dz*45;
-  const run=()=>{const t=G.time-t0;JET.position.set(x0+dx*t*70,0.08,z0+dz*t*70);if(t<1.3)later(0.001,run);else JET.visible=false};run();snd('swish',{vol:1,rate:0.35});snd('ufo',{vol:0.35,rate:1.6})}
+  const run=()=>{const t=G.time-t0,px=x0+dx*t*70,pz=z0+dz*t*70;JET.position.set(px,0.08,pz);if(JETM){JETM.visible=true;JETM.position.set(px-dx*3,6,pz-dz*3);JETM.rotation.set(0,-Math.atan2(dz,dx)+(JETM.userData.flip?Math.PI:0),Math.sin(t*3)*0.15)}if(t<1.3)later(0.001,run);else{JET.visible=false;if(JETM)JETM.visible=false}};run();snd('jet',{vol:0.9,det:0.02})}
 function airstrike(b){const [dx,dz]=b.dir;for(let i=0;i<5;i++){const o=(i-2)*2.6;later(i*0.11,()=>{const x=b.x+dx*o+rnd(-.4,.4),z=b.z+dz*o+rnd(-.4,.4);blast(x,z,3.8,12)})}}
 let POD=null;
 function resupply(b){if(!KIT.ubox)return;const o=prep(KIT.ubox.scene.clone(true));const bx=sizeOf(o);o.scale.setScalar(2.1/Math.max(0.01,bx.max.y-bx.min.y));o.position.set(b.x,30,b.z);S.add(o);const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x6cc4ff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.scale.setScalar(1.8/o.scale.x);gl.position.y=(bx.max.y+0.1);o.add(gl);const t0=G.time;snd('swish',{vol:0.8,rate:0.5});
@@ -489,8 +494,10 @@ function stepExtract(dt){if(!LZ.on)return;LZ.t=Math.max(0,LZ.t-dt);lzRing.rotati
   const s=Math.ceil(LZ.t);$('wN').textContent=LZ.landed?'Board':`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   // the horde doesn't stop for the dropship
   G.trk-=dt;if(G.trk<=0&&!LZ.landed){G.trk=rnd(0.7,1.3);if(EN.filter(e=>!e.dead).length<(TOUCH?10:13)){const r=Math.random(),[x,z]=spawnPoint();spawn(r<0.5?'zombie':r<0.85?'alien':'drone',x,z)}}
+  if(LZ.t<9&&SHIPM){const k=1-LZ.t/9,e=1-Math.pow(1-k,3);if(!SHIPM.visible){SHIPM.visible=true;snd('ship',{vol:0.8,det:0})}SHIPM.position.set(LZ.x+(1-e)*34,lerp(26,3.2,e)+Math.sin(G.time*1.7)*0.15,LZ.z-(1-e)*26);SHIPM.rotation.set(0,0.65,(1-e)*0.2)}
   if(LZ.t<9){const k=1-LZ.t/9;ROTOR.visible=true;ROTOR.position.set(LZ.x+(1-k)*14,0.08,LZ.z-(1-k)*10);ROTOR.scale.set(7+k*5,1,5+k*4);ROTOR.material.opacity=0.2+0.45*k;lzLight.position.set(LZ.x,9,LZ.z);lzLight.intensity=k*60;
     if(Math.random()<dt*10*k)dustFx(LZ.x+rnd(-3.5,3.5),0.1,LZ.z+rnd(-3.5,3.5));G.shake=Math.max(G.shake,0.08*k)}
+  if(LZ.landed&&SHIPM)SHIPM.position.y=lerp(SHIPM.position.y,1.4,Math.min(1,dt*2));
   if(LZ.t<=0&&!LZ.landed){LZ.landed=true;msg('Dropship Down','Get Aboard',2000);snd('mechon',{vol:0.6})}
   if(LZ.landed){const d=Math.hypot(P.x-LZ.x,P.z-LZ.z);LZ.inT=d<3.2&&P.dead<=0?LZ.inT+dt:0;if(LZ.inT>1.2){LZ.on=false;G.score+=2000;drawHud();endGame(true)}}}
 // =====================================================================================================
@@ -603,7 +610,7 @@ function stepWaves(dt){if(G.toSpawn.length){G.spawnT-=dt;if(G.spawnT<=0&&EN.filt
   else if(!EN.some(e=>!e.dead)&&G.state==='play'&&!G.next){if(G.wave>=WAVES.length)return;G.next=1;setTimeout(()=>{G.next=0;startWave(G.wave+1)},2200)}}
 function endGame(won){if(G.state!=='play')return;G.state='end';$('hud').classList.remove('on');$('eK').textContent=won?'Extracted':'Man Down';LZ.on=false;$('eS').textContent=`Score ${G.score} · Kills ${G.kills} · Wave ${G.wave}`;$('end').classList.add('on');music.pause()}
 function start(){for(const e of EN){freeChar(e.c);if(e.lz)S.remove(e.lz)}EN.length=0;for(const b of BOLTS)S.remove(b.s);BOLTS.length=0;for(const k of PICK)S.remove(k.s);PICK.length=0;
-  for(const b of SB){S.remove(b.m);if(b.beam)S.remove(b.beam)}SB.length=0;LATER.length=0;JET.visible=false;ROTOR.visible=false;lzLight.intensity=0;lzRing.visible=lzBeam.visible=false;LZ.on=false;for(const k in STRAT)STRAT[k].t=k==='air'?8:14;$('wL').textContent='Wave';
+  for(const b of SB){S.remove(b.m);if(b.beam)S.remove(b.beam)}SB.length=0;LATER.length=0;JET.visible=false;ROTOR.visible=false;if(JETM)JETM.visible=false;if(SHIPM)SHIPM.visible=false;lzLight.intensity=0;lzRing.visible=lzBeam.visible=false;LZ.on=false;for(const k in STRAT)STRAT[k].t=k==='air'?8:14;$('wL').textContent='Wave';
   Object.assign(G,{hp:G.maxHp,frags:3,score:0,kills:0,wave:0,state:'play',boss:null,next:0,phase:'waves'});Object.assign(P,{x:0,z:2,vx:0,vz:0,ammo:MAG,mags:5,bloom:0,rk:0,rel:0,dashes:2,dead:0,inv:1,kx:0,kz:0});play(P.char,'Idle',{fade:0.01});
   $('title').classList.remove('on');$('end').classList.remove('on');$('hud').classList.add('on');$('boss').style.display='none';drawHud();unlock();startWave(1)}
 $('bPlay').onclick=start;$('bAgain').onclick=start;
@@ -636,13 +643,14 @@ function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   stepCam(dt);stepCutaway(dt);if(G.state==='play')stepArrows();R.render(S,cam)}
 let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual)return;const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;tick(dt);
   if(G.state==='play'){perfT+=raw;perfN++;if(perfT>2){if(perfT/perfN>1/50&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR)}perfT=perfN=0}}}
-window.__mi={LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
+window.__mi={get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;await Promise.all(Object.entries(KN).map(([k,n])=>load(OPT(n)).then(g=>K[k]=g)));buildCity(K);await buildNav();await initPhys();lightFires();bake(STATIC);
   // each building merged on its own, with its own materials so it can fade without touching the others
   for(const b of BLDG){bake(b.gp,999);b.u={value:1};b.gp.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material=o.material.clone();ditherable(o.material,b.u)}})}/* buildings take shadows but don't cast them: drawing them again into the moon's shadow map doubled the cost */
   [gHero,gAlien,gGrunt,gZomb,gMaraud,gDrone]=await Promise.all([load('assets/opt/major.glb'),load(OPT('mixamo_alien')),load(OPT('mixamo_grunt')),load(OPT('mixamo_copzombie')),load(OPT('mixamo_marauder')),load('assets/x/drone.glb')]);
+  Promise.all([load((TOUCH?'assets/x/m/':'assets/x/')+'jet.glb'),load((TOUCH?'assets/x/m/':'assets/x/')+'dropship.glb')]).then(([j,d])=>{JETM=fitCraft(j.scene,8);SHIPM=fitCraft(d.scene,11);JETM.visible=SHIPM.visible=false;S.add(JETM,SHIPM)}).catch(e=>console.warn('craft',e));
   gGrunt.scene.traverse(o=>{if(o.name==='Rifle')RIFLE=o});
   P.char=makeChar(gHero,1.86);P.char.rifle=P.char.m.getObjectByName('Rifle');P.char.muzzle=P.char.m.getObjectByName('Muzzle');readable(P.char,[0.22,0.42,0.5]);S.add(P.char.root);play(P.char,'Idle');
   // warm the shaders up on the loading screen so the first fight doesn't stutter

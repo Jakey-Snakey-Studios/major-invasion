@@ -8,8 +8,9 @@
 - [x] Fix: an explosion went off on the player at the start of every game
 
 ## Next
-- [ ] Real models via Sketchfab, Meshy and Blender: dropship (extraction), supply pod, jet, sandbags, wrecks, alien structures
-- [ ] Sketchfab and Blender MCP servers are not running on Jacob's laptop yet; fix before the asset pass
+- [x] Dropship and jet models from the library, real gun and explosion recordings
+- [ ] Real models: supply pod, sandbags, wrecks, alien structures
+- [ ] Pre-fractured cover in Blender (Cell Fracture) thrown by Rapier
 - [ ] A rifle reload animation (procedural cant for now)
 - [ ] Memory down to 1.3 GB on the iPad mini
 - [ ] Replace On Foot on the title with the top-down mode
