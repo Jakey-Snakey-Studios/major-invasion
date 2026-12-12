@@ -175,10 +175,10 @@ function nadeAim() {
 }
 const ST = { L: null, R: null };
 function stickEl(id) { return $(id) }
-function touchStart(e) { unlock(); if (G.state !== 'play') return;
+function touchStart(e) { unlock(); if (G.state !== 'play' || G.paused) return;
   for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('.tb,.sb')) continue; const side = t.clientX < innerWidth / 2 ? 'L' : 'R'; if (ST[side]) continue;
     ST[side] = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY }; const k = stickEl('k' + side); k.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; k.classList.add('on') } e.preventDefault() }
-function touchMove(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) { const st = ST[s]; if (st && st.id === t.identifier) { st.x = t.clientX; st.y = t.clientY;
+function touchMove(e) { if (G.paused) return; for (const t of e.changedTouches) for (const s of ['L', 'R']) { const st = ST[s]; if (st && st.id === t.identifier) { st.x = t.clientX; st.y = t.clientY;
   const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy), R0 = 58; if (l > R0 * 1.6) { st.x0 += dx / l * (l - R0 * 1.6); st.y0 += dy / l * (l - R0 * 1.6); stickEl('k' + s).style.transform = `translate(${st.x0}px,${st.y0}px)` }
   stickEl('k' + s).querySelector('i').style.transform = `translate(${clamp(dx, -R0, R0)}px,${clamp(dy, -R0, R0)}px)` } } e.preventDefault() }
 function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
