@@ -292,7 +292,7 @@ function tick(rdt, doDraw = true) {
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {
     readInput();
-    stepPlayer(sdt, IN); if (NADE.hold && !P.dead) previewNade(...nadeAim());
+    stepPlayer(sdt, IN); if (NADE.hold && !P.dead && doDraw) previewNade(...nadeAim()); // once per rendered frame
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
@@ -317,7 +317,10 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
   warmPools(TOUCH ? { worker: 4, officer: 4, cop: 3, runner: 4, trooper: 4, stalker: 3, drone: 3, boss: 1 } : { worker: 6, officer: 6, cop: 5, runner: 6, trooper: 7, stalker: 5, drone: 5, boss: 1 });
-  explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam); unwarm(); clearFX();
+  explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam);
+  // upload every texture now (a new enemy type showing up mid-fight used to upload its maps on that frame: a hitch)
+  { const seen = new Set(); S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { R.initTexture(v) } catch (e) {} } } }) }
+  unwarm(); clearFX();
   flow(P.x, P.z); stepCam(1, P.x, P.z, 0, -0.3); draw();
   $('ld').textContent = 'Ready'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (G.showcase) start();

@@ -63,11 +63,11 @@ export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 1
 export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = ['Spine02', 'Spine01', 'Spine'].map(n => bone(P.c, new RegExp('^' + n + '$'))).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
 // (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _gx = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _gx = new THREE.Vector3();
 export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead || P.roll > 0 || !c.gun) return;
   c.root.updateMatrixWorld(true); c.gun.getWorldQuaternion(_q); _gx.set(1, 0, 0).applyQuaternion(_q);
   const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(Math.atan2(_gx.x, _gx.z), want), -1.4, 1.4); if (Math.abs(d) < 0.005) return;
-  for (const b of c.spine) { b.parent.getWorldQuaternion(_q2); _q.setFromAxisAngle(_Y, d / c.spine.length); const loc = _q2.clone().invert().multiply(_q).multiply(_q2); b.quaternion.premultiply(loc); b.updateMatrixWorld(true) }
+  _q.setFromAxisAngle(_Y, d / c.spine.length); for (const b of c.spine) { b.parent.getWorldQuaternion(_q2); _q3.copy(_q2).invert().multiply(_q).multiply(_q2); b.quaternion.premultiply(_q3); b.updateMatrixWorld(true) }
   // reload: tip the rifle down and in while the mag is swapped
   if (P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.quaternion.copy(c.gunQ); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) } else c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
