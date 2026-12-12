@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+
+## 0.14.1 (Dec 12, 2026) Benchmark
+- Benchmark button on the title (or `#bench`): a 45 s auto-played fight with an 18-enemy wave, an airstrike and car blasts, then a results card measured on the device itself (average fps, 95th-percentile frame time, slowest 1%, hitches over 33 ms, peak draw calls and triangles, resolution scale, screen, tier) with Copy Results. iPad numbers now come from the iPad, not a desktop GPU.
 ## 0.14.0 (Dec 12, 2026) Street Level
 Jacob's Visual Editor notes on 0.13.1 (Rebuild Review 1): "movements are broken" (twice), "whatever this light is it needs to go", greenish shading on the hero, explosions "not bad, polish to look smoother", "weird road texture", "broken shadow and lamp post", "can we do better on terrain/scenery design? It all looks so disproportional and bland."
 - Movement: every clip is now in place. The root bone's horizontal travel is stripped at load (Run and Shoot moved the hero 1.4 m per cycle and the roll 3 m, so he slid and snapped back). Each walk or run clip's stride is measured at load (from root travel, or from how far a foot sweeps for in-place clips), and playback speed follows the real ground speed for the hero and every enemy, so feet don't slide.

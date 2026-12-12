@@ -114,6 +114,7 @@ html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}
 @media (max-height:440px){#card{transform:scale(.82);transform-origin:0 0}#gear{top:calc(max(10px,env(safe-area-inset-top)) + 70px);transform:scale(.85);transform-origin:0 0}
   #sAir{top:calc(max(10px,env(safe-area-inset-top)) + 106px)}#sSup{top:calc(max(10px,env(safe-area-inset-top)) + 170px)}.tb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 128px)!important}}
 #loadbar{width:220px;height:3px;background:#1d262c;margin:0 auto}
+#bench{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(6,9,14,.86)}#bench.on{display:grid}#bench .panel{max-width:min(560px,92vw);background:#121820;border:1px solid var(--edge);padding:22px 24px;text-align:left}#bench h3{font:900 30px BSS;margin:0 0 4px;text-align:center}#bench .sub{font:500 14px Plex;color:var(--khaki);text-align:center;margin-bottom:14px}#bench table{width:100%;border-collapse:collapse;font:500 15px Plex}#bench td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07)}#bench td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#bench .row{justify-content:center;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}#benchTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:59;font:800 15px BSS;letter-spacing:.06em;color:#14100a;background:var(--amber);padding:6px 14px;display:none}#benchTag.on{display:block}
 </style>
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
@@ -132,8 +133,9 @@ html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}
 <div id="kR" class="stk"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="58" fill="rgba(12,18,24,.35)" stroke="rgba(255,176,102,.5)" stroke-width="2"/><circle cx="64" cy="64" r="44" fill="none" stroke="rgba(255,176,102,.25)" stroke-width="1"/><path d="M64 2v18M64 108v18M2 64h18M108 64h18" stroke="rgba(255,176,102,.75)" stroke-width="2"/></svg><i></i></div>
 <div id="title" class="scr on"><div class="panel"><div class="logo">Major<br>Invasion</div>
   <div class="tag" id="ld">Loading 0%</div><button id="bPlay" class="btn" style="display:none">Deploy</button>
-  <div class="row"><button id="bNew" class="btn g">What's New</button><button id="bMotion" class="btn g">Motion: Full</button></div>
+  <div class="row"><button id="bNew" class="btn g">What's New</button><button id="bMotion" class="btn g">Motion: Full</button><button id="bBench" class="btn g">Benchmark</button></div>
   <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Right Click · Reload R · Airstrike 1 · Resupply 2</div></div></div>
+<div id="benchTag"></div><div id="bench"><div class="panel"><h3>Benchmark Results</h3><div class="sub" id="bSub"></div><table id="bTab"></table><div class="row"><button class="btn" id="bCopy">Copy Results</button><button class="btn g" id="bBack">Back To Title</button></div></div></div>
 <div id="end" class="scr"><div class="panel"><div id="eK">Extracted</div><div class="logo" style="font-size:clamp(46px,8vw,76px)" id="eT">Hollis &amp; 9th Held</div>
   <div id="eS"></div><button id="bAgain" class="btn">Deploy Again</button><button id="bMenu" class="btn g">Title</button></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>

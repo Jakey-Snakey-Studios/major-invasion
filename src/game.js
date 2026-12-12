@@ -7,8 +7,9 @@ import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide,
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 export const CHANGES = [
+  ['0.14.1 Benchmark', 'Benchmark button on the title screen: a 45 second auto-played fight with a big wave and an airstrike, then a results card (frame rate, slowest frames, hitches) measured on your own device'],
   ['0.14.0 Street Level', 'Movement fixed: animations no longer slide and snap back, legs follow your movement while the chest aims, feet match your speed', 'A real rifle-ready stance, rifle held in both hands', 'The giant white light is gone (a runaway explosion light)', 'New street: Meshy street lights, parked cars in real colours, benches, bus stops, bins, cones, raised planters, an asphalt car park and a concrete checkpoint', 'Smoother explosions, cleaner roads, closer camera, the airstrike jet no longer fills the screen, harder-hitting drop-in'],
   ['0.13.1 Smooth And Clean', 'Every street prop and enemy rebuilt light for a top-down camera: about a quarter of the triangles', 'Gun light no longer strobes or bleaches the street: one steady muzzle glow while firing', 'Same shadows on every device, every enemy animates every frame, no blurry resolution drop', 'Cover posts are clean concrete barriers; burnt cars settle as blackened shells'],
   ['0.13.0 Rebuild', 'One lean top-down game: the side-scroller, isometric test, street shooter and vehicle mode are gone',
@@ -276,6 +277,7 @@ function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const 
   flow(P.x, P.z); stepCam(1, P.x, P.z, 0, -0.3); draw();
   $('ld').textContent = 'Ready'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (G.showcase) start();
+  if (/bench/.test(location.hash)) runBench();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 $('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
 $('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').innerHTML = '<h3>What\'s New</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
@@ -287,3 +289,47 @@ $('ver').textContent = 'v' + VERSION;
 // ---------- test hook ----------
 window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
   bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { } };
+
+// ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------
+const BENCH = { on: false };
+function runBench() {
+  if (BENCH.on || G.state === 'load') return; BENCH.on = true;
+  G.bot = true; $('bench').classList.remove('on'); start();
+  const tag = $('benchTag'); tag.classList.add('on');
+  const ft = [], pr0 = R.getPixelRatio(); let last = 0, t0 = performance.now(), peakC = 0, peakT = 0, ev = 0, done = false;
+  const WARM = 4000, LEN = 45000;
+  const step = now => {
+    if (done) return; requestAnimationFrame(step);
+    if (G.state === 'play') { P.hp = Math.max(P.hp, 60); P.lives = Math.max(P.lives, 2) }
+    const el = now - t0;
+    if (el > WARM) { if (last) ft.push(now - last); const i = R.info.render; peakC = Math.max(peakC, i.calls); peakT = Math.max(peakT, i.triangles) }
+    last = now;
+    const s = Math.max(0, Math.ceil((WARM + LEN - el) / 1000)); tag.textContent = el < WARM ? 'Benchmark · Warming Up' : 'Benchmark · ' + s + 's';
+    // the heavy moments: a big mixed wave, an airstrike, then a car blast near the player
+    if (ev === 0 && el > WARM + 8000) { ev++; const k = [['walker', 8], ['runner', 4], ['trooper', 3], ['drone', 2], ['stalker', 1]]; let n = 0; for (const [t, c] of k) for (let j = 0; j < c; j++, n++) { const a = n / 18 * 6.283; try { spawn(t, P.x + Math.cos(a) * 14, P.z + Math.sin(a) * 11) } catch (e) {} } }
+    if (ev === 1 && el > WARM + 18000) { ev++; G.strat.air = 0; callStrat('air') }
+    if (ev === 2 && el > WARM + 30000) { ev++; for (let j = 0; j < 3; j++) later(j * 0.25, () => { const x = P.x + rnd(-8, 8), z = P.z - 8 + rnd(-3, 3); explosion(x, z, 1.1); blast(x, z, 4.5, 200) }) }
+    if (el > WARM + LEN) { done = true; finish() }
+  };
+  requestAnimationFrame(step);
+  function finish() {
+    BENCH.on = false; G.bot = false; tag.classList.remove('on');
+    const f = ft.slice().sort((a, b) => a - b), n = f.length || 1, sum = f.reduce((a, b) => a + b, 0), avg = sum / n;
+    const q = p => f[Math.min(n - 1, Math.floor(n * p))] || 0, low1 = f.slice(Math.floor(n * 0.99)), low1fps = low1.length ? 1000 / (low1.reduce((a, b) => a + b, 0) / low1.length) : 0;
+    const over20 = f.filter(x => x > 20).length, hitch = f.filter(x => x > 33.4).length;
+    const tier = PHONE ? 'Phone' : TOUCH ? 'Tablet' : 'Desktop';
+    const verdict = q(0.95) <= 18 && hitch <= 3 ? 'Smooth 60' : q(0.95) <= 25 ? 'Mostly Smooth' : 'Needs Work';
+    const rows = [['Verdict', verdict], ['Average', (1000 / avg).toFixed(0) + ' fps'], ['95% Of Frames Under', q(0.95).toFixed(1) + ' ms'], ['Slowest 1% Average', low1fps.toFixed(0) + ' fps'], ['Worst Frame', f[n - 1] ? f[n - 1].toFixed(0) + ' ms' : '–'],
+      ['Frames Over 20 ms', (over20 / n * 100).toFixed(1) + '%'], ['Hitches Over 33 ms', String(hitch)], ['Peak Draw Calls', String(peakC)], ['Peak Triangles', (peakT / 1000).toFixed(0) + 'k'],
+      ['Resolution Scale', pr0.toFixed(2) + (R.getPixelRatio() !== pr0 ? ' → ' + R.getPixelRatio().toFixed(2) : '')], ['Screen', innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + 'x'], ['Tier', tier], ['Version', 'v' + VERSION]];
+    $('bTab').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    $('bSub').textContent = n + ' frames over 45 s · ' + (navigator.userAgent.match(/iPad|iPhone|Android|Windows|Mac OS X|Linux/) || ['Unknown'])[0];
+    BENCH.text = 'Major Invasion benchmark\n' + rows.map(r => r.join(': ')).join('\n') + '\n' + navigator.userAgent;
+    window.__bench = { rows, frames: n, avg, p95: q(0.95), hitch };
+    $('bench').classList.add('on');
+  }
+}
+$('bBench').onclick = runBench;
+$('bCopy').onclick = () => { try { navigator.clipboard.writeText(BENCH.text || ''); $('bCopy').textContent = 'Copied' } catch (e) {} };
+$('bBack').onclick = () => { $('bench').classList.remove('on'); G.state = 'title'; clearEnemies(); clearPickups(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null); $('bCopy').textContent = 'Copy Results' };
+window.__mi.bench = runBench;
