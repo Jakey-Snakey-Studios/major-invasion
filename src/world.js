@@ -76,12 +76,17 @@ function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.sc
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
 function fitTo(o, len, axis = 'h') { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), s = b.getSize(_v); const k = len / (axis === 'y' ? s.y : Math.max(s.x, s.z)); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o }
 const burn = (o, k = 0.3) => o.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); if (m.material.color) m.material.color.multiplyScalar(k); if (m.material.emissive) { m.material.emissive.setRGB(0, 0, 0); m.material.emissiveMap = null } m.material.roughness = 0.95; m.material.metalness = 0.1 } });
-const GN = `float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float gv(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
-float gf(vec2 p){return gv(p)*0.55+gv(p*2.07+5.3)*0.3+gv(p*4.3+1.7)*0.15;}`;
+// fbm noise baked once into a small tiling texture: one fetch per lookup instead of ~36 hashes per pixel
+// (the procedural version made the ground shaders fill-rate bound on iPad-class GPUs)
+const NOISE = (() => { const N = 256, P = 16, d = new Uint8Array(N * N * 4), L = (o) => { const n = P * o, g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = Math.random(); return { n, g } }, oc = [L(1), L(2), L(4)], w = [0.55, 0.3, 0.15];
+  const vn = ({ n, g }, x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = (u, v) => g[((v % n) + n) % n * n + ((u % n) + n) % n];
+    return (a(xi, yi) * (1 - sx) + a(xi + 1, yi) * sx) * (1 - sy) + (a(xi, yi + 1) * (1 - sx) + a(xi + 1, yi + 1) * sx) * sy };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; oc.forEach((o, k) => v += vn(o, x / N * o.n, y / N * o.n) * w[k]); const q = (y * N + x) * 4; d[q] = d[q + 1] = d[q + 2] = v * 255; d[q + 3] = 255 }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t })();
+const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*0.0625).r;}`;
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
 function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45 } = {}) {
-  m.onBeforeCompile = sh => { if (cracks) sh.uniforms.tCr = { value: cracks };
+  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat gD=gf(vGW.xz*0.09),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0);' + (cracks ? 'diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(tCr,vGW.xz*0.12).rgb,smoothstep(0.55,0.75,gC)*0.85);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wet ? 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.5,0.56,0.68),smoothstep(0.62,0.7,gW));' : ''))
@@ -223,7 +228,7 @@ export async function buildLevel() {
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true);
-  gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB };
+  gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tNoise = { value: NOISE };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWP;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);`) };
   gm.customProgramCacheKey = () => 'ground'; if (gm.normalMap) gm.normalMap.repeat.set(40, 40);
