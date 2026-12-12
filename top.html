@@ -105,6 +105,7 @@ html.touch .keys{display:none}
 <div id="end" class="scr"><div class="panel"><div class="kick" id="eK">Block Cleared</div><div class="logo" style="font-size:56px" id="eT">Hollis &amp; 9th</div>
   <div class="sub" id="eS"></div><button id="bAgain" class="btn">Again</button></div></div>
 <script type="module">
+import * as Q from './lib/quarks.mjs';
 import {init as rcInit,NavMeshQuery,generateSoloNavMesh} from './lib/recast.mjs';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -187,7 +188,7 @@ function carAt(g,x,z,ry,burnt){const o=prep(g.scene.clone(true));let b=sizeOf(o)
   if(burnt){o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();if(m.material.color)m.material.color.multiplyScalar(0.18);m.material.roughness=0.95;m.material.metalness=0.1}});FIRES.push({x,z,y:1.4,t:Math.random()*9,s:1.3})}
   solid(w,0.05)}
 const fireSpr=new THREE.SpriteMaterial({map:glowTex,color:0xff6a20,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
-function lightFires(){for(const f of FIRES){f.sp=new THREE.Sprite(fireSpr);f.sp.scale.set(2.2*f.s,2.6*f.s,1);f.sp.position.set(f.x,f.y+0.5,f.z);S.add(f.sp)}}
+function lightFires(){for(const f of FIRES)smokeColumn(f.x,1.4,f.z);for(const f of FIRES){f.sp=new THREE.Sprite(fireSpr);f.sp.scale.set(2.2*f.s,2.6*f.s,1);f.sp.position.set(f.x,f.y+0.5,f.z);S.add(f.sp)}}
 // buildings between the camera and you fade away smoothly (and come back when you've passed), like XCOM's cutaway
 const DITH={value:1};function ditherable(m,u){m.onBeforeCompile=sh=>{sh.uniforms.fadeA=u;sh.fragmentShader='uniform float fadeA;\n'+sh.fragmentShader.replace('void main() {',`void main() {
   if(fadeA<0.999){vec2 p=floor(mod(gl_FragCoord.xy,4.));int i=int(p.x)+int(p.y)*4;float t[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);if((t[i]+0.5)/16.>fadeA)discard;}`)};m.customProgramCacheKey=()=>'dith';m.needsUpdate=true}
@@ -263,7 +264,35 @@ const MAXP=1400;function pool(blend){const g=new THREE.BufferGeometry();const po
 const PA=pool(THREE.AdditiveBlending),PN=pool(THREE.NormalBlending);
 function sparks(x,y,z,n,col=[1,.75,.4]){for(let i=0;i<n;i++)PA.add(x,y,z,rnd(-6,6),rnd(1,6),rnd(-6,6),rnd(.15,.35),rnd(.12,.25),14,...col,2)}
 function blood(x,z,n,c){const k=c==='a'?[.15,.9,.75]:[.55,.06,.04];for(let i=0;i<n;i++)PN.add(x,rnd(0.8,1.5),z,rnd(-3,3),rnd(1,4),rnd(-3,3),rnd(.3,.6),rnd(.15,.3),16,...k,1)}
-function fireball(x,y,z,s){for(let i=0;i<34*s;i++)PA.add(x,y,z,rnd(-6,6)*s,rnd(1,8)*s,rnd(-6,6)*s,rnd(.3,.7),rnd(.6,1.4)*s,-2,1,rnd(.4,.7),.15,3);for(let i=0;i<22*s;i++)PN.add(x,y,z,rnd(-2,2)*s,rnd(2,5),rnd(-2,2)*s,rnd(1,2),rnd(1,2)*s,-1.2,.12,.12,.12,1)}
+
+// =====================================================================================================
+// VFX (three.quarks): fireballs with black smoke and embers, smoke columns over fires and wrecks, dust where rounds land.
+// All systems are built once and reused; one batched draw per material.
+// =====================================================================================================
+const FXT={};{const tl=new THREE.TextureLoader();for(const n of ['fire','smoke','puff','flash']){FXT[n]=tl.load('assets/fx/'+n+'.png');FXT[n].colorSpace=THREE.SRGBColorSpace}}
+const BR=new Q.BatchedRenderer();S.add(BR);
+const V4=(r,g,b,a)=>new Q.Vector4(r,g,b,a),IV=(a,b)=>new Q.IntervalValue(a,b),CV=v=>new Q.ConstantValue(v),UP=new Q.Vector3(0,1,0),DOWN=new Q.Vector3(0,-1,0);
+const curve=(a,b,c,d)=>new Q.PiecewiseBezier([[new Q.Bezier(a,b,c,d),0]]),burst=n=>[{time:0,count:CV(n),cycle:1,interval:0.01,probability:1}];
+const FXM={fire:new THREE.MeshBasicMaterial({map:FXT.fire,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),flash:new THREE.MeshBasicMaterial({map:FXT.flash,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),
+  smoke:new THREE.MeshBasicMaterial({map:FXT.smoke,transparent:true,depthWrite:false}),puff:new THREE.MeshBasicMaterial({map:FXT.puff,transparent:true,depthWrite:false})};
+function mkSys(o){const {beh=[],...rest}=o;const sys=new Q.ParticleSystem(Object.assign({duration:1,looping:false,worldSpace:true,emissionOverTime:CV(0),renderMode:Q.RenderMode.BillBoard,startRotation:IV(0,6.28),uTileCount:3,vTileCount:3,startTileIndex:IV(0,8.99)},rest));for(const b of beh)sys.addBehavior(b);BR.addSystem(sys);S.add(sys.emitter);return sys}
+function mkBoom(){return [
+  mkSys({maxParticle:50,startLife:IV(.3,.6),startSpeed:IV(2,6),startSize:IV(1,2),startColor:new Q.ColorRange(V4(1,.85,.55,1),V4(1,.45,.15,1)),emissionBursts:burst(36),shape:new Q.SphereEmitter({radius:.6}),material:FXM.fire,
+    beh:[new Q.SizeOverLife(curve(.6,1,1.1,1.2)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,.3,.05,0))),new Q.ApplyForce(UP,CV(4))]}),
+  mkSys({maxParticle:30,startLife:IV(1.6,2.6),startSpeed:IV(.8,3),startSize:IV(1.1,2),startColor:new Q.ColorRange(V4(.3,.28,.26,.85),V4(.45,.42,.4,.7)),emissionBursts:burst(14),shape:new Q.SphereEmitter({radius:.8}),material:FXM.smoke,
+    beh:[new Q.SizeOverLife(curve(.5,1,1.4,1.8)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,0))),new Q.ApplyForce(UP,CV(1.6)),new Q.RotationOverLife(IV(-.6,.6))]}),
+  mkSys({maxParticle:40,startLife:IV(.5,1.1),startSpeed:IV(8,18),startSize:IV(.08,.16),startColor:new Q.ColorRange(V4(1,.8,.4,1),V4(1,.5,.15,1)),emissionBursts:burst(32),shape:new Q.SphereEmitter({radius:.3}),material:FXM.flash,
+    renderMode:Q.RenderMode.StretchedBillBoard,speedFactor:.05,beh:[new Q.ApplyForce(DOWN,CV(14)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,.4,.1,0)))]})]}
+const BOOMS=[mkBoom(),mkBoom(),mkBoom()];let boomI=0;
+function boomFx(x,y,z,s=1){const b=BOOMS[boomI++%BOOMS.length];for(const sys of b){sys.emitter.position.set(x,y,z);sys.emitter.scale.setScalar(s);sys.emitter.updateMatrixWorld(true);sys.restart()}}
+function mkDust(){return mkSys({maxParticle:10,startLife:IV(.4,.8),startSpeed:IV(.6,2),startSize:IV(.4,.8),startColor:new Q.ColorRange(V4(.5,.45,.38,.7),V4(.35,.32,.28,.6)),emissionBursts:burst(5),shape:new Q.ConeEmitter({radius:.1,angle:.6}),material:FXM.puff,
+  beh:[new Q.SizeOverLife(curve(.4,1,1.4,1.7)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,0)))]})}
+const DUST=[];for(let i=0;i<8;i++)DUST.push(mkDust());let dustI=0;
+function dustFx(x,y,z){const d=DUST[dustI++%DUST.length];d.emitter.position.set(x,y,z);d.emitter.rotation.set(-Math.PI/2,0,0);d.emitter.updateMatrixWorld(true);d.restart()}
+// a slow column of dark smoke over each fire: the Helldivers battlefield is always burning somewhere
+function smokeColumn(x,y,z){const sys=mkSys({looping:true,duration:5,maxParticle:20,startLife:IV(3.5,5),startSpeed:IV(.6,1.1),startSize:IV(.7,1.2),startColor:new Q.ColorRange(V4(.35,.33,.31,.45),V4(.5,.47,.44,.35)),emissionOverTime:CV(4),shape:new Q.ConeEmitter({radius:.4,angle:.25}),material:FXM.smoke,
+  beh:[new Q.SizeOverLife(curve(.4,1.1,1.7,2.2)),new Q.ColorOverLife(new Q.ColorRange(V4(1,1,1,1),V4(1,1,1,0))),new Q.ApplyForce(new Q.Vector3(.35,1,.1),CV(.5)),new Q.RotationOverLife(IV(-.3,.3))]});sys.emitter.position.set(x,y,z);sys.emitter.rotation.set(-Math.PI/2,0,0);sys.emitter.updateMatrixWorld(true);return sys}
+function fireball(x,y,z,s){boomFx(x,y,z,s);return;for(let i=0;i<34*s;i++)PA.add(x,y,z,rnd(-6,6)*s,rnd(1,8)*s,rnd(-6,6)*s,rnd(.3,.7),rnd(.6,1.4)*s,-2,1,rnd(.4,.7),.15,3);for(let i=0;i<22*s;i++)PN.add(x,y,z,rnd(-2,2)*s,rnd(2,5),rnd(-2,2)*s,rnd(1,2),rnd(1,2)*s,-1.2,.12,.12,.12,1)}
 const trGeo=new THREE.BoxGeometry(1,0.06,0.06),trM=new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false});
 const TR=[];for(let i=0;i<24;i++){const m=new THREE.Mesh(trGeo,trM);m.visible=false;S.add(m);TR.push({m})}
 function tracer(a,b){const o=TR.find(q=>!q.m.visible)||TR[0];o.a=a.clone();o.dir=b.clone().sub(a);o.L=o.dir.length();o.dir.normalize();o.d=0;o.m.visible=true;o.m.quaternion.setFromUnitVectors(_a.set(1,0,0),o.dir)}
@@ -325,7 +354,7 @@ function fire(){if(P.rel>0)return;if(P.ammo<=0){reload();return}P.ammo--;if(P.am
   MFL.position.set(ox,oy,oz);MFL.scale.setScalar(rnd(0.9,1.3));MFL.visible=true;MFL.userData.t=0.04;muz.position.set(ox,oy+0.4,oz);muz.intensity=4;
   snd('shot',{vol:0.3,rate:1.05});G.shake=Math.min(1,G.shake+0.04);
   for(let i=0;i<2;i++)PA.add(ox,oy,oz,dx*rnd(2,5)+rnd(-1,1),rnd(0,1),dz*rnd(2,5)+rnd(-1,1),0.08,0.35,0,1,.8,.5,6);
-  if(hit)hitEnemy(hit,1,end.x,end.z,dx,dz);else sparks(end.x,end.y,end.z,5)}
+  if(hit)hitEnemy(hit,1,end.x,end.z,dx,dz);else{sparks(end.x,end.y,end.z,5);dustFx(end.x,Math.max(0.05,end.y-1),end.z)}}
 function throwFrag(){if(G.frags<=0)return;G.frags--;drawHud();let tx,tz;if(!TOUCH&&mouseXY){tx=IN.gx;tz=IN.gz}else{tx=P.x+P.ax*10;tz=P.z+P.az*10}
   const dx=tx-P.x,dz=tz-P.z,L=Math.min(14,Math.max(3,Math.hypot(dx,dz))),u=Math.atan2(dz,dx);const t=0.75;
   const m=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0x3a4a2c,roughness:0.6}));m.castShadow=true;S.add(m);
@@ -481,7 +510,7 @@ function stepArrows(){let n=0;for(const e of EN){if(e.dead||n>=ARW.length)contin
 let last=performance.now(),acc=0;
 function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   if(G.state==='play'){stepPlayer(dt);const wdt=FOC.t>0?dt*0.35:dt;stepEnemies(wdt);stepBolts(wdt);stepFrags(dt);stepWaves(dt)}
-  stepTracers(dt);PA.step(dt);PN.step(dt);
+  stepTracers(dt);PA.step(dt);PN.step(dt);BR.update(dt);
   if(P.char){P.char.mx.update(dt);heroAnim(dt);P.char.root.position.set(P.x,0,P.z);P.char.root.visible=!(P.inv>0&&P.inv<0.5&&false)}
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}muz.intensity*=0.72;
   for(const f of FIRES){if(!f.sp)continue;f.t+=dt;f.sp.material.opacity=0.75+0.2*Math.sin(f.t*7)*Math.sin(f.t*3.1);if(Math.random()<dt*14)PA.add(f.x+rnd(-.8,.8),f.y,f.z+rnd(-.6,.6),rnd(-.3,.3),rnd(1.5,3),rnd(-.3,.3),rnd(.8,1.4),0.18,-0.5,1,.5,.15)}
