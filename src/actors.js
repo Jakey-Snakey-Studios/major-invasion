@@ -1,0 +1,311 @@
+// The player (Meshy resistance rifleman with a rifle on the hand bone) and the invaders.
+// Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
+import { THREE, S, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
+import { TPL, template, rig, play, clipLen, bone } from './cast.js';
+import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
+import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
+import { snd } from './audio.js';
+
+// ---------- load the cast ----------
+const RIM = { hero: [0.12, 0.3, 0.36], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
+export async function loadCast() {
+  await Promise.all([
+    template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95 }),
+    template('worker', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_worker.glb', 1.78, { rim: RIM.zed }),
+    template('officer', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_officer.glb', 1.8, { rim: RIM.zed }),
+    template('runner', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'zombie_runner.glb', 1.72, { rim: RIM.zed }),
+    template('cop', 'assets/opt/' + (TOUCH ? 'm/' : '') + 'mixamo_copzombie.glb', 1.78, { rim: RIM.zed }),
+    template('trooper', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'alien_trooper.glb', 2.0, { rim: RIM.alien }),
+    template('stalker', 'assets/x/' + (TOUCH ? 'm/' : '') + 'stalker.glb', 1.05, { rim: RIM.alien, optional: true }),
+    template('drone', 'assets/meshy/alien_drone.glb', 0.9, { rim: RIM.alien }),
+    template('boss', 'assets/opt/' + (TOUCH ? 'm/' : '') + 'mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
+    load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
+    ...[['mag', 'ammo', 0.75], ['health', 'healthpack', 0.8], ['frag', 'grenade', 0.5], ['crate', 'crate_tarp_large', 1.6]].map(([k, n, sz]) => opt('assets/x/' + n + '.glb').then(g => { if (g) { if (k === 'crate') g.scene.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); PK[k] = fit(g.scene, sz) } })),
+    opt('assets/x/' + (TOUCH ? 'm/' : '') + 'jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 9, true) }),
+    opt('assets/x/' + (TOUCH ? 'm/' : '') + 'dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
+}
+let RIFLE = null; const PK = {}, CRAFT = {};
+function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
+  o.position.set(-c.x * k, keepY ? -c.y * k : -b.min.y * k, -c.z * k); o.scale.setScalar(k); const w = new THREE.Group(); w.add(o); return w }
+
+// Dead Man's Hand's attachGun: a holder cancels the hand's world scale, the gun is measured and gripped a fixed way along
+// its length, and a muzzle node sits at the tip. Tuned for the Meshy rig's RightHand.
+const GUNFIT = { len: 0.86, grip: 0.32 };
+function attachGun(c) {
+  const hand = bone(c, /RightHand$/); if (!hand || !RIFLE) return null;
+  // 1. normalise the model: long axis on +X, barrel toward +X, length GUNFIT.len, grip at the origin
+  const gun = RIFLE.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
+  let b = new THREE.Box3().setFromObject(gun), sz = b.getSize(new THREE.Vector3());
+  if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
+  const g2 = new THREE.Group(); g2.add(a); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a); sz = b.getSize(new THREE.Vector3());
+  const k = GUNFIT.len / sz.x; a.scale.multiplyScalar(k); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a);
+  // barrel end = the thinner end
+  const span = [[1e9, -1e9], [1e9, -1e9]], v = new THREE.Vector3(), L = b.max.x - b.min.x;
+  a.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const e = v.x < b.min.x + L * 0.2 ? 0 : v.x > b.max.x - L * 0.2 ? 1 : -1; if (e < 0) continue; span[e][0] = Math.min(span[e][0], v.y); span[e][1] = Math.max(span[e][1], v.y) } });
+  if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
+  const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
+  // 2. pose the rig in its shooting stance and orient the gun along the body's forward axis
+  const act = c.acts['Run and Shoot'] || c.acts.idle; act.reset().play(); act.time = 0.15; c.mx.update(0); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const holder = new THREE.Group(), ws = new THREE.Vector3(); hand.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); hand.add(holder);
+  const pivot = new THREE.Group(); pivot.add(g2); holder.add(pivot); holder.updateMatrixWorld(true);
+  const X = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3().crossVectors(X, Y);
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
+  const palm = hand.getWorldPosition(new THREE.Vector3()); palm.y -= 0.02; pivot.position.copy(holder.worldToLocal(palm.clone()));
+  const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip);
+  act.stop(); c.gun = pivot; c.tip = tip; return tip;
+}
+// ---------- the player ----------
+export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
+  reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'idle'); return P }
+export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 });
+  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); play(P.c, 'idle', { fade: 0 }) }
+const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
+export function stepPlayer(dt, IN) {
+  if (P.dead) return;
+  P.inv = Math.max(0, P.inv - dt); P.hurtT = Math.max(0, P.hurtT - dt); P.fireCd -= dt; P.bloom = Math.max(0, P.bloom - dt * 9);
+  P.dashCd -= dt; if (P.dashCd <= 0 && P.dashN < 2) { P.dashN++; P.dashCd = P.dashN < 2 ? 2.4 : 0 }
+  // movement: quick to speed, quick to stop
+  let mx = IN.mx, mz = IN.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
+  if (P.dash > 0) { P.dash -= dt; } else {
+    const tx = mx * SPEED, tz = mz * SPEED, a = (ml > 0.05 ? ACC : DEC) * dt;
+    const dx = tx - P.vx, dz = tz - P.vz, d = Math.hypot(dx, dz); if (d <= a) { P.vx = tx; P.vz = tz } else { P.vx += dx / d * a; P.vz += dz / d * a } }
+  if (IN.dash && P.dashN > 0 && P.dash <= 0) { IN.dash = false; let dx = mx, dz = mz; if (Math.hypot(dx, dz) < 0.2) { dx = P.ax; dz = P.az } const l = Math.hypot(dx, dz) || 1;
+    P.vx = dx / l * DASH_V; P.vz = dz / l * DASH_V; P.dash = 0.2; P.inv = Math.max(P.inv, 0.3); P.dashN--; if (P.dashCd <= 0) P.dashCd = 2.4; P.roll = 0.5; snd('swish', { vol: 0.7 }); dust(P.x, P.z, dx / l, dz / l) }
+  IN.dash = false;
+  P.x += P.vx * dt; P.z += P.vz * dt; collide(P, 0.42);
+  // aim: the body turns toward the aim, never snaps
+  if (Math.hypot(IN.ax, IN.az) > 0.1) { const l = Math.hypot(IN.ax, IN.az); P.ax = IN.ax / l; P.az = IN.az / l }
+  const want = Math.atan2(P.ax, P.az); P.face += clamp(angDiff(P.face, want), -20 * dt, 20 * dt);
+  // reload: drops the rest of the mag (Helldivers)
+  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { if (P.side) { P.side = false } P.mag = 30; P.spare--; snd('rack', { vol: 0.7 }) } }
+  if ((IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
+  IN.reload = false;
+  if (IN.fire && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
+  if (IN.frag) { IN.frag = false; if (P.frags > 0) throwFrag() }
+  animPlayer(dt, ml);
+}
+function animPlayer(dt, ml) {
+  const c = P.c; c.root.position.set(P.x, 0, P.z); c.root.rotation.y = P.face;
+  if (P.roll > 0) { P.roll -= dt; if (play(c, 'Roll Behind Cover', { once: true, ts: 2.6, fade: 0.06 })) return }
+  const sp = Math.hypot(P.vx, P.vz);
+  if (P.hurtT > 0.25 && sp < 1) return;
+  if (sp > 0.8) { const rel = angDiff(P.face, Math.atan2(P.vx, P.vz)); const back = Math.abs(rel) > 2.0;
+    play(c, 'Run and Shoot', { fade: 0.14, ts: (back ? -1 : 1) * clamp(sp / 4.6, 0.7, 1.3) }) }
+  else if (P.reload > 0) play(c, 'Standing Reload', { fade: 0.15, ts: 2.2 }); else play(c, 'Walk Forward While Shooting', { fade: 0.18, ts: 0.12 }); // a shifting aim stance, rifle up
+}
+const _m = new THREE.Vector3();
+export function muzzlePos() { if (P.c.tip) { P.c.tip.getWorldPosition(_m); return _m } return _m.set(P.x + P.ax * 0.8, 1.3, P.z + P.az * 0.8) }
+
+// ---------- shooting: hitscan, instant, with spread bloom, recoil and brass ----------
+let HOOK = { onKill() {}, onPlayerHit() {}, blast() {} };
+export const setHooks = h => HOOK = h;
+function fire() {
+  const side = P.side || (P.mag === 0 && P.spare === 0);
+  P.fireCd = side ? 0.26 : 0.1; if (!side) P.mag--; P.shots++;
+  const spread = (side ? 0.012 : 0.018) + P.bloom * 0.012; P.bloom = Math.min(6, P.bloom + (side ? 2 : 1));
+  const a = Math.atan2(P.ax, P.az) + rnd(-spread, spread), dx = Math.sin(a), dz = Math.cos(a);
+  const mp = muzzlePos(); const ox = mp.x, oz = mp.z, oy = mp.y;
+  muzzle(ox, oy, oz, dx, dz); kick(-dx * 0.1, -dz * 0.1); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+  if (Math.random() < 0.35) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.3, vy: 0.25, vz: dz * 0.3, life: rnd(1.6, 2.2), s0: 0.3, s1: 1.4, c: [0.75, 0.74, 0.72], a0: 0.32, a1: 0, fade: 0.1, drag: 1 }); // lingering gunsmoke
+  snd(side ? 'pistol' : (Math.random() < 0.5 ? 'shot' : 'shot2'), { vol: side ? 0.7 : 0.62, det: 0.12, gap: 0.02 });
+  if (Math.random() < 0.18) snd(Math.random() < 0.5 ? 'tail1' : 'tail2', { vol: 0.25, gap: 0.3 });
+  shoot(P.x, P.z, ox, oy, oz, dx, dz, side ? 45 : 34, 34);
+}
+// march the shot: nearest enemy or cover box along the ray (with a 0.15 m generosity)
+function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len) {
+  let best = null, bt = len;
+  for (const e of EN) { if (!e.alive) continue; const r = e.r + 0.15, ex = e.x - px, ez = e.z - pz; const t = ex * dx + ez * dz; if (t < 0 || t > bt) continue; const px2 = ex - dx * t, pz2 = ez - dz * t; if (px2 * px2 + pz2 * pz2 < r * r) { bt = t; best = e } }
+  const cov = rayCover(px, pz, dx, dz, bt, 1.1);
+  const hx = px + dx * (cov ? cov.t : bt), hz = pz + dz * (cov ? cov.t : bt);
+  tracer(ox, oy, oz, hx, cov ? 0.9 : best ? 1.2 : 0.4, hz);
+  if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); FX.puff.add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
+    FX.chunks.add({ x: hx, y: 0.9, z: hz, vx: -dx * 2 + rnd(-1, 1), vy: rnd(2, 4), vz: -dz * 2 + rnd(-1, 1), s: [0.06, 0.05, 0.06], col: new THREE.Color(0x8a857e), life: 2 });
+    if (Math.random() < 0.25) snd('ricochet' + (1 + (Math.random() * 3 | 0)), { vol: 0.35, x: hx, z: hz, gap: 0.12 });
+    if (o) hurtProp(o, dmg * 0.25, false, HOOK); return }
+  if (best) { P.hits++; damage(best, dmg, dx, dz, 1); return }
+  dust(hx, hz, dx, dz);
+}
+// ---------- frags ----------
+const NADES = [];
+function throwFrag() {
+  P.frags--; const d = clamp(IN_AIMDIST.v, 5, 15); const tx = P.x + P.ax * d, tz = P.z + P.az * d;
+  const m = PK.frag ? PK.frag.clone(true) : new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({ color: 0x334033 }));
+  m.position.set(P.x, 1.4, P.z); S.add(m); NADES.push({ m, x: P.x, z: P.z, y: 1.4, sx: P.x, sz: P.z, tx, tz, t: 0, T: 0.8 }); snd('swish', { vol: 0.6 });
+}
+export const IN_AIMDIST = { v: 11 };
+function stepNades(dt) {
+  for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t += dt; const k = Math.min(1, n.t / n.T);
+    n.m.position.set(n.sx + (n.tx - n.sx) * k, 1.4 + Math.sin(k * Math.PI) * 3.2 - 1.3 * k, n.sz + (n.tz - n.sz) * k); n.m.rotation.x += dt * 12;
+    ring(n.tx, n.tz, 3.5, k);
+    if (k >= 1) { S.remove(n.m); NADES.splice(i, 1); explosion(n.tx, n.tz, 1); HOOK.blast(n.tx, n.tz, 5, 180) } }
+}
+
+// ---------- enemies ----------
+export const EN = [];
+const DEF = {
+  walker: { tpl: ['worker', 'officer', 'cop'], hp: 70, sp: [1.8, 2.5], r: 0.42, reach: 1.7, tell: 0.45, dmg: 9, cool: 1.1, alien: false, score: 10 },
+  runner: { tpl: ['runner'], hp: 45, sp: [4.4, 5.0], r: 0.4, reach: 1.9, tell: 0.32, dmg: 8, cool: 1.0, alien: false, score: 15 },
+  stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
+  trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 8, cool: 2.4, alien: true, score: 30 },
+  drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 10, cool: 2.8, alien: true, score: 25, fly: 3 },
+  boss: { tpl: ['boss'], hp: 4200, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
+};
+const POOL = {};
+function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop() || rig(TPL[key]); c.root.visible = true; S.add(c.root); return c }
+function freeRig(key, c) { S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
+export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = rig(TPL[k]); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
+export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
+export function spawn(type, x, z) {
+  const d = DEF[type]; if (type === 'stalker' && !TPL.stalker) type = 'runner';
+  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = getRig(key);
+  const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
+  if (key === 'cop' && type === 'walker') e.sp *= 0.95;
+  c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0); if (c.mx) play(c, type === 'stalker' ? 'run' : 'walk', { fade: 0 });
+  if (c.mx) c.mx.setTime(rnd(0, 1));
+  EN.push(e); return e;
+}
+export const alive = () => { let n = 0; for (const e of EN) if (e.alive) n++; return n };
+export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0 }
+
+export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
+  if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
+  hitFX(e.x, y, e.z, dx, dz, e.D.alien, blast);
+  if (e.type !== 'boss') { e.vx += dx * 1.4 * kb; e.vz += dz * 1.4 * kb; if (Math.random() < 0.3 && e.state === 'move') { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
+  if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
+  snd(e.D.alien ? 'squish' : 'splat', { vol: 0.35, x: e.x, z: e.z, gap: 0.04 });
+  if (e.hp <= 0) kill(e, dx, dz, blast);
+}
+function kill(e, dx, dz, blast) {
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.05 : 0.035); HOOK.onKill(e, blast);
+  const c = e.c; e.kx = dx * (blast ? 7 : 2.4); e.kz = dz * (blast ? 7 : 2.4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
+  snd(e.D.alien ? 'adie' : 'agrunt', { vol: 0.5, x: e.x, z: e.z, gap: 0.06, rate: e.D.alien ? 1 : 0.8 });
+  if (blast && e.type !== 'boss') gibs(e.x, 1, e.z, e.D.alien, TOUCH ? 5 : 8, 1.2);
+  (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx, e.z + dz, rnd(0.9, 1.4));
+  if (e.type === 'drone') { explosion(e.x, e.z, 0.55, { debris: false }); HOOK.blast(e.x, e.z, 2.5, 30) }
+  if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
+  // drops
+  const r = Math.random(); if (r < 0.12) drop('mag', e.x, e.z); else if (r < 0.22) drop('health', e.x, e.z); else if (r < 0.245) drop('frag', e.x, e.z);
+}
+// ---------- enemy shots: fast visible bolts you can dodge ----------
+const BOLTS = [];
+function bolt(x, y, z, tx, tz, sp, dmg, col = [0.36, 1, 0.62]) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1; BOLTS.push({ x, y, z, vx: dx / d * sp, vz: dz / d * sp, life: 1.2, dmg, col });
+  flash(x, y, z, 2.5, 0.06, 0x5dffa0, 7); snd('ashot', { vol: 0.42, x, z, gap: 0.04 }) }
+function stepBolts(dt) {
+  for (let i = BOLTS.length - 1; i >= 0; i--) { const b = BOLTS[i]; const ox = b.x, oz = b.z; b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
+    FX.lines.add({ A: [ox - b.vx * 0.02, b.y, oz - b.vz * 0.02], B: [b.x, b.y, b.z], life: 0.05, w: 0.16, c: b.col });
+    const sp = Math.hypot(b.vx, b.vz), hit = rayCover(ox, oz, b.vx / sp, b.vz / sp, sp * dt, b.y);
+    if (hit) { sparks(ox + b.vx / sp * hit.t, b.y, oz + b.vz / sp * hit.t, 4, b.col, 5); if (hit.box.obj) hurtProp(hit.box.obj, b.dmg, false, HOOK); BOLTS.splice(i, 1); continue }
+    if (Math.hypot(b.x - P.x, b.z - P.z) < 0.55 && !P.dead) { hurtPlayer(b.dmg, b.vx / sp, b.vz / sp); BOLTS.splice(i, 1); continue }
+    if (b.life <= 0) BOLTS.splice(i, 1) }
+}
+export function hurtPlayer(dmg, dx = 0, dz = 0) {
+  if (P.inv > 0 || P.dead) return; P.hp -= dmg; P.taken += dmg; P.hurtT = 0.35; P.inv = 0.25; P.vx += dx * 4; P.vz += dz * 4;
+  shake(0.25 + dmg / 60); snd('hurt', { vol: 0.7, gap: 0.15 }); hitFX(P.x, 1.2, P.z, dx, dz, false); HOOK.onPlayerHit(dmg);
+  if (P.c.acts.hit && Math.random() < 0.5) play(P.c, 'Gunshot Reaction', { once: true, ts: 2.5, fade: 0.05 });
+  if (P.hp <= 0) { P.hp = 0; P.dead = true; play(P.c, 'Shot and Fall Forward', { once: true, fade: 0.1 }); HOOK.onPlayerDown() }
+}
+
+// ---------- the AI ----------
+const SEP = 0.95;
+export function stepEnemies(dt, sdt) {
+  stepBolts(sdt); stepNades(sdt);
+  // separation through a coarse spatial hash
+  const H = new Map(); for (const e of EN) if (e.alive && !e.fly) { const k = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0); (H.get(k) || H.set(k, []).get(k)).push(e) }
+  let animN = 0;
+  for (let i = EN.length - 1; i >= 0; i--) { const e = EN[i], c = e.c;
+    if (!e.alive) { e.dead += dt; if (e.ky || e.kx) { c.root.position.x += e.kx * dt; c.root.position.z += e.kz * dt; e.kx *= Math.exp(-dt * 4); e.kz *= Math.exp(-dt * 4);
+        if (e.ky) { e.ky -= 20 * dt; c.root.position.y = Math.max(e.fly ? 0 : 0, c.root.position.y + e.ky * dt); c.root.rotation.x += e.spin * dt * 0.3; if (c.root.position.y <= 0 && e.ky < 0) { e.ky = 0; e.spin = 0; c.root.rotation.x = 0 } } }
+      if (e.fly && c.root.position.y > 0) c.root.position.y = Math.max(0, c.root.position.y - dt * 6);
+      if (e.dead > 3.5) c.root.position.y -= dt * 0.6; if (c.mx && e.dead < 2.5) c.mx.update(sdt);
+      if (e.dead > 5) { freeRig(e.key, c); EN.splice(i, 1) } continue }
+    const D = e.D, dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
+    e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
+    let mvx = 0, mvz = 0, sp = e.sp;
+    const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
+    if (e.flinch > 0) sp *= 0.25;
+    // steer: blend toward the wanted velocity, plus separation
+    let sx = 0, sz = 0; if (!e.fly) { const k0 = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = H.get(k0 + a * 100 + b); if (!L) continue; for (const o of L) { if (o === e) continue; const ox = e.x - o.x, oz = e.z - o.z, d = ox * ox + oz * oz, R = e.r + o.r + 0.1; if (d < R * R && d > 1e-4) { const dd = Math.sqrt(d); sx += ox / dd * (R - dd); sz += oz / dd * (R - dd) } } } }
+    const k = 1 - Math.exp(-sdt * 8); e.vx += (mvx * sp - e.vx) * k; e.vz += (mvz * sp - e.vz) * k;
+    e.x += (e.vx + sx * 6) * sdt; e.z += (e.vz + sz * 6) * sdt; if (!e.fly) collide(e, e.r);
+    const fx = e.state === 'move' && Math.hypot(e.vx, e.vz) > 0.5 && dist > 6 ? Math.atan2(e.vx, e.vz) : Math.atan2(ux, uz);
+    e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
+    c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
+    if (c.mx) { const far = Math.abs(e.x - CAM.x) > 22 || Math.abs(e.z - CAM.z) > 18; if (!far || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(far ? sdt * 2 : sdt) }
+  }
+}
+// walk the flow field, or go straight when the path is clear and close
+function seek(e, dist, ux, uz) { if (dist < 7 && los(e.x, e.z, P.x, P.z)) return [ux, uz]; const f = flowDir(e.x, e.z); if (f.x || f.z) return [f.x, f.z]; return [ux, uz] }
+const BRAIN = {
+  walker(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, false) },
+  runner(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  stalker(e, dt, dist, ux, uz) {
+    if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
+      if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('static', { vol: 0.3, x: e.x, z: e.z }) }
+      return [mx - mz * w, mz + mx * w] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 1.6, k); FX.lasers.add({ A: [e.x, 0.15, e.z], B: [e.tx, 0.15, e.tz], life: 0.034, w: 0.22, c: [0.36, 1, 0.62], a: 0.3 + 0.5 * k });
+      if (e.t >= e.D.tell) { e.state = 'leap'; e.t = 0; e.lx = e.x; e.lz = e.z; snd('swish', { vol: 0.6, x: e.x, z: e.z }) } return [0, 0, 0] }
+    if (e.state === 'leap') { const k = Math.min(1, e.t / 0.42); e.x = e.lx + (e.tx - e.lx) * k; e.z = e.lz + (e.tz - e.lz) * k; e.vx = e.vz = 0; e.c.root.position.y = Math.sin(k * Math.PI) * 1.6;
+      if (k >= 1) { e.state = 'move'; e.cool = e.D.cool; dust(e.x, e.z); if (Math.hypot(P.x - e.x, P.z - e.z) < 1.6) hurtPlayer(e.D.dmg, ux, uz) } return [0, 0, 0] }
+  },
+  trooper(e, dt, dist, ux, uz) {
+    const see = dist < 18 && los(e.x, e.z, P.x, P.z);
+    if (e.state === 'move') { if (e.c.mx) play(e.c, dist > 15 || !see ? 'run' : 'walk', { ts: 1.1 });
+      if (see && dist < e.D.reach && e.cool <= 0) { e.state = 'wind'; e.t = 0; return [0, 0, 0] }
+      if (!see || dist > 13) return seek(e, dist, ux, uz);
+      if (dist < 8) return [-ux, -uz, 2.2];
+      const s = Math.sin(e.wob + e.t * 0.7) > 0 ? 1 : -1; return [-uz * s, ux * s, 1.6] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; if (e.c.mx) play(e.c, 'shoot', { ts: 0.01 });
+      const tx = P.x + P.vx * 0.15, tz = P.z + P.vz * 0.15; FX.lasers.add({ A: [e.x + ux * 0.6, 1.35, e.z + uz * 0.6], B: [tx, 1.2, tz], life: 0.034, w: 0.04 + 0.07 * k, c: [0.36, 1, 0.62], a: 0.25 + 0.7 * k });
+      if (!see) { e.state = 'move'; e.cool = 0.6 }
+      if (e.t >= e.D.tell) { e.state = 'burst'; e.t = 0; e.burst = 3 } return [0, 0, 0] }
+    if (e.state === 'burst') { if (e.t >= 0.12) { e.t = 0; e.burst--; bolt(e.x + ux * 0.7, 1.35, e.z + uz * 0.7, P.x + P.vx * 0.1 + rnd(-0.4, 0.4), P.z + P.vz * 0.1 + rnd(-0.4, 0.4), 34, e.D.dmg) }
+      if (e.burst <= 0) { e.state = 'move'; e.cool = e.D.cool + rnd(0, 1) } return [0, 0, 0] }
+  },
+  drone(e, dt, dist, ux, uz) {
+    const a = Math.atan2(e.x - P.x, e.z - P.z) + dt * 0.5, R = 9; const tx = P.x + Math.sin(a) * R, tz = P.z + Math.cos(a) * R, mx = tx - e.x, mz = tz - e.z, ml = Math.hypot(mx, mz) || 1;
+    if (e.state === 'move') { if (e.cool <= 0 && dist < e.D.reach) { e.state = 'wind'; e.t = 0; snd('ufo', { vol: 0.3, x: e.x, z: e.z }) } return [mx / ml, mz / ml] }
+    if (e.state === 'wind') { const k = e.t / e.D.tell; FX.glow.add({ x: e.x, y: e.fly + 0.2, z: e.z, life: 0.04, s0: 0.6 + k * 1.4, c: [0.36, 1, 0.62], a0: 0.5 + k * 0.5, a1: 0.5 });
+      if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool + rnd(0, 1); bolt(e.x, e.fly, e.z, P.x, P.z, 26, e.D.dmg) } return [mx / ml * 0.3, mz / ml * 0.3] }
+  },
+  boss(e, dt, dist, ux, uz) {
+    const c = e.c;
+    if (e.state === 'move') { play(c, 'walk', { ts: 1.1 });
+      if (e.hp < e.max * (0.66 - e.phase * 0.33) && e.phase < 2) { e.phase++; e.state = 'roar'; e.t = 0; play(c, 'roar', { once: true }); snd('beam', { vol: 0.8 }); shake(0.5); HOOK.horde(e.x, e.z); return [0, 0, 0] }
+      if (e.cool <= 0) { if (dist > 5 && dist < 16 && Math.random() < 0.45) { e.state = 'cwind'; e.t = 0; e.cx = ux; e.cz = uz } else { e.state = 'throw'; e.t = 0; e.tx = P.x + P.vx * 0.9; e.tz = P.z + P.vz * 0.9; play(c, 'throw', { once: true, ts: 1.2 }) } return [0, 0, 0] }
+      return seek(e, dist, ux, uz) }
+    if (e.state === 'roar') { if (e.t > clipLen(c, 'roar') * 0.9) { e.state = 'move'; e.cool = 1.5 } return [0, 0, 0] }
+    if (e.state === 'throw') { const k = e.t / e.D.tell; ring(e.tx, e.tz, 4, k);
+      if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool * (e.phase ? 0.75 : 1); explosion(e.tx, e.tz, 1.1); HOOK.blast(e.tx, e.tz, 4, 32, null, false, true); FX.ichor.add(e.tx, e.tz, 3) } return [0, 0, 0] }
+    if (e.state === 'cwind') { const k = e.t / 0.85; for (let s = 1; s <= 7; s++) ring(e.x + e.cx * s * 2.2, e.z + e.cz * s * 2.2, 1.3, k * 0.8);
+      if (e.t >= 0.85) { e.state = 'charge'; e.t = 0; play(c, 'run', { ts: 1.4 }) || play(c, 'walk', { ts: 2.4 }); snd('beam', { vol: 0.6 }) } return [0, 0, 0] }
+    if (e.state === 'charge') { if (Math.hypot(P.x - e.x, P.z - e.z) < 2 && !e.hitP) { e.hitP = true; hurtPlayer(e.D.dmg, e.cx, e.cz) }
+      if (e.t > 1.1) { e.state = 'move'; e.hitP = false; e.cool = e.D.cool; shake(0.3) } return [e.cx, e.cz, 13] }
+  }
+};
+function melee(e, dt, dist, ux, uz, fast) {
+  const c = e.c;
+  if (e.state === 'move') { if (c.mx && e.flinch <= 0) play(c, fast || dist > 9 && e.key === 'cop' ? 'run' : 'walk', { ts: fast ? 1.2 : 1 });
+    if (dist < e.D.reach && e.cool <= 0) { e.state = 'wind'; e.t = 0; if (c.acts.attack) play(c, 'attack', { once: true, ts: 1.6, fade: 0.08 }); if (Math.random() < 0.4) snd('agrunt', { vol: 0.35, x: e.x, z: e.z, rate: 0.7, gap: 0.2 }) }
+    return seek(e, dist, ux, uz) }
+  if (e.state === 'wind') { ring(e.x + ux * 0.9, e.z + uz * 0.9, 0.9, e.t / e.D.tell);
+    if (e.t >= e.D.tell) { e.state = 'move'; e.cool = e.D.cool; if (dist < e.D.reach + 0.3) { hurtPlayer(e.D.dmg, ux, uz); snd('punch', { vol: 0.6 }) } e.vx += ux * (fast ? 7 : 3); e.vz += uz * (fast ? 7 : 3) } return [ux * 0.2, uz * 0.2] }
+}
+
+// ---------- pickups ----------
+export const PICK = [];
+function drop(kind, x, z) { const m = PK[kind] ? PK[kind].clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m); PICK.push({ kind, x, z, m, t: 0 }) }
+export function stepPickups(dt) {
+  for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = 0.15 + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
+    FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: 1.4, c: p.kind === 'health' ? [0.4, 1, 0.5] : [1, 0.85, 0.5], a0: 0.35, a1: 0.35 });
+    const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.3;
+    if (near && !P.dead && (p.kind !== 'health' || P.hp < P.max) && (p.kind !== 'mag' || P.spare < P.maxSpare) && (p.kind !== 'frag' || P.frags < 5)) {
+      if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;
+      snd('ping', { vol: 0.6 }); S.remove(p.m); PICK.splice(i, 1); continue }
+    if (p.t > 25) { S.remove(p.m); PICK.splice(i, 1) } }
+}
+export function clearPickups() { for (const p of PICK) S.remove(p.m); PICK.length = 0 }
+export { PK, CRAFT };

@@ -1,0 +1,283 @@
+// Major Invasion: the mission loop (Helldivers 1 bones). Drop in, hold Hollis & 9th through four waves and the
+// Marauder, call stratagems, then hold the landing zone until the dropship takes you out.
+import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
+import { loadSfx, snd, music, unlock } from './audio.js';
+import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
+import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
+import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos } from './actors.js';
+import { TPL, rig, play as playClip } from './cast.js';
+
+export const VERSION = '0.13.0';
+export const CHANGES = [
+  ['0.13.0 Rebuild', 'One lean top-down game: the side-scroller, isometric test, street shooter and vehicle mode are gone',
+    'You play the Meshy resistance rifleman, the same look as the invaders, rifle seated on the hand',
+    'Snappier feel: instant shots, tracers, recoil, brass, gunsmoke, hit-stop on kills, roll dodge',
+    'Every enemy shows its attack first: lunge rings, alien aim lasers, stalker leap lines, Marauder slam and charge lanes',
+    'XCOM-style destruction: sandbags and barriers break down in stages, cars blow up and chain, lamps topple, hydrants burst, storefronts blow open',
+    'Shot cam: slow motion and a punch-in on multi-kills, airstrikes and the boss kill',
+    'Night look on every device: sodium lamps, cold sky, alien green for every alien threat',
+    'About 22 MB to download, a third of the draw calls']
+];
+const CAP = PHONE ? 12 : TOUCH ? 16 : 22;
+// four waves, then the Marauder; each entry is [type, count]
+const WAVES = [
+  [['walker', 20], ['runner', 6]],
+  [['walker', 24], ['runner', 8], ['trooper', 5], ['stalker', 3]],
+  [['walker', 28], ['runner', 9], ['trooper', 7], ['drone', 4], ['stalker', 4]],
+  [['walker', 32], ['runner', 11], ['trooper', 9], ['drone', 6], ['stalker', 6]]
+];
+export const G = { state: 'load', wave: 0, queue: [], podT: 0, relax: 0, phase: 'wave', boss: null, lz: null, hold: 0, t0: 0, multi: [], strat: { air: 0, sup: 0 }, showcase: SHOWCASE, bot: SHOWCASE, manual: false };
+document.documentElement.classList.toggle('sc', SHOWCASE);
+const IN = { mx: 0, mz: 0, ax: 0, az: -1, fire: false, dash: false, frag: false, reload: false };
+
+// ---------- hooks from the actors ----------
+setHooks({
+  onKill(e, blast) { G.multi.push(CLOCK.t); G.multi = G.multi.filter(t => CLOCK.t - t < 0.6); if (G.multi.length >= 4) { shotCam(e.x, e.z, 0.6); G.multi.length = 0 }
+    if (e.type === 'boss') { shotCam(e.x, e.z, 1.4); explosion(e.x, e.z, 1.6); later(0.3, () => explosion(e.x + 1.5, e.z - 1, 1)); G.boss = null; later(2.2, startExtract) } },
+  onPlayerHit() { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on') },
+  onPlayerDown() { later(2.2, reinforce) },
+  horde(x, z) { for (let i = 0; i < 8; i++) queue('walker', 1, true) },
+  blast
+});
+// one blast for everything: enemies, the player, destructibles (with car chain reactions)
+function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
+  let killed = 0;
+  if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r), dx = (e.x - x) / (d || 1), dz = (e.z - z) / (d || 1); const was = e.alive; damage(e, dmg * (0.35 + 0.65 * k), dx, dz, 3, true); if (was && !e.alive) killed++ } }
+  const pd = Math.hypot(P.x - x, P.z - z); if (pd < r) hurtPlayer((enemyFire ? dmg : dmg * 0.35) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
+  blastProps(x, z, r, dmg, { blast }, skip);
+  if (killed >= 3) shotCam(x, z, 0.55);
+}
+
+// ---------- the director: pods from the street mouths, an alive cap, relax between waves ----------
+function queue(type, n, front = false) { for (let i = 0; i < n; i++) (front ? G.queue.unshift(type) : G.queue.push(type)) }
+function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; for (const [t, n] of WAVES[i]) queue(t, n); for (let k = G.queue.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [G.queue[k], G.queue[j]] = [G.queue[j], G.queue[k]] }
+  G.podT = i === 0 ? 2.5 : 0.5; banner('Wave ' + (i + 1), i === 0 ? 'Hold Hollis & 9th' : 'More Coming'); hud() }
+function spawnPoint() {
+  // 20-28 m from you, off screen when possible, on open ground (pods walk in from just out of view)
+  let best = null, bs = -1;
+  for (let k = 0; k < 14; k++) { const a = rnd(0, 6.283), d = rnd(15, 21), x = clamp(P.x + Math.sin(a) * d, -38.5, 38.5), z = clamp(P.z + Math.cos(a) * d, -38.5, 38.5);
+    if (blocked(x, z)) continue; const off = Math.abs(x - CAM.x) > 19 || z < CAM.z - 13 || z > CAM.z + 12; const s = (off ? 2 : 0) + Math.min(1, Math.hypot(x - P.x, z - P.z) / 18) + Math.random() * 0.4; if (s > bs) { bs = s; best = [x, z] } }
+  return best || W.spawns[(Math.random() * W.spawns.length) | 0];
+}
+function stepDirector(dt) {
+  if (G.phase === 'wave' || G.phase === 'boss' || G.phase === 'extract') {
+    G.podT -= dt * (P.hp < 35 && G.phase === 'wave' ? 0.45 : 1); // peak fade (Left 4 Dead's Director): ease off while you're hurt
+    if (G.podT <= 0 && G.queue.length && alive() < CAP) { const [x, z] = spawnPoint(); const n = Math.min(G.queue.length, CAP - alive(), 3 + ((Math.random() * 3) | 0));
+      for (let i = 0; i < n; i++) { const t = G.queue.shift(); spawn(t, x + rnd(-2, 2), z + rnd(-2, 2)) } G.podT = rnd(1.6, 3.4) * (G.phase === 'extract' ? 0.7 : 1) }
+    if (G.phase === 'wave' && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = 6; if (G.wave < WAVES.length - 1) banner('Wave Cleared', 'Resupply While You Can') }
+  }
+  if (G.phase === 'relax') { G.relax -= dt; if (G.relax <= 0) { if (G.wave < WAVES.length - 1) startWave(G.wave + 1); else startBoss() } }
+  if (G.phase === 'extract') stepExtract(dt);
+}
+function startBoss() { G.phase = 'boss'; const [x, z] = [0, -36]; G.boss = spawn('boss', x, z); banner('The Marauder', 'Bring It Down'); music('boss'); for (let i = 0; i < 6; i++) queue('walker', 1); hud(); $('boss').classList.add('on') }
+
+// ---------- stratagems: thrown beacons ----------
+const BEAC = [];
+function callStrat(kind) {
+  if (G.strat[kind] > 0 || P.dead || G.state !== 'play') return;
+  G.strat[kind] = kind === 'air' ? 32 : 45; const d = clamp(IN_AIMDIST.v, 6, 16), tx = clamp(P.x + P.ax * d, -38, 38), tz = clamp(P.z + P.az * d, -38, 38);
+  const b = { kind, x: tx, z: tz, t: 0, dx: P.ax, dz: P.az }; BEAC.push(b); snd('ping', { vol: 0.7 }); snd('static', { vol: 0.35 });
+  if (kind === 'air') later(2.2, () => airstrike(b)); else later(2.6, () => resupply(b));
+}
+function airstrike(b) {
+  // the jet runs along the throw line, five bombs walk across the beacon
+  if (CRAFT.jet) { const j = CRAFT.jet; j.visible = true; S.add(j); const a = Math.atan2(b.dx, b.dz); j.rotation.set(0, a, 0); JET.push({ m: j, x: b.x - b.dx * 40, z: b.z - b.dz * 40, dx: b.dx, dz: b.dz, t: 0 }) }
+  snd('jet', { vol: 0.9 });
+  for (let i = 0; i < 5; i++) later(0.35 + i * 0.13, () => { const x = b.x + b.dx * (i - 2) * 2.6 + rnd(-0.6, 0.6), z = b.z + b.dz * (i - 2) * 2.6 + rnd(-0.6, 0.6); explosion(x, z, 1.15); blast(x, z, 4.8, 220); if (i === 2) shotCam(x, z, 0.5) });
+  later(1.2, () => BEAC.splice(BEAC.indexOf(b), 1));
+}
+const JET = [];
+function resupply(b) {
+  const crate = PK.crate ? PK.crate.clone(true) : new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.2), new THREE.MeshStandardMaterial({ color: 0x3c4a3a }));
+  crate.position.set(b.x, 30, b.z); S.add(crate); DROPS.push({ m: crate, x: b.x, z: b.z, y: 30, v: -38, landed: false, b });
+}
+const DROPS = [];
+function stepStrats(dt) {
+  for (const k in G.strat) G.strat[k] = Math.max(0, G.strat[k] - dt);
+  for (const b of BEAC) { b.t += dt; const blink = (Math.sin(b.t * 14) > 0 ? 1 : 0.5); const c = b.kind === 'air' ? [1, 0.3, 0.2] : [0.35, 0.7, 1];
+    FX.lasers.add({ A: [b.x, 0, b.z], B: [b.x, 14, b.z], life: 0.034, w: 0.3, c, a: 0.55 * blink }); FX.glow.add({ x: b.x, y: 0.3, z: b.z, life: 0.034, s0: 1.8, c, a0: 0.8 * blink, a1: 0.8 }) }
+  for (let i = JET.length - 1; i >= 0; i--) { const j = JET[i]; j.t += dt; j.x += j.dx * 48 * dt; j.z += j.dz * 48 * dt; j.m.position.set(j.x, 14, j.z); if (j.t > 2) { S.remove(j.m); JET.splice(i, 1) } }
+  for (let i = DROPS.length - 1; i >= 0; i--) { const d = DROPS[i];
+    if (!d.landed) { d.y += d.v * dt; FX.lines.add({ A: [d.x, d.y + 6, d.z], B: [d.x, d.y + 1, d.z], life: 0.05, w: 0.4, c: [0.6, 0.75, 1] }); ring(d.x, d.z, 1.6, 1);
+      if (d.y <= 0) { d.y = 0; d.landed = true; explosion(d.x, d.z, 0.5, { loud: false, debris: false }); snd('crumble', { vol: 0.7 }); shake(0.3); blast(d.x, d.z, 1.6, 300); BEAC.splice(BEAC.indexOf(d.b), 1) } d.m.position.set(d.x, d.y, d.z) }
+    else { FX.glow.add({ x: d.x, y: 0.3, z: d.z, life: 0.034, s0: 3, c: [0.35, 0.7, 1], a0: 0.4, a1: 0.4 });
+      if (Math.hypot(P.x - d.x, P.z - d.z) < 1.9 && !P.dead) { P.spare = P.maxSpare; P.frags = Math.max(P.frags, 4); P.hp = Math.min(P.max, P.hp + 40); if (P.side) { P.side = false; P.mag = 30 } snd('rack', { vol: 0.8 }); snd('ping', { vol: 0.7 }); banner('Resupplied', ''); S.remove(d.m); DROPS.splice(i, 1) } } }
+}
+
+// ---------- extraction ----------
+function startExtract() { G.phase = 'extract'; G.lz = { x: 0, z: -24 }; G.hold = 40; banner('Extraction Called', 'Hold The Landing Zone'); music('fight'); $('boss').classList.remove('on'); for (const [t, n] of [['walker', 18], ['runner', 8], ['trooper', 5], ['stalker', 3]]) queue(t, n); hud() }
+let SHIP = null;
+function stepExtract(dt) {
+  const lz = G.lz, inside = Math.hypot(P.x - lz.x, P.z - lz.z) < 5;
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + CLOCK.t * 0.3; FX.glow.add({ x: lz.x + Math.sin(a) * 5, y: 0.15, z: lz.z + Math.cos(a) * 5, life: 0.034, s0: 0.5, c: [0.35, 0.95, 1], a0: 0.6, a1: 0.6 }) }
+  if (G.hold > 0) { if (inside) G.hold -= dt; if (G.hold <= 0) { G.hold = 0; banner('Dropship Inbound', 'Get In'); snd('ship', { vol: 0.9 }); if (CRAFT.ship) { SHIP = CRAFT.ship; SHIP.visible = true; S.add(SHIP); SHIP.position.set(lz.x, 30, lz.z - 20) } G.shipT = 0 } }
+  else { G.shipT += dt; if (SHIP) { const k = Math.min(1, G.shipT / 4); SHIP.position.set(lz.x, 30 - 27 * (1 - (1 - k) ** 2), lz.z - 20 * (1 - k)) }
+    if (G.shipT > 4 && inside) win() }
+}
+
+// ---------- states ----------
+function banner(t, s) { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
+export function start() {
+  unlock(); clearEnemies(); clearPickups(); clearFX(); clearLater(); BEAC.length = 0; DROPS.length = 0; if (SHIP) { S.remove(SHIP); SHIP = null }
+  resetPlayer(0, 4); G.state = 'play'; G.t0 = CLOCK.t; G.strat = { air: 4, sup: 10 }; G.boss = null; G.lz = null;
+  for (const id of ['title', 'end']) $(id).classList.remove('on'); $('hud').classList.add('on'); document.body.classList.add('play'); $('boss').classList.remove('on');
+  music('fight'); startWave(0);
+  // drop-in: a pod streak, then you stand up in a cloud of dust
+  P.c.root.position.y = 20; P.inv = 2; G.drop = 0.5; snd('jet', { vol: 0.5 });
+}
+function reinforce() {
+  if (G.state !== 'play') return;
+  if (P.lives <= 0) return lose();
+  const keep = { lives: P.lives - 1, kills: P.kills, shots: P.shots, hits: P.hits, taken: P.taken }; resetPlayer(clamp(P.x, -30, 30), clamp(P.z, -30, 30)); Object.assign(P, keep); const lives = P.lives; P.c.root.position.y = 20; G.drop = 0.5; P.inv = 2.5; banner('Reinforced', lives + ' Left'); hud();
+}
+function lose() { G.state = 'end'; endScreen('Mission Failed', 'Hollis & 9th Fell'); music(null) }
+function win() { G.state = 'end'; endScreen('Extracted', 'Hollis & 9th Held'); if (SHIP) SHIP.position.y += 0.1; music(null); snd('ship', { vol: 0.8 }) }
+function endScreen(k, t) {
+  const secs = CLOCK.t - G.t0; $('eK').textContent = k; $('eT').textContent = t;
+  $('eS').innerHTML = `<span><b>${P.kills}</b>Kills</span><span><b>${P.shots ? Math.round(P.hits / P.shots * 100) : 0}%</b>Accuracy</span><span><b>${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}</b>Time</span><span><b>${Math.round(P.taken)}</b>Damage Taken</span>`;
+  $('hud').classList.remove('on'); $('end').classList.add('on'); document.body.classList.remove('play');
+  if (G.showcase) later(4, start);
+}
+
+// ---------- input: keyboard and mouse; floating twin sticks on touch ----------
+const KEY = {};
+addEventListener('keydown', e => { KEY[e.code] = true; unlock(); if (G.state !== 'play') return;
+  if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if (e.code === 'KeyG' || e.code === 'KeyQ') IN.frag = true;
+  if (e.code === 'Digit1') callStrat('air'); if (e.code === 'Digit2') callStrat('sup') });
+addEventListener('keyup', e => KEY[e.code] = false);
+let mouse = { x: 0, y: 0, down: false, on: false };
+const cv = $('c');
+cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true });
+cv.addEventListener('mousedown', e => { unlock(); if (e.button === 0) mouse.down = true; if (e.button === 2 && G.state === 'play') IN.frag = true });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1), hit = new THREE.Vector3();
+function mouseAim() {
+  ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (!ray.ray.intersectPlane(plane, hit)) return;
+  // a 1.2 m magnet: aiming near an enemy locks onto it
+  let bx = hit.x, bz = hit.z, bd = 1.2; for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - hit.x, e.z - hit.z); if (d < bd) { bd = d; bx = e.x; bz = e.z } }
+  IN.ax = bx - P.x; IN.az = bz - P.z; IN_AIMDIST.v = Math.hypot(IN.ax, IN.az);
+}
+const ST = { L: null, R: null };
+function stickEl(id) { return $(id) }
+function touchStart(e) { unlock(); if (G.state !== 'play') return;
+  for (const t of e.changedTouches) { if (t.target.closest && t.target.closest('.tb,.sb')) continue; const side = t.clientX < innerWidth / 2 ? 'L' : 'R'; if (ST[side]) continue;
+    ST[side] = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY }; const k = stickEl('k' + side); k.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; k.classList.add('on') } e.preventDefault() }
+function touchMove(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) { const st = ST[s]; if (st && st.id === t.identifier) { st.x = t.clientX; st.y = t.clientY;
+  const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy), R0 = 58; if (l > R0 * 1.6) { st.x0 += dx / l * (l - R0 * 1.6); st.y0 += dy / l * (l - R0 * 1.6); stickEl('k' + s).style.transform = `translate(${st.x0}px,${st.y0}px)` }
+  stickEl('k' + s).querySelector('i').style.transform = `translate(${clamp(dx, -R0, R0)}px,${clamp(dy, -R0, R0)}px)` } } e.preventDefault() }
+function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
+addEventListener('touchstart', touchStart, { passive: false }); addEventListener('touchmove', touchMove, { passive: false }); addEventListener('touchend', touchEnd); addEventListener('touchcancel', touchEnd);
+const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); f() }) };
+btn('bDash', () => IN.dash = true); btn('bFrag', () => IN.frag = true); btn('bRel', () => IN.reload = true); btn('sAir', () => callStrat('air')); btn('sSup', () => callStrat('sup'));
+// screen-space stick -> world direction (the camera looks north, screen up is -z)
+const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
+function readInput() {
+  if (G.bot) return botInput();
+  if (TOUCH) { const [mx, mz] = stickVec(ST.L); IN.mx = mx; IN.mz = mz;
+    const [ax, az, al] = stickVec(ST.R); IN.fire = al > 0.4;
+    if (al > 0.05) { // auto-aim: the nearest enemy inside a 24 degree cone (input projected onto the target) wins
+      const a0 = Math.atan2(ax, az); let best = null, bs = 1e9; for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 24) continue; const da = Math.abs(angDiff(a0, Math.atan2(dx, dz))); if (da > 0.42) continue; const s = da * 8 + d * 0.15; if (s < bs) { bs = s; best = e } }
+      let tx = ax, tz = az; if (best) { tx = best.x - P.x; tz = best.z - P.z; IN_AIMDIST.v = Math.hypot(tx, tz) } else IN_AIMDIST.v = 11;
+      const cur = Math.atan2(IN.ax, IN.az), want = Math.atan2(tx, tz), turn = clamp(angDiff(cur, want), -14 / 60, 14 / 60) + (best ? 0 : angDiff(cur, want) * 0.7); const na = cur + (best ? turn : angDiff(cur, want)); IN.ax = Math.sin(na); IN.az = Math.cos(na) }
+    else if (Math.hypot(IN.mx, IN.mz) > 0.3) { IN.ax += (IN.mx - IN.ax) * 0.2; IN.az += (IN.mz - IN.az) * 0.2 } }
+  else { IN.mx = (KEY.KeyD || KEY.ArrowRight ? 1 : 0) - (KEY.KeyA || KEY.ArrowLeft ? 1 : 0); IN.mz = (KEY.KeyS || KEY.ArrowDown ? 1 : 0) - (KEY.KeyW || KEY.ArrowUp ? 1 : 0); if (mouse.on) mouseAim(); IN.fire = mouse.down }
+}
+// the bot: plays the Showcase and the automated playtests (kites, picks the nearest seen threat, frags clusters, calls stratagems)
+function botInput() {
+  let tgt = null, td = 1e9, threat = 0; for (const e of EN) { if (!e.alive) continue; _p.set(e.x, 1, e.z).project(cam); if (Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < td) { td = d; tgt = e } if (d < 6) threat++ }
+  let mx = 0, mz = 0; for (const e of EN) { if (!e.alive) continue; const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (d < 9) { mx += dx / d / d; mz += dz / d / d } }
+  mx += -P.x * 0.004; mz += -P.z * 0.004; // drift back toward the crossroads
+  if (G.lz && G.hold > 0 || G.shipT > 0) { mx = (G.lz.x - P.x) * 0.2; mz = (G.lz.z - P.z) * 0.2 }
+  const pk = PICKUPS_NEAR(); if (pk && threat < 3) { mx += (pk.x - P.x) * 0.1; mz += (pk.z - P.z) * 0.1 }
+  const ml = Math.hypot(mx, mz); IN.mx = ml > 0.02 ? mx / ml : 0; IN.mz = ml > 0.02 ? mz / ml : 0;
+  if (tgt) { _p.set(tgt.x, 1, tgt.z).project(cam); const on = Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.95; IN.ax = tgt.x - P.x; IN.az = tgt.z - P.z; IN_AIMDIST.v = td; IN.fire = on } else IN.fire = false;
+  if (threat >= 4 && P.frags > 0 && Math.random() < 0.02) IN.frag = true;
+  if (threat >= 3 && P.dashN > 0 && Math.random() < 0.03) IN.dash = true;
+  if (tgt && td > 8 && td < 16 && G.strat.air <= 0 && alive() >= 6) callStrat('air');
+  if (P.spare < 2 && G.strat.sup <= 0) callStrat('sup');
+}
+import { PICK } from './actors.js';
+const PICKUPS_NEAR = () => { let b = null, bd = 12; for (const p of PICK) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p } } return b };
+
+// ---------- HUD: dossier plates, minimal text ----------
+let hudN = 0;
+function hud() {
+  $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < 35);
+  $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle';
+  $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
+  $('gN').textContent = P.frags; $('lN').textContent = P.lives;
+  $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`;
+  const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Regroup' : 'Wave ' + (G.wave + 1) + ' Of 4';
+  $('obj').textContent = obj; $('kN').textContent = P.kills;
+  for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%' }
+  if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
+}
+// off-screen arrows for ranged threats, the boss and the landing zone
+const ARW = []; for (let i = 0; i < 8; i++) { const a = document.createElement('i'); a.className = 'arrow'; $('arrows').appendChild(a); ARW.push(a) }
+const _p = new THREE.Vector3();
+function arrows() {
+  let n = 0; const list = EN.filter(e => e.alive && (e.type === 'trooper' || e.type === 'boss' || e.type === 'drone')); if (G.lz) list.push({ x: G.lz.x, z: G.lz.z, lz: true });
+  for (const e of list) { if (n >= ARW.length) break; _p.set(e.x, 1, e.z).project(cam); if (Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.92 && _p.z < 1) continue;
+    const a = ARW[n++], ang = Math.atan2(_p.y, _p.x), x = clamp(_p.x, -0.92, 0.92), y = clamp(_p.y, -0.88, 0.88);
+    a.style.display = 'block'; a.className = 'arrow' + (e.lz ? ' lz' : e.type === 'boss' ? ' boss' : ''); a.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${-ang + Math.PI / 2}rad)` }
+  for (; n < ARW.length; n++) ARW[n].style.display = 'none';
+}
+// dossier portrait: rendered from the hero model once, like Dead Man's Hand's wanted posters
+function portrait() {
+  const c = P.c, cvs = document.createElement('canvas'); cvs.width = cvs.height = 160;
+  const r2 = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true }); r2.toneMapping = THREE.AgXToneMapping; r2.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0x9ab4d8, 0x30241a, 1.6)); const k = new THREE.DirectionalLight(0xffc080, 3); k.position.set(1, 2, 2); sc.add(k);
+  const c2 = rig(TPL.hero); playClip(c2, 'idle'); c2.mx.update(0.6); const m = c2.root; m.rotation.set(0, 0.35, 0); sc.add(m);
+  const pc = new THREE.PerspectiveCamera(22, 1, 0.1, 20); pc.position.set(0.35, 1.62, 1.55); pc.lookAt(0, 1.5, 0); r2.render(sc, pc);
+  $('por').style.backgroundImage = `url(${cvs.toDataURL()})`; r2.dispose(); sc.remove(m);
+}
+
+// ---------- the frame ----------
+let last = performance.now(), perfT = 0, perfN = 0;
+function tick(rdt) {
+  CLOCK.f = (CLOCK.f || 0) + 1;
+  let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
+  CLOCK.t += sdt; stepLater(); beginFX();
+  if (G.state === 'play') {
+    readInput();
+    if (G.drop > 0) { G.drop -= rdt; P.c.root.position.y = Math.max(0, G.drop / 0.5 * 20); FX.lines.add({ A: [P.x, P.c.root.position.y + 8, P.z], B: [P.x, P.c.root.position.y + 1, P.z], life: 0.05, w: 0.5, c: [0.6, 0.85, 1] });
+      if (G.drop <= 0) { P.c.root.position.y = 0; explosion(P.x, P.z, 0.45, { loud: false, debris: false }); blast(P.x, P.z, 3, 200); shake(0.4); snd('crumble', { vol: 0.6 }) } }
+    else stepPlayer(sdt, IN);
+    if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
+    stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
+    if (P.c.mx) P.c.mx.update(sdt);
+    if (++hudN % 4 === 0) hud(); arrows();
+  } else if (P.c && P.c.mx) P.c.mx.update(sdt);
+  stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt);
+  FX.blobs.begin(); FX.blobs.put(P.x, P.z, 1.3); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : e.fly ? 0.9 : 1.2); FX.blobs.end();
+  stepCam(rdt, P.x, P.z, G.state === 'play' ? P.ax : 0, G.state === 'play' ? P.az : -0.3);
+  draw();
+}
+function frame(now) { requestAnimationFrame(frame); if (G.manual) return; const raw = (now - last) / 1000; last = now; tick(raw);
+  if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
+
+// ---------- boot ----------
+(async () => {
+  W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
+  initFX(); lights();
+  await Promise.all([buildLevel(), loadCast(), loadSfx()]);
+  makePlayer(); P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
+  try { portrait() } catch (e) { console.warn('portrait', e) }
+  // warm the shaders on the loading screen so the first fight doesn't stutter
+  warmPools(TOUCH ? { worker: 4, officer: 4, cop: 3, runner: 4, trooper: 4, stalker: 3, drone: 3, boss: 1 } : { worker: 6, officer: 6, cop: 5, runner: 6, trooper: 7, stalker: 5, drone: 5, boss: 1 });
+  explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam); unwarm(); clearFX();
+  flow(P.x, P.z); stepCam(1, P.x, P.z, 0, -0.3); draw();
+  $('ld').textContent = 'Ready'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
+  if (G.showcase) start();
+})().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
+$('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
+$('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').innerHTML = '<h3>What\'s New</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
+$('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
+$('bMotion').onclick = () => { CAM.motion = CAM.motion > 0.5 ? 0.3 : 1; $('bMotion').textContent = CAM.motion > 0.5 ? 'Motion: Full' : 'Motion: Reduced'; try { localStorage.setItem('mi_motion', CAM.motion) } catch (e) {} };
+try { const m = +localStorage.getItem('mi_motion'); if (m) { CAM.motion = m; $('bMotion').textContent = m > 0.5 ? 'Motion: Full' : 'Motion: Reduced' } } catch (e) {}
+$('ver').textContent = 'v' + VERSION;
+
+// ---------- test hook ----------
+window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
+  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { } };

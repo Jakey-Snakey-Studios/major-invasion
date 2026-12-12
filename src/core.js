@@ -1,0 +1,89 @@
+// Major Invasion core: renderer, scene, camera, device tier, loaders, timers, small helpers.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+export { THREE };
+
+export const $ = id => document.getElementById(id);
+export const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+export const PHONE = TOUCH && Math.min(screen.width, screen.height) <= 500;
+export const SHOWCASE = /showcase/.test(location.hash);
+document.documentElement.classList.toggle('touch', TOUCH);
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+export const ARENA = 40;
+
+// ---------- renderer ----------
+export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
+export let PR = Math.min(devicePixelRatio, PHONE ? 1.25 : TOUCH ? 1.5 : 1.5);
+R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
+// One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
+// a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
+R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.0;
+R.shadowMap.enabled = true; R.shadowMap.type = PHONE ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+export const S = new THREE.Scene();
+S.background = new THREE.Color(0x0b1420); S.fog = new THREE.FogExp2(0x0b1420, 0.011);
+export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
+export const draw = () => R.render(S, cam);
+export function fitView() {
+  R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
+  // keep about 34 m of street across the short axis whatever the screen shape
+  cam.fov = clamp(36 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 30, 44);
+  cam.updateProjectionMatrix();
+}
+addEventListener('resize', fitView); fitView();
+export function lowerRes() { if (PR > 0.75) { PR = Math.max(0.75, PR - 0.25); R.setPixelRatio(PR) } }
+
+// ---------- game clock timers (never setTimeout for gameplay) ----------
+export const CLOCK = { t: 0 };
+const LATER = [];
+export const later = (dt, fn) => LATER.push({ at: CLOCK.t + dt, fn });
+export function stepLater() { for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].at <= CLOCK.t) { const f = LATER[i].fn; LATER.splice(i, 1); f() } }
+export const clearLater = () => LATER.length = 0;
+
+// ---------- loading (retries: Pages returns 503s while it publishes) ----------
+const GL = new GLTFLoader(); GL.setMeshoptDecoder(MeshoptDecoder);
+const TL = new THREE.TextureLoader();
+export const LOAD = { req: 0, done: 0, onProg: null };
+const prog = () => LOAD.onProg && LOAD.onProg(LOAD.done / Math.max(1, LOAD.req));
+const retry = (f, p) => f(p).catch(() => new Promise(r => setTimeout(r, 900)).then(() => f(p))).catch(() => new Promise(r => setTimeout(r, 2500)).then(() => f(p + '?r=' + Date.now())));
+export function load(p) { LOAD.req++; prog(); return retry(q => GL.loadAsync(q), p).then(g => { LOAD.done++; prog(); return g }, e => { LOAD.done++; prog(); throw e }) }
+export const opt = p => load(p).catch(e => { console.warn('optional asset skipped', p, e); return null });
+export function tex(n, rep = [1, 1], srgb = false) {
+  LOAD.req++;
+  const t = TL.load('assets/tex/' + (TOUCH ? 's/' : '') + n + '.webp', () => { LOAD.done++; prog() }, undefined, () => { LOAD.done++; prog() });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = TOUCH ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function fxTex(p) { const t = TL.load(p); t.colorSpace = THREE.SRGBColorSpace; return t }
+export const PBR = (n, rep, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_c', rep, true), normalMap: TOUCH ? null : tex(n + '_n', rep), roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, color: o.col ?? 0xffffff });
+export const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })();
+
+// ---------- shared scratch ----------
+export const V = () => new THREE.Vector3();
+export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+
+// ---------- camera feel: follow with aim lead, trauma shake, recoil kick, hit-stop ----------
+export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 20.5, back: 12.5, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
+// Shot cam (the action cousin of Dead Man's Hand's Dead Eye): slow motion, a punch-in on the spot and a short grade shift
+export function shotCam(x, z, dur = 0.7) { if (CAM.motion < 0.5) return hitStop(0.06); CAM.shot = Math.max(CAM.shot, dur); CAM.sx = x; CAM.sz = z; document.documentElement.classList.add('shot') }
+export const timeScale = () => CAM.shot > 0 ? 0.3 : 1;
+export const shake = k => CAM.trauma = Math.min(1, CAM.trauma + k * CAM.motion);
+export const hitStop = s => CAM.stop = Math.max(CAM.stop, s);
+export const kick = (dx, dz) => { CAM.kx += dx * CAM.motion; CAM.kz += dz * CAM.motion };
+export function stepCam(dt, px, pz, ax, az) {
+  if (CAM.shot > 0) { CAM.shot -= dt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
+  CAM.zoom += ((CAM.shot > 0 ? 1 : 0) - CAM.zoom) * (1 - Math.exp(-dt * 9));
+  CAM.tx = lerp(px + ax * 3.2 * CAM.lead, CAM.sx, CAM.zoom * 0.6); CAM.tz = lerp(pz + az * 2.4 * CAM.lead, CAM.sz, CAM.zoom * 0.6);
+  const k = 1 - Math.exp(-dt * 7);
+  CAM.x += (CAM.tx - CAM.x) * k; CAM.z += (CAM.tz - CAM.z) * k;
+  CAM.kx *= Math.exp(-dt * 18); CAM.kz *= Math.exp(-dt * 18);
+  CAM.trauma = Math.max(0, CAM.trauma - dt * 1.5);
+  const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
+  const sx = s * 0.9 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sz = s * 0.9 * (Math.cos(t * 1.7) + Math.sin(t * 3.7) * 0.5);
+  const x = clamp(CAM.x, -ARENA + 8, ARENA - 8) + CAM.kx + sx, z = clamp(CAM.z, -ARENA + 4, ARENA - 6) + CAM.kz + sz;
+  const zk = 1 - CAM.zoom * 0.38; cam.position.set(x, CAM.h * zk, z + CAM.back * zk); cam.lookAt(x, 0.6 * CAM.zoom, z - 1.2);
+  cam.rotation.z += s * 0.02 * Math.sin(t * 2.3);
+}

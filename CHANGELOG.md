@@ -1,5 +1,20 @@
 # Major Invasion Changelog
 
+## 0.13.0 (Dec 12, 2026) Rebuild
+Jacob: "major invasion needs a rework, it's too bloated for how not good it is." Kept: top-down only (Helldivers 1). Fresh, small codebase.
+- Cut: the side-scroller, isometric prototype, classic street shooter, style frame and vehicle mode (`drive/`), plus every asset only they used (history keeps them). Old `top.html` links forward to the game.
+- Code: `index.html` (30 KB) plus seven modules in `src/` (about 125 KB in all) instead of one 119 KB file and four other games' worth of pages. No more Rapier, recast or three.quarks: steering plus a 1 m flow field, our own batched particles.
+- Hero: the Meshy resistance rifleman, so hero and invaders share one look; a rifle seated on the right-hand bone (Dead Man's Hand's attach method, oriented from the shooting pose). Dossier card with a portrait rendered from the model.
+- Feel: instant hitscan shots with tracers, spread bloom, camera kick, brass, lingering gunsmoke, ricochets on cover and dust on misses; hit-stop on every kill; roll with brief invulnerability; reload drops the mag; sidearm never runs dry; floating twin sticks with a 24 degree auto-aim cone on touch, a mouse magnet on desktop.
+- Enemies, each with a tell before it hurts you (Into the Breach, XCOM 2, Enter the Gungeon): walker and runner lunge rings, alien trooper aim lasers then a dodgeable 3-round burst, stalker leap lines, drone charge glow, Marauder plasma rings, charge lanes and a roar that calls a horde.
+- Waves: pods from just off screen up to an alive cap, the Left 4 Dead Director idea of easing off while you're hurt, a short relax between waves; four waves, the Marauder, then hold the LZ for the dropship. You drop in by pod and get two reinforcements.
+- Destruction the XCOM 2 way (pre-made states, no runtime fracture): sandbags and concrete barriers go intact, damaged, rubble and the cover drops full to half to none (the nav grid follows); street cars blow up into burnt shells and chain into each other; lamps topple and go dark; hydrants burst and spray; ground-floor storefronts blow open to show the room behind.
+- Shot cam: slow motion, a punch-in and a cold grade on multi-kills, airstrike hits and the boss kill.
+- Look: one light stack on every device (Dead Man's Hand's recipe): AgX tone mapping, exponential fog, a sodium-amber key, cold blue fill, alien green for every alien threat. Lighter cast with a rim; mid-dark world.
+- HUD: field dossier plates in Big Shoulders Stencil and IBM Plex Sans Condensed, Title Case, minimal words; themed reticle sticks and action plates on touch. Motion setting (Full or Reduced shake and shot cam).
+- Phones and tablets load lighter Meshy characters (about 6k triangles) and 512 px cars.
+- Size: about 22 MB to download on an iPad (was 37 MB); see the performance table in the Projects doc.
+
 ## 0.12.0 (Dec 12, 2026) Night Look
 - Lighting: a cooler moon with a lifted fill, warm sodium pools under the street lamps, fires that cast flickering light on the street, and soft contact shadows under every wreck and barrier
 - Street grime in the shaders: cracked asphalt patches, oily wear and wet puddles that catch the lamps, all placed in world space so nothing visibly tiles; worn, broken lane paint; grimy sidewalks and plaza
