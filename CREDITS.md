@@ -36,3 +36,4 @@
 - Scorch decal: Kenney Particle Pack, CC0.
 - Barrier crunch: BluezoneCorp, Stone Impact (Sonniss GDC bundle). Fracturing: three.js ConvexObjectBreaker (MIT).
 - Explosion flipbook: simulated and rendered in Blender (Mantaflow fire and smoke, Cycles) for this game.
+- Dec 12 (0.10.0): tanks "Mammoth Tank Mk II" by GoobNoob and "Stealth Tank" by artmanbox (Sketchfab, CC BY 4.0); pickups and supply crate from Quaternius Sci-Fi Essentials (CC0); pistol: Pole Position, Desert Eagle .44 (Sonniss GDC bundle).

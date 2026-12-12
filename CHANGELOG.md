@@ -1,5 +1,13 @@
 # Major Invasion Changelog
 
+## 0.10.0 (Dec 12, 2026) Swarms And Landmarks
+- Sidearm (Helldivers style): when the rifle and spare mags run dry the pistol comes out, slower but never empty, so you can always fight back; any ammo pickup or resupply puts the rifle back
+- Swarms: bigger waves (13 to 31 enemies), zombies arrive in hordes of four, up to 20 at once (13 on phones and tablets), faster spawns, and the last few stop hanging back and come for you
+- New enemy, the Stalker: a fast skittering insectoid that weaves in and pounces (from wave 2)
+- Landmarks from the library: a crashed alien ship, a downed walker and two burnt-out tanks, each still burning, plus craters across the field
+- Real pickups: ammo crate, medkit and grenade models (Quaternius, CC0) instead of glowing orbs; the resupply drop is a tarp-covered supply crate
+- Pistol sound: Desert Eagle (Pole Position, Sonniss)
+
 ## 0.9.4 (Dec 12, 2026)
 - Enemies use the gaps: when cover is blown away, the pathfinding map rebuilds (about 30 ms) so zombies and aliens charge straight through instead of walking around barriers that are gone
 
