@@ -75,7 +75,7 @@ export const V = () => new THREE.Vector3();
 export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
 
 // ---------- camera feel: follow with aim lead, trauma shake, recoil kick, hit-stop ----------
-export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 20.5, back: 12.5, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
+export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 17.5, back: 10.8, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
 // Shot cam (the action cousin of Dead Man's Hand's Dead Eye): slow motion, a punch-in on the spot and a short grade shift
 export function shotCam(x, z, dur = 0.7) { if (CAM.motion < 0.5) return hitStop(0.06); CAM.shot = Math.max(CAM.shot, dur); CAM.sx = x; CAM.sz = z; document.documentElement.classList.add('shot') }
 export const timeScale = () => CAM.shot > 0 ? 0.3 : 1;
@@ -85,7 +85,9 @@ export const kick = (dx, dz) => { CAM.kx += dx * CAM.motion; CAM.kz += dz * CAM.
 export function stepCam(dt, px, pz, ax, az) {
   if (CAM.shot > 0) { CAM.shot -= dt; if (CAM.shot <= 0) document.documentElement.classList.remove('shot') }
   CAM.zoom += ((CAM.shot > 0 ? 1 : 0) - CAM.zoom) * (1 - Math.exp(-dt * 9));
-  CAM.tx = lerp(px + ax * 3.2 * CAM.lead, CAM.sx, CAM.zoom * 0.6); CAM.tz = lerp(pz + az * 2.4 * CAM.lead, CAM.sz, CAM.zoom * 0.6);
+  // shot cam leans toward the event but never further than keeps the hero comfortably in frame (0.14.0)
+  const sd = Math.hypot(CAM.sx - px, CAM.sz - pz), lean = CAM.zoom * Math.min(0.5, 6 / Math.max(6, sd));
+  CAM.tx = lerp(px + ax * 3.2 * CAM.lead, CAM.sx, lean); CAM.tz = lerp(pz + az * 2.4 * CAM.lead, CAM.sz, lean);
   const k = 1 - Math.exp(-dt * 7);
   CAM.x += (CAM.tx - CAM.x) * k; CAM.z += (CAM.tz - CAM.z) * k;
   CAM.kx *= Math.exp(-dt * 18); CAM.kz *= Math.exp(-dt * 18);
@@ -93,6 +95,6 @@ export function stepCam(dt, px, pz, ax, az) {
   const s = CAM.trauma * CAM.trauma, t = CLOCK.t * 31;
   const sx = s * 0.9 * (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5), sz = s * 0.9 * (Math.cos(t * 1.7) + Math.sin(t * 3.7) * 0.5);
   const x = clamp(CAM.x, -ARENA + 8, ARENA - 8) + CAM.kx + sx, z = clamp(CAM.z, -ARENA + 4, ARENA - 6) + CAM.kz + sz;
-  const zk = 1 - CAM.zoom * 0.38; cam.position.set(x, CAM.h * zk, z + CAM.back * zk); cam.lookAt(x, 0.6 * CAM.zoom, z - 1.2);
+  const zk = 1 - CAM.zoom * 0.22; cam.position.set(x, CAM.h * zk, z + CAM.back * zk); cam.lookAt(x, 0.6 * CAM.zoom, z - 1.2);
   cam.rotation.z += s * 0.02 * Math.sin(t * 2.3);
 }

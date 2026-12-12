@@ -4,11 +4,12 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { loadSfx, snd, music, unlock } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos } from './actors.js';
+import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
-export const VERSION = '0.13.1';
+export const VERSION = '0.14.0';
 export const CHANGES = [
+  ['0.14.0 Street Level', 'Movement fixed: animations no longer slide and snap back, legs follow your movement while the chest aims, feet match your speed', 'A real rifle-ready stance, rifle held in both hands', 'The giant white light is gone (a runaway explosion light)', 'New street: Meshy street lights, parked cars in real colours, benches, bus stops, bins, cones, raised planters, an asphalt car park and a concrete checkpoint', 'Smoother explosions, cleaner roads, closer camera, the airstrike jet no longer fills the screen, harder-hitting drop-in'],
   ['0.13.1 Smooth And Clean', 'Every street prop and enemy rebuilt light for a top-down camera: about a quarter of the triangles', 'Gun light no longer strobes or bleaches the street: one steady muzzle glow while firing', 'Same shadows on every device, every enemy animates every frame, no blurry resolution drop', 'Cover posts are clean concrete barriers; burnt cars settle as blackened shells'],
   ['0.13.0 Rebuild', 'One lean top-down game: the side-scroller, isometric test, street shooter and vehicle mode are gone',
     'You play the Meshy resistance rifleman, the same look as the invaders, rifle seated on the hand',
@@ -97,7 +98,7 @@ function stepStrats(dt) {
   for (const k in G.strat) G.strat[k] = Math.max(0, G.strat[k] - dt);
   for (const b of BEAC) { b.t += dt; const blink = (Math.sin(b.t * 14) > 0 ? 1 : 0.5); const c = b.kind === 'air' ? [1, 0.3, 0.2] : [0.35, 0.7, 1];
     FX.lasers.add({ A: [b.x, 0, b.z], B: [b.x, 14, b.z], life: 0.034, w: 0.3, c, a: 0.55 * blink }); FX.glow.add({ x: b.x, y: 0.3, z: b.z, life: 0.034, s0: 1.8, c, a0: 0.8 * blink, a1: 0.8 }) }
-  for (let i = JET.length - 1; i >= 0; i--) { const j = JET[i]; j.t += dt; j.x += j.dx * 48 * dt; j.z += j.dz * 48 * dt; j.m.position.set(j.x, 14, j.z); if (j.t > 2) { S.remove(j.m); JET.splice(i, 1) } }
+  for (let i = JET.length - 1; i >= 0; i--) { const j = JET[i]; j.t += dt; j.x += j.dx * 60 * dt; j.z += j.dz * 60 * dt; j.m.position.set(j.x, 6.5, j.z); if (j.t > 2) { S.remove(j.m); JET.splice(i, 1) } }
   for (let i = DROPS.length - 1; i >= 0; i--) { const d = DROPS[i];
     if (!d.landed) { d.y += d.v * dt; FX.lines.add({ A: [d.x, d.y + 6, d.z], B: [d.x, d.y + 1, d.z], life: 0.05, w: 0.4, c: [0.6, 0.75, 1] }); ring(d.x, d.z, 1.6, 1);
       if (d.y <= 0) { d.y = 0; d.landed = true; explosion(d.x, d.z, 0.5, { loud: false, debris: false }); snd('crumble', { vol: 0.7 }); shake(0.3); blast(d.x, d.z, 1.6, 300); BEAC.splice(BEAC.indexOf(d.b), 1) } d.m.position.set(d.x, d.y, d.z) }
@@ -243,11 +244,13 @@ function tick(rdt, doDraw = true) {
   if (G.state === 'play') {
     readInput();
     if (G.drop > 0) { G.drop -= rdt; P.c.root.position.y = Math.max(0, G.drop / 0.5 * 20); FX.lines.add({ A: [P.x, P.c.root.position.y + 8, P.z], B: [P.x, P.c.root.position.y + 1, P.z], life: 0.05, w: 0.5, c: [0.6, 0.85, 1] });
-      if (G.drop <= 0) { P.c.root.position.y = 0; explosion(P.x, P.z, 0.45, { loud: false, debris: false }); blast(P.x, P.z, 3, 200); shake(0.4); snd('crumble', { vol: 0.6 }) } }
+      if (G.drop <= 0) { P.c.root.position.y = 0; explosion(P.x, P.z, 0.75, { loud: true, debris: true }); blast(P.x, P.z, 3.5, 200); shake(0.8);
+        for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; FX.puff.add({ x: P.x + Math.cos(a) * 0.8, y: 0.3, z: P.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 9, vy: 0.4, vz: Math.sin(a) * 9, life: 1.1, s0: 1, s1: 2.6, c: [0.55, 0.52, 0.5], a0: 0.5, a1: 0, drag: 3.5 }) }
+        snd('crumble', { vol: 0.8 }) } }
     else stepPlayer(sdt, IN);
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
-    if (P.c.mx) P.c.mx.update(sdt);
+    if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
     if (++hudN % 4 === 0) hud(); arrows();
   } else if (P.c && P.c.mx) P.c.mx.update(sdt);
   stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt);

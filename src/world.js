@@ -85,12 +85,12 @@ const NOISE = (() => { const N = 256, P = 16, d = new Uint8Array(N * N * 4), L =
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t })();
 const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*0.0625).r;}`;
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
-function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45 } = {}) {
+function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat gD=gf(vGW.xz*0.09),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0);' + (cracks ? 'diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(tCr,vGW.xz*0.12).rgb,smoothstep(0.55,0.75,gC)*0.85);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wet ? 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.5,0.56,0.68),smoothstep(0.62,0.7,gW));' : ''))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.08,smoothstep(0.62,0.7,gW));' : '')) };
+      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*0.21),tB2=texture2D(map,vGW.xz*0.053+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wet ? 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.86,0.9,0.98),smoothstep(0.66,0.78,gW));' : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.16,smoothstep(0.66,0.78,gW));' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
 // merge every static mesh per material, chunked so frustum culling still helps
@@ -163,7 +163,7 @@ const WHITE = new THREE.Color(1, 1, 1), DAMAGED = new THREE.Color(0.62, 0.6, 0.5
 const CONC = new THREE.Color(0x6a6660), SANDC = new THREE.Color(0x5a503c), METAL = new THREE.Color(0x3a3c40), GLASS = new THREE.Color(0x7d8a92);
 function burst(x, z, n, col, size, power = 1, y = 0.6) {
   for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6) * power;
-    FX.chunks.add({ x: x + rnd(-0.5, 0.5), y: rnd(y * 0.5, y * 1.3), z: z + rnd(-0.5, 0.5), vx: Math.cos(a) * sp, vy: rnd(3, 7) * power, vz: Math.sin(a) * sp, s: [rnd(0.4, 0.9) * size, rnd(0.3, 0.7) * size, rnd(0.4, 0.9) * size], col, life: rnd(4, 6) }) }
+    FX.chunks.add({ x: x + rnd(-0.5, 0.5), y: rnd(y * 0.5, y * 1.3), z: z + rnd(-0.5, 0.5), vx: Math.cos(a) * sp, vy: rnd(3, 7) * power, vz: Math.sin(a) * sp, s: [rnd(0.25, 0.6) * size, rnd(0.2, 0.45) * size, rnd(0.25, 0.6) * size], col, life: rnd(3, 4.5) }) }
 }
 function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n; i++) FX.puff.add({ x: x + rnd(-1, 1) * s, y: 0.5, z: z + rnd(-0.6, 0.6) * s, vy: rnd(0.4, 1.2), vx: rnd(-1, 1), vz: rnd(-1, 1), life: rnd(1.2, 2), s0: s, s1: s * 2.8, c: col, a0: 0.7, a1: 0, drag: 1.5, fade: 0.1 }) }
 // one damage entry point for every destructible; big = from a blast
@@ -218,10 +218,14 @@ export async function buildLevel() {
   // every level prop comes from assets/lo: decimated for the top-down camera (0.13.1), one set for all devices
   const O = n => 'assets/lo/' + n + '.glb', X = O;
   const K = {};
-  const KN = { apt: 'env_modular_urban_apartments_facade', fac: 'env_modular_factory_facade', lamp: 'env_street_lamp_01', bar: 'env_concrete_road_barrier_02', trash: 'env_metal_trash_can', stove: 'env_barrel_stove', ubox: 'env_utility_box_01', car1: 'car_kiri86', car2: 'car_urban' };
+  const KN = { apt: 'env_modular_urban_apartments_facade', fac: 'env_modular_factory_facade', bar: 'env_concrete_road_barrier_02', trash: 'env_metal_trash_can', stove: 'env_barrel_stove', ubox: 'env_utility_box_01' };
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
     ...[['tank1', 'tank1'], ['tank2', 'tank2'], ['wreck', 'wreck'], ['crate', 'crate_tarp_large']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
-    opt(O('barrier_jersey')).then(g => K.sand = g), opt(O('hydrant')).then(g => K.hyd = g)]);
+    opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
+    // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
+    ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
+    ...['sedan', 'hatch', 'suv', 'wagon', 'pickup'].flatMap(n => [load('assets/kit/car_' + n + '.glb').then(g => K['car_' + n] = g), load('assets/kit/car_' + n + '_far.glb').then(g => K['far_' + n] = g)])]);
+  K.lamp = K.streetlight;
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
   const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true);
@@ -230,8 +234,9 @@ export async function buildLevel() {
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);`) };
   gm.customProgramCacheKey = () => 'ground'; if (gm.normalMap) gm.normalMap.repeat.set(40, 40);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.dyn = true; ground.renderOrder = 2; S.add(ground); // drawn after the roads and walks on top of it, so the depth test skips the hidden ground (overdraw)
-  const roadM = PBR('Asphalt031', [3, 24], { rough: 0.6, col: 0x8a8c90 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road' });
-  for (const rot of [0, Math.PI / 2]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 120), roadM); r.rotation.set(-Math.PI / 2, 0, rot); r.position.y = 0.012; r.receiveShadow = true; STATIC.add(r) }
+  const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
+  // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
+  for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
   roadM.polygonOffset = true; roadM.polygonOffsetFactor = -1;
   const lineM = new THREE.MeshStandardMaterial({ color: 0x67635a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
   for (let i = -56; i < 56; i += 6) for (const [x, z, r] of [[i, 0, 0], [0, i, Math.PI / 2]]) { if (Math.abs(i) < SW + 1) continue; const l = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.16), lineM); l.rotation.set(-Math.PI / 2, 0, r); l.position.set(x, 0.02, z); STATIC.add(l) }
@@ -243,6 +248,10 @@ export async function buildLevel() {
       const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + (SW - RW) / 2)); else m.position.set(sx * (RW + (SW - RW) / 2), 0.07, sz * (RW + L / 2)); STATIC.add(m);
       const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.28, 0.2, along === 'x' ? 0.28 : L), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.1, sz * (RW + 0.14)); else c.position.set(sx * (RW + 0.14), 0.1, sz * (RW + L / 2)); STATIC.add(c) } }
 
+  // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
+  { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;
+    const lotC = PBR('Concrete046', [1, 1], { rough: 0.9, col: 0x8a857c }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.35 }); lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1;
+    for (const [m, x, z] of [[lotA, -(SW + E) / 2, (SW + E) / 2], [lotC, (SW + E) / 2, -(SW + E) / 2]]) { const L = new THREE.Mesh(new THREE.PlaneGeometry(E - SW, E - SW), m); L.rotation.x = -Math.PI / 2; L.position.set(x, 0.02, z); L.receiveShadow = true; STATIC.add(L) } }
   // city frame: modular facades just outside the north, west and east edges (lit windows here and there)
   W.fronts = [];
   if (K.apt && K.fac) { const lit = [new THREE.MeshBasicMaterial({ color: 0xd99a58 }), new THREE.MeshBasicMaterial({ color: 0x7fa8d8 })]; const fillM = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 1 }), roofM = PBR('Concrete046', [8, 8], { col: 0x8a857e, rough: 0.95 });
@@ -273,29 +282,35 @@ export async function buildLevel() {
 
   // lamps along both streets: model, a warm head glow and a pool of light on the ground
   const pools = []; W.lampHeads = []; const LP = [];
-  for (const x of [-32, -20, 20, 32]) for (const z of [-SW + 0.6, SW - 0.6]) LP.push([x, z, z > 0 ? Math.PI : 0]);
-  for (const z of [-32, -20, 20, 32]) for (const x of [-SW + 0.6, SW - 0.6]) LP.push([x, z, x > 0 ? -Math.PI / 2 : Math.PI / 2]);
+  // Meshy street light (6.6 m, twin arms reaching over the road), by the kerb
+  for (const x of [-32, -20, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, Math.PI / 2]);
+  for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, 0]);
   W.lampK = kit(K.lamp, LP.length, true); const lb = W.lampK.box;
-  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.18, z), q, new THREE.Vector3(1, 1, 1)));
-    const hx0 = (lb.min.x + lb.max.x) / 2, hz0 = (lb.min.z + lb.max.z) / 2, hx = x + hx0 * Math.cos(ry) + hz0 * Math.sin(ry), hz = z - hx0 * Math.sin(ry) + hz0 * Math.cos(ry), top = lb.max.y + 0.18;
-    pools.push([hx, hz]); W.lampHeads.push(hx, top - 0.35, hz); lamp(i, x, z, ry, hx, hz, top) });
+  LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
+    const hx = x, hz = z, top = lb.max.y;
+    pools.push([hx, hz]); W.lampHeads.push(hx, top - 0.5, hz); lamp(i, x, z, ry, hx, hz, top) });
   // hydrants on the corners
-  if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 0.85 / (hb.max.y - hb.min.y);
+  if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
     HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + 0.14, z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
   // the rooms behind storefronts (shown when one is blown open): one instanced draw
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
-  const carKits = [K.car1, K.car2, K.car1];
-  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); let b = new THREE.Box3().setFromObject(o);
+  const CARS = ['sedan', 'hatch', 'suv', 'wagon', 'pickup'], PAINT = [0x6e1a17, 0x1d2a3e, 0x8c8f93, 0x1a1b1d, 0xb8b4aa, 0x2f3b2c, 0x7a5a24, 0x40464e];
+  const carKits = CARS.map(n => K['car_' + n]), farKits = CARS.map(n => K['far_' + n]); let paintN = 0;
+  // white Meshy bodies take a paint colour: bright, low-saturation texels are tinted (glass, lights, tyres keep theirs)
+  const paint = (o, hex) => { const pc = new THREE.Color(hex); o.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); m.material.normalMap = null;
+    m.material.onBeforeCompile = sh => { sh.uniforms.paintC = { value: pc }; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 paintC;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float k=smoothstep(0.32,0.6,mx)*(1.0-smoothstep(0.06,0.16,mx-mn));diffuseColor.rgb=mix(c,paintC*(0.55+mx*0.6)*diffuse,k);}') };
+    m.material.customProgramCacheKey = () => 'paint' }) };
+  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); paint(o, PAINT[paintN++ % PAINT.length]); let b = new THREE.Box3().setFromObject(o);
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.rotation.y = Math.PI / 2; o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o) }
-    o.scale.setScalar(4.4 / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    o.scale.setScalar(4.6 / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
     const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.2); W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
     const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true };
     c.box = addBox(x, z, 2.25, 1.0, ry, 1.45, live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
-  [[-3.5, -14, 1.5], [3, 15, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4, -27, 1.62], [-3.6, 25, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % 3], x, z, ry, true));
+  [[-3.5, -14, 1.5], [3, 15, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4, -27, 1.62], [-3.6, 25, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % carKits.length], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const zr of [17, 30]) for (let i = 0; i < 6; i++) { const x = -14 - i * 4.2; const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5), bayM); l.rotation.x = -Math.PI / 2; l.position.set(x + 2.1, 0.02, zr); STATIC.add(l);
-    if ((i * 7 + zr) % 3 !== 0) carAt(carKits[(i + zr) % 3], x, zr, Math.PI / 2 + rnd(-0.12, 0.12), false, (i + zr) % 4 === 0) }
+    if ((i * 7 + zr) % 3 !== 0) carAt(farKits[(i + zr) % farKits.length], x, zr, Math.PI / 2 + rnd(-0.12, 0.12), false, (i + zr) % 4 === 0) }
 
   // concrete barrier lines (instanced, breakable in blasts)
   { let mesh = null; K.bar.scene.updateMatrixWorld(true); K.bar.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o });
@@ -328,15 +343,23 @@ export async function buildLevel() {
   // SE: plaza with planters and a second wreck
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), PBR('PavingStones142', [22, 22], { rough: 0.85, col: 0xb0aaa0 })); grime(plaza.material, { wet: true, key: 'plaza', dirt: 0.5 });
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(25, 0.03, 25); plaza.material.polygonOffset = true; plaza.material.polygonOffsetFactor = -1; STATIC.add(plaza);
-  const grass = PBR('Grass004', [2, 2], { rough: 1, col: 0x9aa888 });
-  for (const [x, z, w, d] of [[16, 16, 6, 6], [34, 16, 6, 6], [16, 34, 6, 6], [34, 34, 6, 6]]) { const gm2 = new THREE.Mesh(new THREE.PlaneGeometry(w, d), grass); gm2.rotation.x = -Math.PI / 2; gm2.position.set(x, 0.05, z); STATIC.add(gm2);
-    ruin(x - w / 2, z - d / 2, x + w / 2, z - d / 2, 0.5, 0.7, 0); ruin(x - w / 2, z + d / 2, x + w / 2, z + d / 2, 0.5, 0.7, 0.5) }
-  grass.polygonOffset = true; grass.polygonOffsetFactor = -2;
+  // raised concrete planters (0.45 m kerbs, soil and overgrown grass) with benches facing out: a real plaza at human scale
+  const grass = PBR('Grass004', [1.5, 1.5], { rough: 1, col: 0x6f7a5c }), planterM = PBR('Concrete046', [1, 1], { col: 0xa39d94, rough: 0.9 });
+  for (const [x, z, w, d] of [[17, 17, 5, 5], [33, 17, 5, 5], [17, 33, 5, 5], [33, 33, 5, 5]]) {
+    const gm2 = new THREE.Mesh(new THREE.PlaneGeometry(w, d), grass); gm2.rotation.x = -Math.PI / 2; gm2.position.set(x, 0.4, z); STATIC.add(gm2);
+    for (const [ox, oz, lx, lz] of [[0, -d / 2, w + 0.3, 0.3], [0, d / 2, w + 0.3, 0.3], [-w / 2, 0, 0.3, d], [w / 2, 0, 0.3, d]]) { const k = new THREE.Mesh(new THREE.BoxGeometry(lx, 0.45, lz), planterM); k.position.set(x + ox, 0.225, z + oz); prep(k, true); STATIC.add(k) }
+    addBox(x, z, w / 2 + 0.15, d / 2 + 0.15, 0, 0.45);
+    if (K.bench) for (const [bx, bz, br] of [[x - w / 2 - 0.9, z, Math.PI], [x + w / 2 + 0.9, z, 0]]) boxOf(place(K.bench, bx, 0, bz, br)) }
+  // street furniture from the kit: a bus stop on Hollis, bins by the lamps, cones and barrels at the checkpoint
+  if (K.busshelter) { for (const [x, z, r] of [[-26, RW + 1.6, Math.PI / 2], [26, -RW - 1.6, -Math.PI / 2]]) boxOf(place(K.busshelter, x, 0, z, r)) }
+  if (K.trashbin) for (const [x, z] of [[-18.5, RW + 1.2], [21.5, -RW - 1.2], [RW + 1.2, -18.5], [-RW - 1.2, 21.5], [RW + 1.2, 33.5]]) boxOf(place(K.trashbin, x, 0, z, rnd(0, 6)));
+  if (K.cone) for (const [x, z] of [[11, -21.2], [12.5, -21.4], [14, -21.1], [-11.5, 21.3], [-13, 21.1], [3.6, -20], [-3.4, 20.2]]) place(K.cone, x, 0, z, rnd(0, 6));
+  if (K.barrel) for (const [x, z] of [[18.5, -24.5], [19.3, -25.4], [21, -19.5], [-21.5, 19], [-20.6, 19.9]]) boxOf(place(K.barrel, x, 0, z, rnd(0, 6)));
   if (K.tank2) landmark(K.tank2, 25, 25, 2.5, 7);
   stove(30, 19);
   // cover posts: Poly Haven Jersey barriers (the Meshy sandbag pile read as a wrecked car from above)
   if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-36, 32, 1.6], [-6, -18, 0.1], [6, 18, 3.1]];
-    W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; const b = W.sand.kit.box, sc = 2.6 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; const b = W.sand.kit.box, sc = 3.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
     for (const [x, z, r] of SP) { const y0 = -b.min.y * sc; const p = sandbag(K, x, z, r, sc, y0); W.sand.kit.set(p.i, _m4.compose(new THREE.Vector3(x, y0, z), new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), r), new THREE.Vector3(sc, sc, sc))); W.sand.kit.color(p.i, WHITE) } }
   // manholes, oil stains, rubble
   { const mh = new THREE.MeshStandardMaterial({ map: tex('ManholeCover001_c', [1, 1], true), roughness: 0.5, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: -3 });

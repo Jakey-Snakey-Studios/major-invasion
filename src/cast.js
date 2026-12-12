@@ -2,7 +2,7 @@
 import { THREE, load, opt, TOUCH, clamp } from './core.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 
-export const TPL = {};
+export const TPL = {}; window.__TPL = TPL;
 // clip aliases per model family -> idle, walk, run, attack, hit, die, shoot, roar, throw
 const ALIAS = {
   'Zombie Scream': 'attack', 'Hit Reaction': 'hit', 'Gunshot Reaction': 'hit', 'Shot and Fall Forward': 'die', 'Shot and Fall Backward': 'die',
@@ -39,6 +39,21 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
   const probe = SU.clone(scene); const mx = new THREE.AnimationMixer(probe); const first = clips.idle || clips.walk || clips.run || g.animations[0];
   if (first) { mx.clipAction(first).play(); mx.update(0.01) } probe.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(probe, true); const k = h / Math.max(0.001, b.max.y - b.min.y);
+  // in-place clips: measure each clip's stride (metres per second at this height) from the root bone's travel, then strip
+  // the root's horizontal travel so the game alone moves the character (0.14.0: the hero slid 1.4 m and snapped back)
+  let rootB = null; probe.traverse(o => { if (!rootB && o.isBone) rootB = o });
+  if (rootB) { mx.stopAllAction(); const pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    for (const c of g.animations) { const tr = c.tracks.find(t => t.name === rootB.name + '.position'); if (!tr) continue;
+      const a = mx.clipAction(c); a.reset().play(); mx.setTime(0); probe.updateMatrixWorld(true); rootB.getWorldPosition(pa);
+      mx.setTime(Math.max(0, c.duration - 1e-3)); probe.updateMatrixWorld(true); rootB.getWorldPosition(pb); a.stop();
+      c.userData = c.userData || {}; c.userData.speed = Math.hypot(pb.x - pa.x, pb.z - pa.z) * k / Math.max(0.05, c.duration);
+      const v = tr.values, x0 = v[0], z0 = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0 } }
+    // in-place walk and run clips: estimate the stride from how far a foot sweeps along the body per half cycle
+    let foot = null; probe.traverse(o => { if (!foot && o.isBone && /left.?foot$/i.test(o.name)) foot = o });
+    if (foot) for (const c of g.animations) { if (c.userData && c.userData.speed > 0.2) continue; if (!/walk|run|prowl/i.test(c.name)) continue;
+      const a = mx.clipAction(c); a.reset().play(); let lo = 1e9, hi = -1e9; const fp = new THREE.Vector3(), rp = new THREE.Vector3();
+      for (let i = 0; i <= 24; i++) { mx.setTime(c.duration * i / 24); probe.updateMatrixWorld(true); foot.getWorldPosition(fp); rootB.getWorldPosition(rp); const d = fp.z - rp.z, e = fp.x - rp.x, f = Math.abs(d) > Math.abs(e) ? d : e; lo = Math.min(lo, f); hi = Math.max(hi, f) }
+      a.stop(); c.userData = c.userData || {}; c.userData.speed = (hi - lo) * k / Math.max(0.05, c.duration / 2) } }
   const t = TPL[key] = { scene, clips, k, y: -b.min.y * k, h }; return t;
 }
 // a live character from a template
@@ -56,5 +71,7 @@ export function play(c, name, { fade = 0.15, once = false, ts = 1 } = {}) {
   a.reset(); a.setEffectiveTimeScale(ts); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.enabled = true; a.setEffectiveWeight(1);
   if (c.cur && c.cur !== a) a.crossFadeFrom(c.cur, fade, false); a.play(); c.cur = a; return true;
 }
+// time scale that matches a looping clip's stride to the actual ground speed (no foot sliding)
+export function strideTs(c, name, speed, lo = 0.35, hi = 2.7) { const a = c.acts[name]; const cs = a && a.getClip().userData && a.getClip().userData.speed; return cs > 0.2 ? clamp(speed / cs, lo, hi) : 1 }
 export const clipLen = (c, n) => c.acts[n] ? c.acts[n].getClip().duration : 1;
 export function bone(c, re) { let h = null; c.m.traverse(o => { if (!h && o.isBone && re.test(o.name)) h = o }); return h }

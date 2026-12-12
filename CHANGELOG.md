@@ -1,5 +1,20 @@
 # Major Invasion Changelog
 
+## 0.14.0 (Dec 12, 2026) Street Level
+Jacob's Visual Editor notes on 0.13.1 (Rebuild Review 1): "movements are broken" (twice), "whatever this light is it needs to go", greenish shading on the hero, explosions "not bad, polish to look smoother", "weird road texture", "broken shadow and lamp post", "can we do better on terrain/scenery design? It all looks so disproportional and bland."
+- Movement: every clip is now in place. The root bone's horizontal travel is stripped at load (Run and Shoot moved the hero 1.4 m per cycle and the roll 3 m, so he slid and snapped back). Each walk or run clip's stride is measured at load (from root travel, or from how far a foot sweeps for in-place clips), and playback speed follows the real ground speed for the hero and every enemy, so feet don't slide.
+- Twin-stick body: the legs face the way you move (running backward when you aim behind you), and the chest turns to the aim across three spine bones after the animation.
+- A real rifle-ready idle: legs and hips breathe with Idle, the upper body holds the Run and Shoot aim pose the rifle is fitted to (two hands on the gun). The slowed walk-while-shooting stand-in is gone.
+- The white disc: an explosion light's fade was squared without clamping, so after it ended its brightness climbed again without limit (44,000 by mid-mission). Clamped; nothing blows out now.
+- Hero colour: the teal rim light that read as green is now a faint neutral rim.
+- Explosions: the fireball flipbook blends between frames; softer, darker, longer smoke; fewer and smaller debris chunks; a gentler glow.
+- Roads: one plane per street piece (the crossing was covered twice, which drew dark seams); asphalt sampled in world space at two scales so it doesn't visibly tile; cracks darken instead of pasting a second texture; finer wear; puddles are a soft sheen instead of dark stains.
+- Street kit (shared Meshy props from Crumple Zone, real-world size): street lights (6.6 m, the decimated lamp had lost its head), hydrants, Jersey barrier cover, benches, two bus stops, bins, cones and barrels at the checkpoint, and parked cars (sedan, hatchback, SUV, wagon, pickup) painted in eight muted colours; the parking rows use the light versions.
+- Scenery: raised concrete planters with overgrown grass and benches in the plaza; the SW parking lot is asphalt and the NE checkpoint a concrete slab, so the four corners read differently.
+- Camera: about 15% closer, so people and props read at their real size; the shot cam leans toward the action but keeps the hero in frame.
+- Airstrike jet: smaller and low, crossing the frame fast instead of flying through the camera.
+- Drop-in: a real impact (blast, debris, a ring of dust, heavier shake).
+
 ## 0.13.1 (Dec 12, 2026) Smooth And Clean
 Jacob on 0.13.0: "big win on the gameplay, but a failure on graphics and framerate" (laptop: low framerate, choppy animations, broken cars and assets; lighting broken during gunfire). Then: 60 fps on iPad and phones is the target, the laptop is gravy; one shadow quality across the whole game.
 - Triangles: every level prop decimated for the top-down camera (`assets/lo/`): street lamps 13.9k to 0.9k, concrete barriers 10.7k to 0.5k, cars about 18k to 4k (number plates, badges and interiors removed), facade kits down by about 60%, tanks, crates, hydrants, trash cans and stoves cut to match. Enemies 5.5k to 11k down to about 3.2k (Marauder 6k), stalker 13k to 4.5k, dropship 90k to 8k, jet 16.6k to 4k.

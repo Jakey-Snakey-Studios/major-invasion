@@ -1,13 +1,13 @@
 // The player (Meshy resistance rifleman with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
 import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
-import { TPL, template, rig, play, clipLen, bone } from './cast.js';
+import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
 import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
 import { snd } from './audio.js';
 
 // ---------- load the cast ----------
-const RIM = { hero: [0.12, 0.3, 0.36], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
+const RIM = { hero: [0.1, 0.1, 0.12], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
 export async function loadCast() {
   await Promise.all([
     template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95 }),
@@ -21,7 +21,7 @@ export async function loadCast() {
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     ...[['mag', 'ammo', 0.75], ['health', 'healthpack', 0.8], ['frag', 'grenade', 0.5], ['crate', 'crate_tarp_large', 1.6]].map(([k, n, sz]) => opt((n === 'ammo' ? 'assets/lo/' : 'assets/x/') + n + '.glb').then(g => { if (g) { if (k === 'crate') g.scene.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); PK[k] = fit(g.scene, sz) } })),
-    opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 9, true) }),
+    opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
     opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
 }
 let RIFLE = null; const PK = {}, CRAFT = {};
@@ -59,9 +59,25 @@ function attachGun(c) {
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
-export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'idle'); return P }
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); aimIdle(P.c); play(P.c, 'Aim Idle'); P.c.spine = ['Spine', 'Spine01', 'Spine02'].map(n => bone(P.c, new RegExp('^' + n + '$'))).filter(Boolean); return P }
+// a real rifle-ready idle: legs and hips breathe with the Idle clip, the upper body holds the Run and Shoot aim pose
+// (the pose the rifle is fitted to), so the gun is two-handed and nothing walks in place
+const UPPER = /Spine|neck|Head|Shoulder|Arm|ForeArm|Hand/;
+function aimIdle(c) {
+  const idle = c.acts.Idle || c.acts.idle, aim = c.acts['Run and Shoot']; if (!idle || !aim) return;
+  const ic = idle.getClip(), ac = aim.getClip(), tracks = [];
+  for (const tr of ic.tracks) { const bn = tr.name.split('.')[0]; if (UPPER.test(bn)) continue; tracks.push(tr) }
+  for (const tr of ac.tracks) { const bn = tr.name.split('.')[0]; if (!UPPER.test(bn) || !tr.name.endsWith('.quaternion')) continue;
+    const it = tr.createInterpolant(); const v = Array.from(it.evaluate(0.15)); tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, [0, ic.duration], v.concat(v))) }
+  const clip = new THREE.AnimationClip('Aim Idle', ic.duration, tracks); c.acts['Aim Idle'] = c.mx.clipAction(clip);
+}
+// twin-stick body: the legs run along the movement, the chest turns to the aim (split across three spine bones after the mixer)
+export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead) return;
+  const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(c.root.rotation.y, want), -1.5, 1.5); if (Math.abs(d) < 0.01) return;
+  const q = new THREE.Quaternion(), pq = new THREE.Quaternion(); for (const b of c.spine) { b.parent.getWorldQuaternion(pq); q.setFromAxisAngle(_Y, d / c.spine.length); const loc = pq.clone().invert().multiply(q).multiply(pq); b.quaternion.premultiply(loc); b.updateMatrixWorld(true) } }
+const _Y = new THREE.Vector3(0, 1, 0);
 export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 });
-  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); play(P.c, 'idle', { fade: 0 }) }
+  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); play(P.c, 'Aim Idle', { fade: 0 }) || play(P.c, 'idle', { fade: 0 }) }
 const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
 export function stepPlayer(dt, IN) {
   if (P.dead) return;
@@ -88,13 +104,17 @@ export function stepPlayer(dt, IN) {
   animPlayer(dt, ml);
 }
 function animPlayer(dt, ml) {
-  const c = P.c; c.root.position.set(P.x, 0, P.z); c.root.rotation.y = P.face;
-  if (P.roll > 0) { P.roll -= dt; if (play(c, 'Roll Behind Cover', { once: true, ts: 2.6, fade: 0.06 })) return }
-  const sp = Math.hypot(P.vx, P.vz);
+  const c = P.c; c.root.position.set(P.x, 0, P.z);
+  const sp = Math.hypot(P.vx, P.vz), aimY = P.face;
+  // body yaw: idle faces the aim; moving, the legs follow the movement (or run backward when the aim is behind it)
+  let bodyY = aimY, back = false;
+  if (sp > 0.8 && P.roll <= 0) { const mv = Math.atan2(P.vx, P.vz), rel = angDiff(mv, aimY); back = Math.abs(rel) > 1.9; bodyY = back ? mv + Math.PI : mv }
+  P.body = (P.body ?? bodyY) + clamp(angDiff(P.body ?? bodyY, bodyY), -14 * dt, 14 * dt); c.root.rotation.y = P.body;
+  if (P.roll > 0) { P.roll -= dt; c.root.rotation.y = Math.atan2(P.vx, P.vz); if (play(c, 'Roll Behind Cover', { once: true, ts: 2.6, fade: 0.06 })) return }
   if (P.hurtT > 0.25 && sp < 1) return;
-  if (sp > 0.8) { const rel = angDiff(P.face, Math.atan2(P.vx, P.vz)); const back = Math.abs(rel) > 2.0;
-    play(c, 'Run and Shoot', { fade: 0.14, ts: (back ? -1 : 1) * clamp(sp / 4.6, 0.7, 1.3) }) }
-  else if (P.reload > 0) play(c, 'Standing Reload', { fade: 0.15, ts: 2.2 }); else play(c, 'Walk Forward While Shooting', { fade: 0.18, ts: 0.12 }); // a shifting aim stance, rifle up
+  if (sp > 0.8) play(c, 'Run and Shoot', { fade: 0.12, ts: (back ? -1 : 1) * strideTs(c, 'Run and Shoot', sp, 0.5, 2.7) });
+  else if (P.reload > 0) play(c, 'Standing Reload', { fade: 0.15, ts: 2.2 });
+  else play(c, 'Aim Idle', { fade: 0.2 }) || play(c, 'idle', { fade: 0.2 });
 }
 const _m = new THREE.Vector3();
 export function muzzlePos() { if (P.c.tip) { P.c.tip.getWorldPosition(_m); return _m } return _m.set(P.x + P.ax * 0.8, 1.3, P.z + P.az * 0.8) }
@@ -237,6 +257,7 @@ export function stepEnemies(dt, sdt) {
     e.face += clamp(angDiff(e.face, fx), -9 * sdt, 9 * sdt);
     c.root.position.set(e.x, e.fly ? e.fly + Math.sin(e.t * 2 + e.wob) * 0.25 : 0, e.z); c.root.rotation.y = e.face;
     // every on-screen enemy animates every frame; only off-screen ones update at half rate
+    if (c.mx && c.cur && e.alive && e.state !== 'wind') { const cn = c.cur.getClip().name, a = c.cur; if (/^(Walk|Run|walk|run|Prowl)$/.test(cn) || cn === 'Run Fast') { const cs = a.getClip().userData && a.getClip().userData.speed; if (cs > 0.2) a.setEffectiveTimeScale(clamp(Math.hypot(e.vx, e.vz) / cs, 0.4, 2.4)) } }
     if (c.mx) { _sph.center.set(e.x, 1, e.z); const off = !FRU.intersectsSphere(_sph); if (!off || ((animN++ + (CLOCK.f | 0)) & 1)) c.mx.update(off ? sdt * 2 : sdt) }
   }
 }

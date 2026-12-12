@@ -4,10 +4,12 @@ import { THREE, S, cam, TOUCH, rnd, fxTex, glowTex, shake, hitStop, CLOCK } from
 import { snd } from './audio.js';
 
 // ---------- billboard sprite sheets ----------
-const SPRITE_VS = `attribute vec3 iPos;attribute vec4 iCol;attribute vec3 iSRF;varying vec2 vUv;varying vec4 vCol;uniform vec2 grid;
-void main(){vec4 c=viewMatrix*vec4(iPos,1.0);float s=iSRF.x,r=iSRF.y,f=floor(iSRF.z);vec2 p=position.xy*s;float cr=cos(r),sr=sin(r);c.xy+=vec2(p.x*cr-p.y*sr,p.x*sr+p.y*cr);
-gl_Position=projectionMatrix*c;vec2 cell=vec2(mod(f,grid.x),grid.y-1.0-floor(f/grid.x));vUv=(cell+uv)/grid;vCol=iCol;}`;
-const SPRITE_FS = `uniform sampler2D map;varying vec2 vUv;varying vec4 vCol;void main(){vec4 t=texture2D(map,vUv);gl_FragColor=vec4(t.rgb*vCol.rgb,t.a*vCol.a);if(gl_FragColor.a<0.004)discard;}`;
+// flipbooks blend between neighbouring frames (0.14.0: smoother explosions); random-frame sheets don't (blend = 0)
+const SPRITE_VS = `attribute vec3 iPos;attribute vec4 iCol;attribute vec3 iSRF;varying vec2 vUv;varying vec2 vUv2;varying float vMix;varying vec4 vCol;uniform vec2 grid;uniform float blend;
+vec2 cellOf(float f){return vec2(mod(f,grid.x),grid.y-1.0-floor(f/grid.x));}
+void main(){vec4 c=viewMatrix*vec4(iPos,1.0);float s=iSRF.x,r=iSRF.y,f=floor(iSRF.z),last=grid.x*grid.y-1.0;vec2 p=position.xy*s;float cr=cos(r),sr=sin(r);c.xy+=vec2(p.x*cr-p.y*sr,p.x*sr+p.y*cr);
+gl_Position=projectionMatrix*c;vUv=(cellOf(f)+uv)/grid;vUv2=(cellOf(min(f+1.0,last))+uv)/grid;vMix=blend*fract(iSRF.z);vCol=iCol;}`;
+const SPRITE_FS = `uniform sampler2D map;varying vec2 vUv;varying vec2 vUv2;varying float vMix;varying vec4 vCol;void main(){vec4 t=mix(texture2D(map,vUv),texture2D(map,vUv2),vMix);gl_FragColor=vec4(t.rgb*vCol.rgb,t.a*vCol.a);if(gl_FragColor.a<0.004)discard;}`;
 class Sheet {
   constructor(map, cols, rows, additive, cap) {
     this.cap = cap; this.P = [];
@@ -16,7 +18,7 @@ class Sheet {
     this.col = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.srf = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iPos', this.pos); g.setAttribute('iCol', this.col); g.setAttribute('iSRF', this.srf);
-    const m = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, grid: { value: new THREE.Vector2(cols, rows) } }, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS,
+    const m = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, grid: { value: new THREE.Vector2(cols, rows) }, blend: { value: 0 } }, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS,
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 3 : 2; S.add(this.mesh); this.g = g; this.frames = cols * rows;
   }
@@ -148,7 +150,7 @@ export function muzzleLight(x, y, z) { MZ.position.set(x, y + 1.6, z); MZ.userDa
 export const FX = {};
 export function initFX() {
   const sheet = (p, c, r, add, cap) => new Sheet(fxTex(p), c, r, add, cap);
-  FX.boom = sheet(TOUCH ? 'assets/fx/explflip_s.webp' : 'assets/fx/explflip.webp', 6, 6, false, 16);
+  FX.boom = sheet(TOUCH ? 'assets/fx/explflip_s.webp' : 'assets/fx/explflip.webp', 6, 6, false, 16); FX.boom.mesh.material.uniforms.blend.value = 1;
   FX.fire = sheet('assets/fx/fire.png', 3, 3, true, TOUCH ? 160 : 320);
   FX.smoke = sheet('assets/fx/smoke.png', 3, 3, false, TOUCH ? 120 : 240);
   FX.puff = sheet('assets/fx/puff.png', 3, 3, false, TOUCH ? 160 : 260);
@@ -166,7 +168,7 @@ export function initFX() {
 export function stepFX(dt) {
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);
   FX.lines.step(dt); FX.lasers.step(dt); FX.chunks.step(dt);
-  for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; l.intensity = Math.max(0, u.i0 * (1 - u.t / u.d) ** 2) } }
+  for (const l of LIGHTS) { const u = l.userData; if (l.intensity > 0) { u.t += dt; const k = Math.max(0, 1 - u.t / u.d); l.intensity = u.i0 * k * k; if (k <= 0) l.intensity = 0 } }
   { const u = MZ.userData; u.hot -= dt; u.lvl = u.hot > 0 ? Math.min(1, u.lvl + dt * 40) : Math.max(0, u.lvl - dt / 0.08); MZ.intensity = u.lvl * MZ_CAP * (0.88 + Math.random() * 0.12) }
 }
 export const beginFX = () => FX.rings.clear();
@@ -209,11 +211,11 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
   FX.boom.add({ x, y: 1.4 * size, z, life: 1.4, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 35, a0: 1, a1: 1, fade: 0.75 });
   for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
     FX.fire.add({ x: x + Math.cos(a) * 0.4, y: 0.6, z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * 6 * u * size, vy: rnd(2, 6), vz: Math.sin(a) * 6 * u * size, life: rnd(0.35, 0.7), s0: rnd(1, 1.8) * size, s1: rnd(2, 3) * size, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 4, vr: rnd(-2, 2) }) }
-  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.2, 3.4), s0: 1.6 * size, s1: 4.2 * size, c: [1.05, 1.0, 0.95], a0: 0.42, a1: 0, drag: 0.8, vr: rnd(-.4, .4), fade: 0.15 });
-  FX.glow.add({ x, y: 1.2, z, life: 0.35, s0: 9 * size, s1: 6 * size, c: [1, 0.55, 0.2], a0: 0.9, a1: 0 });
+  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.62, 0.6, 0.58], a0: 0.32, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
+  FX.glow.add({ x, y: 1.2, z, life: 0.4, s0: 7 * size, s1: 5 * size, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
   sparks(x, 0.8, z, TOUCH ? 14 : 26, [1, 0.7, 0.3], 14 * size);
-  if (debris) for (let i = 0; i < (TOUCH ? 4 : 7); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
-    FX.chunks.add({ x, y: 0.5, z, vx: Math.cos(a) * sp, vy: rnd(5, 11), vz: Math.sin(a) * sp, s: [rnd(0.08, 0.2), rnd(0.06, 0.14), rnd(0.08, 0.18)], col: ROCK, life: rnd(3, 4.5) }) }
+  if (debris) for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;
+    FX.chunks.add({ x, y: 0.5, z, vx: Math.cos(a) * sp, vy: rnd(5, 11), vz: Math.sin(a) * sp, s: [rnd(0.05, 0.12), rnd(0.04, 0.09), rnd(0.05, 0.11)], col: ROCK, life: rnd(3, 4.5) }) }
   FX.scorch.add(x, z, 4.5 * size);
   flash(x, 3.5, z, 9 * size, 0.35, 0xff8a3a, 16 * size);
   shake(0.55 * size); hitStop(0.07);
