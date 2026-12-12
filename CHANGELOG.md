@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.12.0 (Dec 12, 2026) Night Look
+- Lighting: a cooler moon with a lifted fill, warm sodium pools under the street lamps, fires that cast flickering light on the street, and soft contact shadows under every wreck and barrier
+- Street grime in the shaders: cracked asphalt patches, oily wear and wet puddles that catch the lamps, all placed in world space so nothing visibly tiles; worn, broken lane paint; grimy sidewalks and plaza
+- Manhole covers, oil stains and a few hundred bits of rubble and broken concrete along the curbs and around the crash site
+- Desktop post-processing: bloom on fire, muzzle flash and lamps, a teal-and-amber night grade and a soft vignette (phones and the iPad keep the plain render for frame rate)
+
 ## 0.11.0 (Dec 12, 2026) Hollis & 9th
 - The level is now the real crossroads: Hollis and 9th Avenue cross at the centre with crosswalks, lane lines, sidewalks and curbs, street lamps along both streets, and a sandbag post in the middle of the intersection
 - Real city buildings (Poly Haven facades) frame the north, west and east edges; a broken brick wall closes the south

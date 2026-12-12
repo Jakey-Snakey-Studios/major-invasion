@@ -120,6 +120,11 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ConvexObjectBreaker} from 'three/addons/misc/ConvexObjectBreaker.js';
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 // =====================================================================================================
@@ -136,12 +141,23 @@ let PR=Math.min(devicePixelRatio,PHONE?1.25:TOUCH?1.5:1.5);R.setPixelRatio(PR);R
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;
 const S=new THREE.Scene();S.background=new THREE.Color(0x0a1016);S.fog=new THREE.Fog(0x0a1016,38,80);
 const cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,1,200);
-addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(FX)FX.setSize(innerWidth,innerHeight)});
+// post: bloom on fire, muzzle flashes and lamps, then a night grade (teal shadows, warm highlights, a touch of contrast).
+// Desktop only: on phones and tablets the plain render keeps the frame rate
+let FX=null;if(!TOUCH){FX=new EffectComposer(R);FX.addPass(new RenderPass(S,cam));const bl=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.55,0.45,0.82);FX.addPass(bl);
+  FX.addPass(new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(0.299,0.587,0.114));
+      vec3 sh=vec3(0.86,1.0,1.08),hi=vec3(1.08,1.0,0.88);c.rgb*=mix(sh,hi,smoothstep(0.15,0.75,l));c.rgb=(c.rgb-0.5)*1.06+0.5;
+      vec2 d=vUv-0.5;c.rgb*=1.0-dot(d,d)*0.35;gl_FragColor=c;}`}));FX.addPass(new OutputPass())}
+const draw=()=>{if(FX)FX.render();else R.render(S,cam)};
 // ---------- lights: moon, sky fill, warm street lamps (pooled to the 4 nearest) ----------
-S.add(new THREE.HemisphereLight(0x7fa6c8,0x1a1410,0.75));
-const moon=new THREE.DirectionalLight(0xb8d0ff,1.6);moon.castShadow=true;moon.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);
+// night grade: a cool moon key and a dim sky fill, so warm lamp and fire pools carry the contrast
+S.add(new THREE.HemisphereLight(0x5f80a4,0x2a2018,0.62));
+const moon=new THREE.DirectionalLight(0xa9c2f0,1.35);moon.castShadow=true;moon.shadow.mapSize.set(PHONE?1024:2048,PHONE?1024:2048);
 Object.assign(moon.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:80});moon.shadow.bias=-0.0005;moon.shadow.normalBias=0.03;S.add(moon,moon.target);
-const LP=[];for(let i=0;i<2;i++){const l=new THREE.PointLight(0xffb16a,0,16,1.6);S.add(l);LP.push(l)}
+const LP=[];for(let i=0;i<(TOUCH?2:4);i++){const l=new THREE.PointLight(0xffa24a,0,18,1.5);S.add(l);LP.push(l)}
+// the nearest fires light the ground around them, flickering
+const FL=[];for(let i=0;i<(TOUCH?1:3);i++){const l=new THREE.PointLight(0xff7a2a,0,13,1.6);S.add(l);FL.push(l)}
 const muz=new THREE.PointLight(0xffc070,0,9,2);S.add(muz);
 // ---------- loading ----------
 const TL=new THREE.TextureLoader(),GL=new GLTFLoader();GL.setMeshoptDecoder(MeshoptDecoder);
@@ -191,13 +207,15 @@ diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.
   // blocks; real Poly Haven facades frame the north, west and east edges; each block is its own zone with low cover:
   // NW the alien crash site, NE an army checkpoint, SW a parking lot, SE a plaza with the downed walker.
   const RW=6,SW=9,E=ARENA+0.5;
-  const roadM=PBR('Asphalt031',[1,1],{rough:0.6});roadM.map.repeat.set(3,24);if(roadM.normalMap)roadM.normalMap.repeat.set(3,24);
+  const roadM=PBR('Asphalt031',[1,1],{rough:0.6});roadM.map.repeat.set(3,24);if(roadM.normalMap)roadM.normalMap.repeat.set(3,24);grime(roadM,{cracks:T('AsphaltDamage001_c',[1,1],true),wet:true,key:'road'});
   for(const [w,h,rot] of [[2*RW,120,0],[2*RW,120,Math.PI/2]]){const r=new THREE.Mesh(new THREE.PlaneGeometry(w,h),roadM);r.rotation.set(-Math.PI/2,0,rot);r.position.y=0.012;r.receiveShadow=true;r.material.polygonOffset=true;r.material.polygonOffsetFactor=-1;STATIC.add(r)}
-  const lineM=new THREE.MeshStandardMaterial({color:0xcfc6a8,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2});
+  const lineM=new THREE.MeshStandardMaterial({color:0xcfc6a8,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,transparent:true});
+  lineM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vGW;'+GN+'\nvoid main() {').replace('#include <map_fragment>','#include <map_fragment>\n float wear=gf(vGW.xz*2.3)*0.6+gf(vGW.xz*0.35)*0.4;diffuseColor.a*=smoothstep(0.3,0.55,wear)*0.9;diffuseColor.rgb*=0.75+0.25*wear;')};lineM.customProgramCacheKey=()=>'worn_paint';
   for(let i=-56;i<56;i+=6)for(const [x,z,r] of [[i,0,0],[0,i,Math.PI/2]]){if(Math.abs(i)<SW+1)continue;const l=new THREE.Mesh(new THREE.PlaneGeometry(3,0.16),lineM);l.rotation.set(-Math.PI/2,0,r);l.position.set(x,0.02,z);STATIC.add(l)}
   for(const [x,z,r] of [[0,SW,0],[0,-SW,0],[SW,0,Math.PI/2],[-SW,0,Math.PI/2]])for(let k=-4;k<=4;k++){const l=new THREE.Mesh(new THREE.PlaneGeometry(0.55,2.6),lineM);l.rotation.set(-Math.PI/2,0,r);l.position.set(x+(r?0:k*1.25),0.02,z+(r?k*1.25:0));STATIC.add(l)}
   // sidewalks and curbs along both streets, on all four blocks
-  const walk=PBR('PavingStones142',[1,1],{rough:0.85}),curbM=PBR('Concrete046',[1,1],{col:0x9a958d});
+  const walk=PBR('PavingStones142',[1,1],{rough:0.85}),curbM=PBR('Concrete046',[1,1],{col:0x9a958d});grime(walk,{key:'walk',dirt:0.5});
   for(const sx of [-1,1])for(const sz of [-1,1]){const L=E-RW;
     for(const along of ['x','z']){const g=new THREE.BoxGeometry(along==='x'?L:SW-RW,0.14,along==='x'?SW-RW:L);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(along==='x'?L:3)/2,uv.getY(i)*(along==='x'?3:L)/2);
       const m=new THREE.Mesh(g,walk);m.receiveShadow=true;if(along==='x')m.position.set(sx*(RW+L/2),0.07,sz*(RW+(SW-RW)/2));else m.position.set(sx*(RW+(SW-RW)/2),0.07,sz*(RW+L/2));STATIC.add(m);
@@ -255,7 +273,7 @@ diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.
   for(const [x,z] of [[-12,23],[-38,13]])solid(place(K.trash,x,0,z,rnd(0,6)),0.05);
   {const x=-22,z=24;place(K.stove,x,0,z);FIRES.push({x,z,y:1.2,t:Math.random()*9,s:0.9})}
   // SE: plaza. Paving, grass beds behind low brick planters, the downed walker in the middle
-  const plaza=new THREE.Mesh(new THREE.PlaneGeometry(30,30),PBR('PavingStones142',[22,22],{rough:0.85,col:0xb0aaa0}));plaza.rotation.x=-Math.PI/2;plaza.position.set(25,0.03,25);plaza.receiveShadow=true;plaza.material.polygonOffset=true;plaza.material.polygonOffsetFactor=-1;STATIC.add(plaza);
+  const plaza=new THREE.Mesh(new THREE.PlaneGeometry(30,30),PBR('PavingStones142',[22,22],{rough:0.85,col:0xb0aaa0}));grime(plaza.material,{wet:true,key:'plaza',dirt:0.5});plaza.rotation.x=-Math.PI/2;plaza.position.set(25,0.03,25);plaza.receiveShadow=true;plaza.material.polygonOffset=true;plaza.material.polygonOffsetFactor=-1;STATIC.add(plaza);
   const grass=PBR('Grass004',[2,2],{rough:1,col:0xb8c4a0});
   for(const [x,z,w,d] of [[16,16,6,6],[34,16,6,6],[16,34,6,6],[34,34,6,6]]){const gm2=new THREE.Mesh(new THREE.PlaneGeometry(w,d),grass);gm2.rotation.x=-Math.PI/2;gm2.position.set(x,0.05,z);gm2.material.polygonOffset=true;gm2.material.polygonOffsetFactor=-2;STATIC.add(gm2);
     ruin(x-w/2,z-d/2,x+w/2,z-d/2,0.5,0.7,0);ruin(x-w/2,z+d/2,x+w/2,z+d/2,0.5,0.7,0.5)}
@@ -264,9 +282,27 @@ diffuseColor*=col;`)};gm.customProgramCacheKey=()=>'ground3';if(gm.normalMap)gm.
   // sandbag barricades (Meshy): the post at the crossroads, then emplacements in the zones
   if(K.sand){const b=sizeOf(K.sand.scene),sc=2.6/Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
     for(const [x,z,r] of [[-3.2,-4.2,0],[3.2,4.2,Math.PI],[4.4,-3,Math.PI/2],[-4.4,3,-Math.PI/2],[20,-22,0.3],[27,-20,-0.2],[33,-24,1.6],[-20,-18,2.4],[-30,-30,0.6],[20,30,0],[30,32,3.1],[-16,36,0],[-36,32,1.6]])solid(place(K.sand,x,-b.min.y*sc,z,r,sc),0.05)}
+  // manhole covers along both streets, oil stains in the lanes
+  {const mh=new THREE.MeshStandardMaterial({map:T('ManholeCover001_c',[1,1],true),roughness:0.5,metalness:0.4,transparent:true,polygonOffset:true,polygonOffsetFactor:-3});
+   for(const [x,z] of [[2.5,-14],[-2.5,13],[-13,-2.5],[14,2.5],[2.5,-31],[-2.5,30],[30,2.5],[-31,-2.5]]){const m=new THREE.Mesh(new THREE.CircleGeometry(0.55,20).rotateX(-Math.PI/2),mh);m.position.set(x,0.022,z);STATIC.add(m)}
+   const st=[T('Leaking003_c',[1,1],true),T('Leaking012A_c',[1,1],true)].map(t=>new THREE.MeshBasicMaterial({map:t,color:0x000000,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3})).map(m=>{m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','vec4 lk=texture2D(map,vMapUv);diffuseColor=vec4(0.02,0.018,0.015,lk.a*(1.0-dot(lk.rgb,vec3(0.333)))*0.6);')};m.customProgramCacheKey=()=>'oilstain';return m});
+   for(let i=0;i<(TOUCH?18:34);i++){const onX=Math.random()<0.5,a=rnd(-38,38),b=rnd(-5,5);if(Math.abs(a)<7)continue;const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),st[i%2]);m.position.set(onX?a:b,0.021,onX?b:a);m.rotation.y=rnd(0,6.28);m.scale.set(rnd(1.2,3),1,rnd(1.2,3));STATIC.add(m)}}
+  // rubble and broken concrete along the curbs and around the ruins (one instanced draw)
+  {const n=TOUCH?140:320,g=new THREE.DodecahedronGeometry(0.5,0),m=PBR('Concrete046',[0.4,0.4],{col:0x8f8a82,rough:0.95}),im=new THREE.InstancedMesh(g,m,n);im.castShadow=im.receiveShadow=true;const q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();let k=0;
+   while(k<n){let x,z;const r=Math.random();if(r<0.5){const along=rnd(-E,E),side=(Math.random()<0.5?-1:1)*rnd(SW-0.4,SW+1.6);if(Math.abs(along)<SW+0.5)continue;if(Math.random()<0.5){x=along;z=side}else{x=side;z=along}}else if(r<0.8){x=rnd(-38,-12);z=rnd(-38,-12)}else{x=rnd(-E,E);z=rnd(E-3,E)}
+     const s0=rnd(0.08,0.38);e.set(rnd(0,6),rnd(0,6),rnd(0,6));q.setFromEuler(e);v.set(x,s0*0.3,z);sc.set(s0*rnd(0.8,1.6),s0*rnd(0.5,1),s0*rnd(0.8,1.4));_m4.compose(v,q,sc);im.setMatrixAt(k++,_m4)}im.userData.dyn=true;STATIC.add(im)}
   // street damage: a few craters in the asphalt
   for(const [x,z] of [[-2,-30],[2,33],[-31,1],[29,-1],[7,-9]])crater(x,z,rnd(2.6,4))}
 
+// street grime in the shader: cracked patches, dark oily wear and wet puddles that catch the lamps, all in world space so nothing tiles
+const GN=`float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float gv(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
+float gf(vec2 p){return gv(p)*0.55+gv(p*2.07+5.3)*0.3+gv(p*4.3+1.7)*0.15;}`;
+function grime(m,{cracks=null,wet=false,key='g',dirt=0.45}={}){m.onBeforeCompile=sh=>{if(cracks)sh.uniforms.tCr={value:cracks};
+  sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vGW;'+(cracks?'uniform sampler2D tCr;':'')+GN+'\nvoid main() {')
+   .replace('#include <map_fragment>','#include <map_fragment>\n float gD=gf(vGW.xz*0.09),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0);'+(cracks?'diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(tCr,vGW.xz*0.12).rgb,smoothstep(0.55,0.75,gC)*0.85);':'')+'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*'+dirt.toFixed(2)+';'+(wet?'float gWet=smoothstep(0.62,0.7,gW);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.55,0.6,0.7),gWet);':''))
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(wet?'roughnessFactor=mix(roughnessFactor,0.08,smoothstep(0.62,0.7,gf(vGW.xz*0.07+57.0)));':''))};m.customProgramCacheKey=()=>'grime_'+key}
 const SCAR=[];function crater(x,z,sz){const M2=window.__decM;if(!M2)return SCAR.push([x,z,sz]);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),M2.mS);m.position.set(x,0.028,z);m.rotation.y=Math.random()*6.28;m.scale.setScalar(sz);STATIC.add(m)}
 function landmark(g,x,z,ry,len,{burnt=true,tilt=0,fire=true}={}){const o=prep(g.scene.clone(true));
   if(burnt)o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();if(m.material.color)m.material.color.multiplyScalar(0.38);if(m.material.emissive){m.material.emissive.setRGB(0,0,0);m.material.emissiveMap=null}m.material.roughness=Math.min(1,(m.material.roughness??0.8)+0.25)}});
@@ -275,7 +311,10 @@ function landmark(g,x,z,ry,len,{burnt=true,tilt=0,fire=true}={}){const o=prep(g.
   // collision follows the real footprint: a chain of small boxes along the long axis, not one huge axis-aligned box around a rotated model
   {const lx=sz.x*sc,lz=sz.z*sc,long=lx>=lz,Lg=Math.max(lx,lz),Wd=Math.min(lx,lz),n=Math.max(1,Math.ceil(Lg/Wd)),h=Wd*0.42;for(let i=0;i<n;i++){const t=(i+0.5)/n-0.5,ax=long?t*Lg:0,az=long?0:t*Lg;const wx=x+ax*Math.cos(ry)+az*Math.sin(ry),wz=z-ax*Math.sin(ry)+az*Math.cos(ry);box(wx-h,wx+h,wz-h,wz+h)}}
   if(fire)FIRES.push({x:x+rnd(-1,1),z:z+rnd(-1,1),y:Math.min(3,sz.y*sc*0.5),t:Math.random()*9,s:1.3});crater(x,z,len*0.9);return w}
-function solid(o,pad){const b=sizeOf(o);box(b.min.x-pad,b.max.x+pad,b.min.z-pad,b.max.z+pad);return o}
+// contact shadow: a soft dark pool on the ground under every solid prop, so nothing looks pasted on
+const CSM=new THREE.MeshBasicMaterial({map:null,color:0x000000,transparent:true,opacity:0.55,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
+function solid(o,pad){const b=sizeOf(o);box(b.min.x-pad,b.max.x+pad,b.min.z-pad,b.max.z+pad);
+  const w=b.max.x-b.min.x,d=b.max.z-b.min.z;if(w<60&&d<60&&b.max.y>0.3){if(!CSM.map)CSM.map=glowTex;const m=new THREE.Mesh(new THREE.PlaneGeometry(w*1.35+0.6,d*1.35+0.6).rotateX(-Math.PI/2),CSM);m.position.set((b.min.x+b.max.x)/2,0.035,(b.min.z+b.max.z)/2);m.renderOrder=-1;STATIC.add(m)}return o}
 function lampAt(g,x,z,ry){const o=place(g,x,0.18,z,ry);const b=sizeOf(o);const top=b.max.y;const hx=(b.min.x+b.max.x)/2,hz=(b.min.z+b.max.z)/2;
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb16a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.7}));s.scale.set(1.5,1.5,1);s.position.set(hx,top-0.35,hz);S.add(s);
   const pool=new THREE.Mesh(new THREE.CircleGeometry(4.5,24),new THREE.MeshBasicMaterial({map:glowTex,color:0xffa050,transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.position.set(hx,0.21,hz);S.add(pool);
@@ -766,7 +805,8 @@ function stepCam(dt){const lx=P.x+P.ax*3.2+P.ckx,lz=P.z+P.az*2.6+P.ckz;const k=1
   camP.set(look.x+OFF.x,OFF.y,look.z+OFF.z);const sh=G.shake*G.shake*0.35;cam.position.set(camP.x+rnd(-sh,sh),camP.y+rnd(-sh,sh),camP.z+rnd(-sh,sh));cam.lookAt(look.x,0,look.z);G.shake=Math.max(0,G.shake-dt*2.4);
   moon.position.set(P.x-12,30,P.z+8);moon.target.position.set(P.x,0,P.z);
   // the four street lamps nearest you get real light
-  const near=LAMPS.slice().sort((a,b)=>a.distanceToSquared(_a.set(P.x,4,P.z))-b.distanceToSquared(_a));LP.forEach((l,i)=>{const p=near[i];l.position.copy(p);l.intensity=26})}
+  const near=LAMPS.slice().sort((a,b)=>a.distanceToSquared(_a.set(P.x,4,P.z))-b.distanceToSquared(_a));LP.forEach((l,i)=>{const p=near[i];if(!p)return;l.position.copy(p);l.intensity=34});
+  const nf=FIRES.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z));FL.forEach((l,i)=>{const f=nf[i];if(!f){l.intensity=0;return}l.position.set(f.x,f.y+0.6,f.z);l.intensity=(22+Math.sin(G.time*13+i*2)*5+Math.sin(G.time*7.3+i)*4)*f.s})}
 // off-screen enemy markers at the screen edge
 const ARW=[];for(let i=0;i<12;i++){const a=document.createElement('i');a.className='arrow';a.style.display='none';$('arrows').appendChild(a);ARW.push(a)}
 function stepArrows(){let n=0;for(const e of EN){if(e.dead||n>=ARW.length)continue;_p.set(e.x,1,e.z).project(cam);if(Math.abs(_p.x)<0.95&&Math.abs(_p.y)<0.95)continue;
@@ -784,10 +824,10 @@ function tick(dt){if(G.hitStop>0){G.hitStop-=dt;dt*=0.15}G.time+=dt;
   if(MFL.visible){MFL.userData.t-=dt;if(MFL.userData.t<=0)MFL.visible=false}muz.intensity*=0.72;
   for(const f of FIRES){if(!f.sp)continue;f.t+=dt;f.sp.material.opacity=0.75+0.2*Math.sin(f.t*7)*Math.sin(f.t*3.1);if(Math.random()<dt*14)PA.add(f.x+rnd(-.8,.8),f.y,f.z+rnd(-.6,.6),rnd(-.3,.3),rnd(1.5,3),rnd(-.3,.3),rnd(.8,1.4),0.18,-0.5,1,.5,.15)}
   if(S.userData.ship)S.userData.ship.rotation.y+=dt*0.02;
-  stepCam(dt);stepCutaway(dt);if(G.state==='play')stepArrows();R.render(S,cam)}
+  stepCam(dt);stepCutaway(dt);if(G.state==='play')stepArrows();draw()}
 let perfT=0,perfN=0;function frame(now){requestAnimationFrame(frame);if(G.manual)return;const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;tick(dt);
   if(G.state==='play'){perfT+=raw;perfN++;if(perfT>2){if(perfT/perfN>1/50&&PR>0.75){PR=Math.max(0.75,PR-0.25);R.setPixelRatio(PR)}perfT=perfN=0}}}
-window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
+window.__mi={draw,rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8),get JETM(){return JETM},get SHIPM(){return SHIPM},jetPass,LATER,PICK,KIT,STRAT,LZ,startExtract,callStrat,SB,G,P,IN,EN,R,S,cam,THREE,spawn,start,tick:dt=>tick(dt),play};
 // boot
 (async()=>{const KN={apt:'env_modular_urban_apartments_facade',fac:'env_modular_factory_facade',lamp:'env_street_lamp_01',bar:'env_concrete_road_barrier_02',trash:'env_metal_trash_can',stove:'env_barrel_stove',ubox:'env_utility_box_01',car1:'car_kiri86',car2:'car_urban',car3:'car_md84',car4:'car_fairsw',car5:'car_towtruck'};
   const K=KIT;const XP=n=>'assets/x/'+(TOUCH&&n!=='wreck'&&n!=='crate_tarp_large'?'m/':'')+n+'.glb';
@@ -804,6 +844,6 @@ window.__mi={rebuildNav:buildNav,BARS,FRAGP,shatter,blast:(x,z)=>blast(x,z,4.2,8
   P.char=makeChar(gHero,1.86);P.char.rifle=P.char.m.getObjectByName('Rifle');P.char.muzzle=P.char.m.getObjectByName('Muzzle');readable(P.char,[0.22,0.42,0.5]);S.add(P.char.root);play(P.char,'Idle');
   // warm the shaders up on the loading screen so the first fight doesn't stutter
   for(const [t,n] of TOUCH?[['alien',4],['zombie',10],['drone',3],['boss',1],['stalker',4]]:[['alien',10],['zombie',16],['drone',6],['boss',1],['stalker',8]])for(let i=0;i<(t==='stalker'&&!gStalk?0:n);i++){const c=buildChar(t);c.root.position.set(i*2-10,0,-6);S.add(c.root);POOLC[t].push(c)}R.compile(S,cam);for(const t in POOLC)for(const c of POOLC[t])S.remove(c.root);
-  stepCam(0.016);R.render(S,cam);$('ld').textContent='Ready';$('bPlay').style.display='inline-block';G.state='title';window.__ready=true;requestAnimationFrame(frame)})().catch(e=>{console.error('boot',e);const l=$('ld');l.textContent='Connection Hiccup · Tap To Retry';l.style.cursor='pointer';l.style.pointerEvents='auto';l.onclick=()=>location.reload()});
+  stepCam(0.016);draw();$('ld').textContent='Ready';$('bPlay').style.display='inline-block';G.state='title';window.__ready=true;requestAnimationFrame(frame)})().catch(e=>{console.error('boot',e);const l=$('ld');l.textContent='Connection Hiccup · Tap To Retry';l.style.cursor='pointer';l.style.pointerEvents='auto';l.onclick=()=>location.reload()});
 </script>
 </body></html>
