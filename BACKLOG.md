@@ -3,9 +3,14 @@
 Stage: Rebuild (0.13.0, Dec 12, 2026). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## P1 (Fix Now)
+- [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
+- [ ] Heavy fights with 18+ enemies go over 90 draw calls (enemies + their shadows): enemy shadow casters or LOD next
 - [ ] Jacob's device pass on the iPad mini: feel of the twin sticks and auto-aim, roll, shot cam, readability at night
 
 ## P2 (Jacob Asked)
+- [x] Buildings and XCOM 2 style destruction that doesn't look bad; more street elements (0.15.0)
+- [ ] A city bus and bus-route props (no bus model in the repo or kit; Meshy job when signed in)
+- [ ] Second storey on one building with a floor that can drop (XCOM 2's falling floors)
 - [x] Rebuild Review 1 notes: movement, white disc, hero tint, smoother explosions, road texture, lamp posts, scenery redesign (0.14.0)
 - [ ] Street trees and planter shrubs (no realistic foliage in the library; a Meshy job needs Jacob's Meshy sign-in in the session)
 - [x] Rework: cut the other modes, lean codebase, better shooting/movement feel, enemies and waves, look (0.13.0)

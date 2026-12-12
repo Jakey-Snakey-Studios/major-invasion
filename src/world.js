@@ -1,6 +1,6 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK } from './core.js';
+import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash } from './fx.js';
 import { snd } from './audio.js';
@@ -99,7 +99,7 @@ function bake(root, chunk = 40) {
   root.updateMatrixWorld(true); const groups = new Map(), drop = [], inv = root.matrixWorld.clone().invert(), _lm = new THREE.Matrix4();
   root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.dyn || Array.isArray(o.material) || o.material.transparent) return;
     const g0 = o.geometry; g0.computeBoundingBox(); const c = g0.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
-    let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
+    let g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const a = g0.attributes[k]; if (!a) continue; const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz);
       for (let i = 0; i < n; i++) { f[i * sz] = a.getX(i); if (sz > 1) f[i * sz + 1] = a.getY(i); if (sz > 2) f[i * sz + 2] = a.getZ(i) } g.setAttribute(k, new THREE.BufferAttribute(f, sz)) }
     if (g0.index) g.setIndex(Array.from(g0.index.array)); g.applyMatrix4(_lm.multiplyMatrices(inv, o.matrixWorld)); if (g.index) g = g.toNonIndexed();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
@@ -134,6 +134,7 @@ export function stepWorld(dt, px, pz) {
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
   // burning cars keep burning
   for (const c of W.cars) if (c.dead && c.fireT > 0) c.fireT -= dt;
+  stepBuildings(dt, px, pz);
 }
 
 // ---------- destructibles ----------
@@ -278,7 +279,7 @@ export async function buildLevel() {
   const ruin = (x0, z0, x1, z1, hMin = 0.8, hMax = 1.6, gap = 0.25) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.6)), dx = (x1 - x0) / n, dz = (z1 - z0) / n, ry = Math.atan2(-(z1 - z0), x1 - x0);
     for (let i = 0; i < n; i++) { if (Math.random() < gap) continue; const h = rnd(hMin, hMax), g = new THREE.BoxGeometry(1.6, h, 0.4); const uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 0.8, uv.getY(j) * h * 0.5);
       const m = new THREE.Mesh(g, brick), x = x0 + dx * (i + 0.5), z = z0 + dz * (i + 0.5), r = ry + rnd(-0.06, 0.06); m.position.set(x, h / 2, z); m.rotation.y = r; prep(m, true); STATIC.add(m); addBox(x, z, 0.82, 0.24, r, h) } };
-  ruin(-E, E - 1, -SW - 1, E - 1, 0.6, 1.3, 0.3); ruin(SW + 1, E - 1, E, E - 1, 0.6, 1.3, 0.3);
+  ruin(-23, E - 1, -SW - 1, E - 1, 0.6, 1.3, 0.3); ruin(SW + 1, E - 1, E, E - 1, 0.6, 1.3, 0.3);
 
   // lamps along both streets: model, a warm head glow and a pool of light on the ground
   const pools = []; W.lampHeads = []; const LP = [];
@@ -335,7 +336,7 @@ export async function buildLevel() {
   // NE: army checkpoint with a burnt-out tank and supply crates
   if (K.tank1) landmark(K.tank1, 30, -30, 0.6, 8.5);
   if (K.crate) for (const [x, z, r] of [[14, -27, 0.2], [15.6, -27.3, 0.1], [14.8, -25.4, 1.4], [36, -12, 0.3]]) { const o = place(K.crate, x, 0, z, r, 1); fitTo(o, 1.4, 'y'); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); boxOf(o) }
-  for (const [x, z] of [[33, -14], [12, -34]]) boxOf(place(K.ubox, x, 0.18, z, rnd(0, 6)));
+  for (const [x, z] of [[33, -14], [21, -36.5]]) boxOf(place(K.ubox, x, 0.18, z, rnd(0, 6)));
   // SW: parking lot (rows above), a wrecked tank, a burning barrel
   if (K.tank2) landmark(K.tank2, -34, 23.5, 1.4, 7);
   for (const [x, z] of [[-12, 23], [-38, 13]]) boxOf(place(K.trash, x, 0, z, rnd(0, 6)));
@@ -345,7 +346,7 @@ export async function buildLevel() {
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(25, 0.03, 25); plaza.material.polygonOffset = true; plaza.material.polygonOffsetFactor = -1; STATIC.add(plaza);
   // raised concrete planters (0.45 m kerbs, soil and overgrown grass) with benches facing out: a real plaza at human scale
   const grass = PBR('Grass004', [1.5, 1.5], { rough: 1, col: 0x6f7a5c }), planterM = PBR('Concrete046', [1, 1], { col: 0xa39d94, rough: 0.9 });
-  for (const [x, z, w, d] of [[17, 17, 5, 5], [33, 17, 5, 5], [17, 33, 5, 5], [33, 33, 5, 5]]) {
+  for (const [x, z, w, d] of [[17, 17, 5, 5], [17, 33, 5, 5], [33, 33, 5, 5]]) {
     const gm2 = new THREE.Mesh(new THREE.PlaneGeometry(w, d), grass); gm2.rotation.x = -Math.PI / 2; gm2.position.set(x, 0.4, z); STATIC.add(gm2);
     for (const [ox, oz, lx, lz] of [[0, -d / 2, w + 0.3, 0.3], [0, d / 2, w + 0.3, 0.3], [-w / 2, 0, 0.3, d], [w / 2, 0, 0.3, d]]) { const k = new THREE.Mesh(new THREE.BoxGeometry(lx, 0.45, lz), planterM); k.position.set(x + ox, 0.225, z + oz); prep(k, true); STATIC.add(k) }
     addBox(x, z, w / 2 + 0.15, d / 2 + 0.15, 0, 0.45);
@@ -356,9 +357,9 @@ export async function buildLevel() {
   if (K.cone) for (const [x, z] of [[11, -21.2], [12.5, -21.4], [14, -21.1], [-11.5, 21.3], [-13, 21.1], [3.6, -20], [-3.4, 20.2]]) place(K.cone, x, 0, z, rnd(0, 6));
   if (K.barrel) for (const [x, z] of [[18.5, -24.5], [19.3, -25.4], [21, -19.5], [-21.5, 19], [-20.6, 19.9]]) boxOf(place(K.barrel, x, 0, z, rnd(0, 6)));
   if (K.tank2) landmark(K.tank2, 25, 25, 2.5, 7);
-  stove(30, 19);
+  stove(23.5, 21);
   // cover posts: Poly Haven Jersey barriers (the Meshy sandbag pile read as a wrecked car from above)
-  if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-36, 32, 1.6], [-6, -18, 0.1], [6, 18, 3.1]];
+  if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-6, -18, 0.1], [6, 18, 3.1]];
     W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; const b = W.sand.kit.box, sc = 3.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
     for (const [x, z, r] of SP) { const y0 = -b.min.y * sc; const p = sandbag(K, x, z, r, sc, y0); W.sand.kit.set(p.i, _m4.compose(new THREE.Vector3(x, y0, z), new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), r), new THREE.Vector3(sc, sc, sc))); W.sand.kit.color(p.i, WHITE) } }
   // manholes, oil stains, rubble
@@ -367,6 +368,7 @@ export async function buildLevel() {
   { const n = TOUCH ? 120 : 260, g = new THREE.DodecahedronGeometry(0.5, 0), m = PBR('Concrete046', [0.4, 0.4], { col: 0x8f8a82, rough: 0.95 }), im = new THREE.InstancedMesh(g, m, n); im.castShadow = false; im.receiveShadow = true;
     const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let k = 0;
     while (k < n) { let x, z; const r = Math.random(); if (r < 0.5) { const al = rnd(-E, E), side = (Math.random() < 0.5 ? -1 : 1) * rnd(SW - 0.4, SW + 1.6); if (Math.abs(al) < SW + 0.5) continue; if (Math.random() < 0.5) { x = al; z = side } else { x = side; z = al } } else if (r < 0.8) { x = rnd(-38, -12); z = rnd(-38, -12) } else { x = rnd(-E, E); z = rnd(E - 3, E) }
+      if (!freeOfBld(x, z, 0.4)) continue;
       const s0 = rnd(0.08, 0.36); e.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); q.setFromEuler(e); v.set(x, s0 * 0.3, z); sc.set(s0 * rnd(0.8, 1.6), s0 * rnd(0.5, 1), s0 * rnd(0.8, 1.4)); _m4.compose(v, q, sc); im.setMatrixAt(k++, _m4) }
     S.add(im) }
   for (const [x, z] of [[-2, -30], [2, 33], [-31, 1], [29, -1], [7, -9]]) FX.scorch.add(x, z, rnd(2.6, 4));
@@ -381,6 +383,176 @@ export async function buildLevel() {
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
+  buildBuildings(); extras(K);
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   return K;
+}
+
+// ---------- buildings (0.15.0): XCOM 2 style modular kit ----------
+// Rules (see claude/major-invasion-top-down.md): hand-made pieces on a 3 m grid; every wall piece has three authored states
+// (intact, damaged, destroyed); cover comes from the pieces; only blasts break structure; a roof falls when enough walls are gone;
+// the roof hides and walls drop to waist height (cutaway) whenever the player is inside or just behind a building.
+export const BLD = [
+  // x0,z0 = min corner; w,d in 3 m bays; front = side with the entrance ('n' faces -z, 's' faces +z)
+  { id: 'diner', name: 'DINER', x0: 27, z0: 12, w: 3, d: 2, front: 'n', tex: 'PaintedPlaster013', wall: 0xb7c4b8, trim: 0x2c4a44, awn: [0x9e2a22, 0xe8e0d0] },
+  { id: 'pharm', name: 'PHARMACY', x0: 10, z0: -37, w: 3, d: 2, front: 's', tex: 'Bricks105', wall: 0xa88878, trim: 0x23282c, awn: [0x2e6b3e, 0xe8e0d0] },
+  { id: 'garage', name: 'AUTO REPAIR', x0: -38, z0: 33.5, w: 4, d: 2, front: 'n', tex: 'Concrete046', wall: 0x9a958c, trim: 0x3a3226, awn: null },
+];
+// is a spot clear of every building footprint (+pad)?
+export const freeOfBld = (x, z, pad = 1.2) => !BLD.some(b => x > b.x0 - pad && x < b.x0 + b.w * 3 + pad && z > b.z0 - pad && z < b.z0 + b.d * 3 + pad);
+const WALL_H = 3.3, WT = 0.3, BAY = 3;
+// a box (min/max in the piece frame) with a vertex colour; optional rotation/translation for loose chunks
+function bx(list, x0, x1, y0, y1, z0, z1, col, rot = null) {
+  const g = new THREE.BoxGeometry(Math.max(0.01, x1 - x0), Math.max(0.01, y1 - y0), Math.max(0.01, z1 - z0)); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  if (rot) { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0], rot[1], rot[2])); const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.translate(-c.x, -c.y, -c.z); g.applyMatrix4(m); g.translate(c.x, c.y, c.z) }
+  const n = g.attributes.position.count, cc = new Float32Array(n * 3), c3 = new THREE.Color(col); for (let i = 0; i < n; i++) { cc[i * 3] = c3.r; cc[i * 3 + 1] = c3.g; cc[i * 3 + 2] = c3.b } g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(g) }
+// world-space box-projected UVs (1 tile per 2 m) so the texture runs continuously across pieces
+function boxUV(g, k = 0.5) { const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ay >= ax && ay >= az) { uv[i * 2] = p.getX(i) * k; uv[i * 2 + 1] = p.getZ(i) * k } else if (ax >= az) { uv[i * 2] = p.getZ(i) * k; uv[i * 2 + 1] = p.getY(i) * k } else { uv[i * 2] = p.getX(i) * k; uv[i * 2 + 1] = p.getY(i) * k } }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g }
+const mrand = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646 };
+// openings in the piece frame (x from -1.5 to 1.5): window, door, wide garage door
+const OPEN = { solid: null, window: [-0.75, 0.75, 0.9, 2.2], door: [-0.9, 0.9, 0, 2.45], wide: [-1.35, 1.35, 0, 2.8] };
+// one wall piece in its local frame (length along x, outward normal +z), for a state and a height cap (cutaway)
+function wallGeo(type, state, seed, wall, trim, capH) {
+  const L = [], r = mrand(seed * 7919 + 13), H = Math.min(WALL_H, capH), o = OPEN[type], hz = WT / 2;
+  const dark = new THREE.Color(wall).multiplyScalar(0.55).getHex(), glass = 0x2c3a44, shutter = 0x6a6e70, rub = new THREE.Color(wall).multiplyScalar(0.7).getHex();
+  // a column profile: kept height per 0.5 m column
+  const cols = 6, cw = BAY / cols, prof = [];
+  for (let c = 0; c < cols; c++) { let h = H; if (state === 1) { const edge = Math.min(c, cols - 1 - c); h = H * (0.5 + 0.35 * r()) * (edge === 0 ? 0.85 : 1); if (r() < 0.35) h *= 0.6 } else if (state === 2) h = 0.15 + 0.55 * r(); prof.push(Math.min(h, H)) }
+  for (let c = 0; c < cols; c++) { const x0 = -1.5 + c * cw, x1 = x0 + cw, h = prof[c];
+    // split the column around the opening
+    if (o && x1 > o[0] && x0 < o[1] && state < 2) { if (o[2] > 0) bx(L, x0, x1, 0, Math.min(h, o[2]), -hz, hz, wall); if (h > o[3]) bx(L, x0, x1, o[3], h, -hz, hz, wall) }
+    else bx(L, x0, x1, 0, h, -hz, hz, wall) }
+  if (state === 0) {
+    bx(L, -1.5, 1.5, 0, 0.32, -hz - 0.04, hz + 0.04, dark);                      // plinth
+    if (capH >= WALL_H) bx(L, -1.52, 1.52, WALL_H - 0.18, WALL_H, -hz - 0.06, hz + 0.06, trim); // coping
+    if (type === 'window') { bx(L, o[0], o[1], o[2] - 0.08, o[2], -hz - 0.08, hz + 0.02, trim); if (capH >= o[3]) { bx(L, o[0] + 0.03, o[1] - 0.03, o[2], o[3], -0.02, 0.02, glass); bx(L, o[0], o[1], o[3], o[3] + 0.08, -hz - 0.02, hz + 0.02, trim); bx(L, -0.03, 0.03, o[2], o[3], -0.05, 0.05, trim) } }
+    if (type === 'door' && capH >= o[3]) bx(L, o[0], o[1], o[3], o[3] + 0.1, -hz - 0.03, hz + 0.03, trim);
+    if (type === 'wide' && capH >= o[3]) { bx(L, o[0], o[1], o[3] - 0.9, o[3], -0.06, 0.06, shutter); bx(L, o[0], o[1], o[3], o[3] + 0.12, -hz - 0.03, hz + 0.03, trim) }
+  } else {
+    // damaged: cracked glass gone, a few chunks fallen at the foot; destroyed: a rubble heap spilling both ways
+    const n = state === 1 ? 4 : 11; for (let i = 0; i < n; i++) { const s = 0.18 + r() * (state === 2 ? 0.45 : 0.3), x = -1.4 + r() * 2.8, z = (r() < 0.6 ? 1 : -1) * (hz + s * 0.5 + r() * (state === 2 ? 1.1 : 0.6)), y = s * 0.35;
+      bx(L, x - s, x + s, y - s * 0.4, y + s * 0.4, z - s * 0.7, z + s * 0.7, i % 3 ? rub : wall, [r() * 0.8, r() * 3, r() * 0.8]) }
+    if (state === 2) bx(L, -1.55, 1.55, 0, 0.22, -0.9, 0.9, rub, [0, 0, 0]);
+  }
+  const g = mergeGeometries(L.map(x => x.toNonIndexed()), false); L.forEach(x => x.dispose()); return g;
+}
+// interior dressing per building (static, baked with the level)
+function interior(b, root, cx, cz, W2, D2) {
+  const L = [], r = mrand(b.x0 * 31 + b.z0 * 17 + 5), fz = b.front === 'n' ? -1 : 1, back = cz - fz * (D2 / 2 - 0.9);
+  if (b.id === 'diner') { bx(L, cx - W2 / 2 + 1, cx + W2 / 2 - 2.2, 0, 1.05, back - 0.35, back + 0.35, 0x8c3a2c); bx(L, cx - W2 / 2 + 1, cx + W2 / 2 - 2.2, 1.05, 1.12, back - 0.45, back + 0.45, 0xcfc8b8);
+    for (let i = 0; i < 5; i++) { const x = cx - W2 / 2 + 1.6 + i * 1.1; bx(L, x - 0.18, x + 0.18, 0, 0.72, back + fz * 0.85 - 0.18, back + fz * 0.85 + 0.18, 0x7a2018) }
+    for (const x of [cx - 2.6, cx + 0.2]) { bx(L, x - 0.5, x + 0.5, 0.7, 0.76, cz + fz * 0.4 - 0.45, cz + fz * 0.4 + 0.45, 0xd8d0c0); bx(L, x - 1.1, x - 0.6, 0, 0.9, cz + fz * 0.4 - 0.5, cz + fz * 0.4 + 0.5, 0x6e1c16); bx(L, x + 0.6, x + 1.1, 0, 0.9, cz + fz * 0.4 - 0.5, cz + fz * 0.4 + 0.5, 0x6e1c16) }
+    bx(L, cx + W2 / 2 - 1.5, cx + W2 / 2 - 0.5, 0, 1.9, back - 0.4, back + 0.4, 0xb8bcbc); addBox(cx - 0.6, back, (W2 - 3.2) / 2, 0.4, 0, 1.12) }
+  if (b.id === 'pharm') { for (let k = 0; k < 2; k++) { const z = cz + (k - 0.5) * 1.8; bx(L, cx - 3.2, cx + 1.6, 0, 1.6, z - 0.3, z + 0.3, 0x3a3e42);
+      for (let i = 0; i < 9; i++) { const x = cx - 3.0 + i * 0.52, c = [0xd04a3a, 0x3a7ac0, 0xe8e0c8, 0x58a050][i % 4]; bx(L, x, x + 0.4, 0.5 + (i % 3) * 0.4, 0.8 + (i % 3) * 0.4, z - 0.32, z + 0.32, c) } addBox(cx - 0.8, z, 2.4, 0.3, 0, 1.6) }
+    bx(L, cx + 2.4, cx + 3.4, 0, 1.05, cz - 2, cz + 1.2, 0xd8d4cc); addBox(cx + 2.9, cz - 0.4, 0.5, 1.6, 0, 1.05) }
+  if (b.id === 'garage') { for (const x of [cx - 4.2, cx - 1.2]) { bx(L, x - 0.15, x + 0.15, 0, 2.2, cz - 1.6, cz - 1.3, 0xd0a020); bx(L, x - 0.15, x + 0.15, 0, 2.2, cz + 1.3, cz + 1.6, 0xd0a020) }
+    bx(L, cx + 2.2, cx + 5.4, 0, 0.95, back - 0.4, back + 0.4, 0x8a2a20); for (let i = 0; i < 6; i++) bx(L, cx + 2.4 + i * 0.5, cx + 2.75 + i * 0.5, 0.95, 1.15 + r() * 0.2, back - 0.2, back + 0.2, 0x505456);
+    for (let i = 0; i < 3; i++) { const x = cx + 3.2 + i * 0.7, z = cz + 0.6; const g = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10); g.translate(x, 0.45, z); const n = g.attributes.position.count, c = new Float32Array(n * 3).fill(0); for (let j = 0; j < n; j++) { c[j * 3] = 0.25; c[j * 3 + 1] = 0.35; c[j * 3 + 2] = 0.55 } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); L.push(g) }
+    addBox(cx + 3.8, back, 1.6, 0.4, 0, 0.95); addBox(cx + 3.9, cz + 0.6, 1.1, 0.35, 0, 0.9) }
+  const g = mergeGeometries(L.map(x => x.index ? x.toNonIndexed() : x), false); g.deleteAttribute('uv'); boxUV(g);
+  const m = new THREE.Mesh(g, W.propM); m.castShadow = false; m.receiveShadow = true; root.add(m);
+}
+// sign text drawn once into a small canvas atlas (one row per building)
+function signAtlas() { const c = document.createElement('canvas'); c.width = 512; c.height = 64 * BLD.length; const x = c.getContext('2d');
+  BLD.forEach((b, i) => { x.fillStyle = '#101418'; x.fillRect(0, i * 64, 512, 64); x.font = '900 44px BSS, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = ['#ff6a4a', '#6aff9a', '#ffd060'][i % 3]; x.shadowColor = x.fillStyle; x.shadowBlur = 12; x.fillText(b.name, 256, i * 64 + 34) });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
+function signAtlasLive() { const t = signAtlas(); try { document.fonts.load('900 44px BSS').then(() => { const n = signAtlas(); t.image = n.image; t.needsUpdate = true }) } catch (e) {} return t }
+
+export function buildBuildings() {
+  W.blds = []; W.bldWalls = []; W.propM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, color: 0xffffff, emissive: 0x2a2018, emissiveIntensity: 1 }); // untextured: flat colours read cleaner from this camera; a faint warm lift so rooms don't sink to black at night
+  const signM = new THREE.MeshBasicMaterial({ map: signAtlasLive(), toneMapped: false }), signs = [];
+  BLD.forEach((b, bi) => {
+    const W2 = b.w * BAY, D2 = b.d * BAY, cx = b.x0 + W2 / 2, cz = b.z0 + D2 / 2;
+    const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; mat.normalMap = null;
+    const B = { b, cx, cz, W2, D2, pieces: [], mesh: null, mat, roof: null, roofA: 1, cut: false, fallen: false };
+    // pieces around the perimeter: each knows its centre, facing (outward normal) and type
+    const fn = b.front === 'n' ? [0, -1] : [0, 1];
+    const sides = [[[0, -1], b.w, (i) => [b.x0 + BAY * (i + 0.5), b.z0]], [[0, 1], b.w, (i) => [b.x0 + BAY * (i + 0.5), b.z0 + D2]], [[-1, 0], b.d, (i) => [b.x0, b.z0 + BAY * (i + 0.5)]], [[1, 0], b.d, (i) => [b.x0 + W2, b.z0 + BAY * (i + 0.5)]]];
+    for (const [[nx, nz], n, at] of sides) for (let i = 0; i < n; i++) { const [x, z] = at(i); const front = nx === fn[0] && nz === fn[1];
+      let type = 'solid'; if (front) type = b.id === 'garage' ? (i < 2 ? 'wide' : i === 2 ? 'door' : 'window') : (i === Math.floor(n / 2) ? 'door' : 'window');
+      else if (nz && i === 0 && (nx === 0 && nz === -fn[1])) type = 'door'; else if (nx && i === 1) type = 'window';
+      const p = { x, z, nx, nz, type, state: 0, hp: 260, max: 260, blastOnly: true, seed: bi * 100 + W.bldWalls.length, B, boxes: [] };
+      p.ry = Math.atan2(nx, nz); // local +z = outward normal
+      p.setBoxes = () => { for (const bb of p.boxes) bb.on = false; p.boxes.length = 0; if (p.state >= 2) { W.dirty = true; return }
+        const o = OPEN[p.type], ux = Math.cos(p.ry), uz = -Math.sin(p.ry), hH = p.state === 1 ? 0.85 : WALL_H;
+        const seg = (a, c, h) => { const m = (a + c) / 2, half = (c - a) / 2; p.boxes.push(addBox(p.x + ux * m, p.z + uz * m, half, WT / 2 + 0.05, p.ry, h, p)) };
+        if (!o) seg(-1.5, 1.5, hH); else if (o[2] > 0) seg(-1.5, 1.5, Math.min(hH, 0.85)); else { seg(-1.5, o[0], hH); seg(o[1], 1.5, hH) } W.dirty = true };
+      p.onState = st => { W.shake = shake; const ox = p.x + p.nx * 0.6, oz = p.z + p.nz * 0.6; p.setBoxes(); B.dirty = true;
+        const col = new THREE.Color(b.wall).multiplyScalar(0.7);
+        if (st === 1) { burst(ox, oz, TOUCH ? 5 : 8, col, 0.32, 0.9, 1.6); dustCloud(ox, oz, TOUCH ? 3 : 5, 1.2, [0.55, 0.52, 0.48]); snd('crumble', { vol: 0.6, x: p.x, z: p.z }); if (p.type === 'window') burst(ox, oz, 5, new THREE.Color(0x8fa4b0), 0.1, 1.1, 1.6) }
+        else { burst(ox, oz, TOUCH ? 8 : 14, col, 0.4, 1.2, 1.4); burst(p.x - p.nx * 0.8, p.z - p.nz * 0.8, TOUCH ? 4 : 7, col, 0.35, 0.9, 1.2); dustCloud(p.x, p.z, TOUCH ? 6 : 9, 1.8, [0.5, 0.47, 0.43]); FX.scorch.add(ox, oz, 2.4); snd('crumble', { vol: 0.95, x: p.x, z: p.z }); W.shake && W.shake(0.35);
+          if (!B.fallen && B.pieces.filter(q => q.state >= 2).length >= Math.ceil(B.pieces.length * 0.34)) collapse(B) } };
+      p.setBoxes(); B.pieces.push(p); W.props.push(p); W.bldWalls.push(p) }
+    // floor, interior, roof
+    const flCol = b.id === 'diner' ? 0x2a2a2c : b.id === 'pharm' ? 0x8a8478 : 0x5a5650;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W2 - 0.1, D2 - 0.1), PBR(b.id === 'diner' ? 'PavingStones142' : 'Concrete046', [W2 / 2, D2 / 2], { col: flCol, rough: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.06, cz); floor.receiveShadow = true; STATIC.add(floor);
+    interior(b, STATIC, cx, cz, W2, D2);
+    { const L = [], rc = new THREE.Color(0x3a3836).getHex(), pc = new THREE.Color(b.wall).multiplyScalar(0.8).getHex();
+      bx(L, b.x0, b.x0 + W2, WALL_H, WALL_H + 0.25, b.z0, b.z0 + D2, rc);
+      for (const [x0, x1, z0, z1] of [[b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 - 0.1, b.z0 + 0.2], [b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 + D2 - 0.2, b.z0 + D2 + 0.1], [b.x0 - 0.1, b.x0 + 0.2, b.z0, b.z0 + D2], [b.x0 + W2 - 0.2, b.x0 + W2 + 0.1, b.z0, b.z0 + D2]]) bx(L, x0, x1, WALL_H + 0.25, WALL_H + 0.75, z0, z1, pc);
+      bx(L, cx - 1.6, cx - 0.4, WALL_H + 0.25, WALL_H + 1.0, cz - 0.6, cz + 0.5, 0x8a8c8e); bx(L, cx + 1.0, cx + 1.8, WALL_H + 0.25, WALL_H + 0.7, cz, cz + 0.8, 0x7a7c7e);
+      // the awning hangs off the roof edge: it fades with the roof in the cutaway, so it never hides the room
+      if (b.awn) { const fz = fn[1], z0 = fz < 0 ? b.z0 : b.z0 + D2; for (let i = 0; i < 8; i++) { const x0 = b.x0 + 0.3 + i * (W2 - 0.6) / 8, x1 = x0 + (W2 - 0.6) / 8; bx(L, x0, x1, 2.55, 2.62, Math.min(z0, z0 + fz * 1.4), Math.max(z0, z0 + fz * 1.4), b.awn[i % 2], [fz * 0.32, 0, 0]) } }
+      const g = boxUV(mergeGeometries(L.map(x => x.toNonIndexed()), false)); const rm = PBR('Concrete046', [1, 1], { col: 0xffffff, rough: 0.95 }); rm.vertexColors = true; rm.transparent = true; rm.normalMap = null;
+      B.roof = new THREE.Mesh(g, rm); B.roof.castShadow = true; B.roof.receiveShadow = true; S.add(B.roof) }
+    // sign on the front fascia (atlas row bi), awning over the front
+    { const sw = Math.min(W2 - 1, 6), sg = new THREE.PlaneGeometry(sw, 0.75), uv = sg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (bi + 1 - uv.getY(i)) / BLD.length);
+      const fz = fn[1], z = (fz < 0 ? b.z0 : b.z0 + D2) + fz * 0.2; sg.rotateY(fz < 0 ? Math.PI : 0); sg.translate(cx, WALL_H + 0.45, z); B.sign = new THREE.Mesh(sg, signM); S.add(B.sign) }
+    W.blds.push(B); rebuildWalls(B);
+  });
+}
+function collapse(B) { B.fallen = true; B.roof.visible = false; const { cx, cz, W2, D2 } = B; const col = new THREE.Color(0x4a4744);
+  for (let i = 0; i < (TOUCH ? 3 : 5); i++) { const x = cx + rnd(-W2 / 2 + 1, W2 / 2 - 1), z = cz + rnd(-D2 / 2 + 1, D2 / 2 - 1); burst(x, z, TOUCH ? 4 : 7, col, 0.45, 0.6, 3.2); dustCloud(x, z, TOUCH ? 3 : 5, 2.2, [0.45, 0.43, 0.4]) }
+  FX.scorch.add(cx, cz, Math.max(W2, D2) * 0.8); snd('crumble', { vol: 1, x: cx, z: cz }); W.shake && W.shake(0.6) }
+// rebuild one building's wall mesh after a state change or a cutaway change (a few hundred triangles, rare)
+function rebuildWalls(B) {
+  const gs = [];
+  for (const p of B.pieces) { const facingCam = p.nz > 0, behind = B.cut === 'behind';
+    const cap = B.cut && (behind || facingCam || p.nx !== 0) ? 1.05 : WALL_H;
+    const g = wallGeo(p.type, p.state, p.seed, B.b.wall, B.b.trim, cap); g.rotateY(p.ry); g.translate(p.x, 0, p.z); gs.push(g) }
+  const g = boxUV(mergeGeometries(gs, false)); gs.forEach(x => x.dispose());
+  if (B.mesh) { B.mesh.geometry.dispose(); B.mesh.geometry = g } else { B.mesh = new THREE.Mesh(g, B.mat); B.mesh.castShadow = true; B.mesh.receiveShadow = true; S.add(B.mesh) }
+  B.dirty = false;
+}
+// per frame: cutaway when the player is inside a building or just north of it (the camera looks north), roof fade, rebuilds
+export function stepBuildings(dt, px, pz) {
+  if (!W.blds) return;
+  for (const B of W.blds) { const { b } = B, x1 = b.x0 + B.W2, z1 = b.z0 + B.D2;
+    const inside = px > b.x0 - 0.3 && px < x1 + 0.3 && pz > b.z0 - 0.3 && pz < z1 + 0.3, behind = !inside && px > b.x0 - 1 && px < x1 + 1 && pz > b.z0 - 3.6 && pz <= b.z0 - 0.3;
+    const cut = inside ? 'in' : behind ? 'behind' : false; if (cut !== B.cut) { B.cut = cut; B.dirty = true }
+    if (B.dirty) rebuildWalls(B);
+    const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { B.roof.material.opacity = B.roofA; B.roof.material.depthWrite = B.roofA > 0.95; B.roof.castShadow = B.roofA > 0.5; B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
+}
+
+// ---------- street extras (0.15.0): power poles and wires, newspaper boxes, scaffolding, sandbag nests, a fence, debris piles ----------
+function extras(K) {
+  const L = [], wood = 0x4a3a2c, steel = 0x6a6e72, plank = 0x8a6a44, burlap = 0x7a6a4a;
+  // power poles along the north side of Hollis, wires sagging between them (one line draw)
+  const poles = [[-36, -8.6], [-24, -8.6], [-12.5, -8.6], [12.5, -8.6], [24, -8.6], [36, -8.6]], top = 8.2, wires = [];
+  for (const [x, z] of poles) { const g = new THREE.CylinderGeometry(0.13, 0.17, top, 6); g.translate(x, top / 2, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(wood); for (let i = 0; i < n; i++) { c[i * 3] = cc.r; c[i * 3 + 1] = cc.g; c[i * 3 + 2] = cc.b } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); L.push(g);
+    bx(L, x - 1.1, x + 1.1, top - 0.6, top - 0.45, z - 0.08, z + 0.08, wood); bx(L, x - 0.15, x + 0.15, top - 1.3, top - 0.8, z - 0.28, z - 0.12, 0x3c3e40); addBox(x, z, 0.2, 0.2, 0, 4) }
+  for (let i = 0; i < poles.length - 1; i++) { const [ax, az] = poles[i], [bx2, bz] = poles[i + 1]; if (Math.abs(bx2 - ax) > 14) continue;
+    for (const off of [-0.95, 0, 0.95]) { let px = ax + off, py = top - 0.5; for (let k = 1; k <= 8; k++) { const t = k / 8, x = ax + off + (bx2 - ax) * t, y = top - 0.5 - Math.sin(t * Math.PI) * 0.9; wires.push(px, py, az, x, y, bz); px = x; py = y } } }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); S.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x0c0c0e }))) }
+  // newspaper boxes by the diner and pharmacy doors
+  for (const [x, z, c] of [[24.4, 10.6, 0x2a58a8], [25.2, 10.6, 0xb02a22], [19.8, -29.3, 0x2a58a8], [20.6, -29.3, 0xd0a020]]) { bx(L, x - 0.3, x + 0.3, 0, 1.05, z - 0.25, z + 0.25, c); bx(L, x - 0.3, x + 0.3, 1.05, 1.1, z - 0.27, z + 0.27, 0x222426); addBox(x, z, 0.3, 0.25, 0, 0.85) }
+  // scaffolding up the pharmacy's east wall (cover you can shoot through)
+  { const x0 = 19.2, z0 = -37, z1 = -31.2; for (const z of [z0, (z0 + z1) / 2, z1]) for (const x of [x0 + 0.1, x0 + 1.2]) bx(L, x - 0.04, x + 0.04, 0, 3.9, z - 0.04, z + 0.04, steel);
+    for (const y of [1.3, 2.6, 3.9]) { bx(L, x0 + 0.06, x0 + 1.24, y - 0.05, y, z0, z1, plank); bx(L, x0 + 1.18, x0 + 1.22, y + 0.9, y + 0.95, z0, z1, steel) } addBox(x0 + 0.65, (z0 + z1) / 2, 0.6, (z1 - z0) / 2, 0, 0.85) }
+  // sandbag nests: horseshoes of bags at the checkpoint and the car park
+  const bag = (x, z, ry) => { const g = new THREE.CapsuleGeometry(0.17, 0.42, 2, 6); g.rotateZ(Math.PI / 2); g.scale(1, 0.75, 1.25); g.rotateY(ry); g.translate(x, 0.12, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(burlap).multiplyScalar(0.85 + Math.random() * 0.3); for (let i = 0; i < n; i++) { c[i * 3] = cc.r; c[i * 3 + 1] = cc.g; c[i * 3 + 2] = cc.b } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g };
+  for (const [nx, nz, face] of [[22, -12, 0], [-13, 15, Math.PI]]) { for (let ring = 0; ring < 3; ring++) for (let k = -4; k <= 4; k++) { const a = face + k * 0.33, r = 1.9, x = nx + Math.sin(a) * r, z = nz - Math.cos(a) * r; const b = bag(x, z, a); b.translate(0, ring * 0.24, 0); L.push(b) }
+    for (const k of [-3, 0, 3]) { const a = face + k * 0.33; addBox(nx + Math.sin(a) * 1.9, nz - Math.cos(a) * 1.9, 0.7, 0.3, -a, 0.8) } }
+  // chain fence closing the garage yard (posts and rails; you can shoot through it)
+  { const x = -24.2; for (let z = 33.5; z <= 39.6; z += 2) bx(L, x - 0.04, x + 0.04, 0, 2, z - 0.04, z + 0.04, steel); for (const y of [0.15, 1.95]) bx(L, x - 0.03, x + 0.03, y - 0.03, y, 33.5, 39.6, steel);
+    const fm = new THREE.MeshStandardMaterial({ color: 0x8a8e92, metalness: 0.4, roughness: 0.6, alphaTest: 0.5, side: THREE.DoubleSide, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.strokeStyle = '#ccc'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 16); g.lineTo(16, 0); g.lineTo(32, 16); g.lineTo(16, 32); g.closePath(); g.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 4); return t })() });
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 1.9), fm); f.rotation.y = Math.PI / 2; f.position.set(x, 1.05, 36.55); f.userData.dyn = true; S.add(f); addBox(x, 36.55, 0.08, 3.05, 0, 0.85) }
+  // debris piles at blasted corners
+  for (const [x, z, n] of [[25.6, 19.5, 9], [9.2, -29.5, 7], [-25, 31.8, 8], [-16.5, -9.8, 6]]) { const r = mrand(Math.round(x * 13 + z * 7 + 99)); for (let i = 0; i < n; i++) { const s = 0.15 + r() * 0.35, px = x + (r() - 0.5) * 2.4, pz = z + (r() - 0.5) * 1.6; bx(L, px - s, px + s, 0, s * 0.9, pz - s * 0.8, pz + s * 0.8, [0x6a6660, 0x7a5a44, 0x4c4a48][i % 3], [r() * 0.6, r() * 3, r() * 0.6]) } }
+  const g = boxUV(mergeGeometries(L.map(x => x.index ? x.toNonIndexed() : x), false)); const m = new THREE.Mesh(g, W.propM); m.castShadow = true; m.receiveShadow = true; STATIC.add(m);
 }

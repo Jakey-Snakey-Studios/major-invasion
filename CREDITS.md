@@ -45,3 +45,4 @@
 - Fire hydrant from Jacob's Game Assets library (Poly Haven, CC0), simplified for this game.
 - Ricochets and distant gunshot tails: Sonniss GDC Game Audio Bundle (royalty free), the same files as Dead Man's Hand (Justsoundeffects Steampunk Gadgets ricochets; Dramatic Cat).
 - Removed with the old modes: the Sketchfab hero and SWAT squad, the alien creature, the mech, and the Rapier, recast and three.quarks libraries.
+- Buildings, interiors, poles, scaffolding, sandbag nests and fence (0.15.0): built in code for this game from simple shapes, textured with the ambientCG sets above (PaintedPlaster013, Bricks105, Concrete046, PavingStones142).

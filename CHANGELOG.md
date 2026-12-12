@@ -1,6 +1,14 @@
 # Major Invasion Changelog
 
 
+
+## 0.15.0 (Dec 12, 2026) Buildings
+- Three buildings built from a modular XCOM 2 style kit on a 3 m grid: a diner (SE), a pharmacy (NE) and an auto repair garage (SW). Storefront windows and doors, a lit sign and striped awning on each front, furnished rooms (diner booths and counter, pharmacy shelves, garage lifts, drums and bench)
+- Destruction with authored states: every wall piece goes intact, then damaged (notched top, holes, glass gone, chunks at its foot), then destroyed (rubble heap, room exposed). Only blasts break walls (frags, airstrikes, car and drone explosions); cover drops from full to waist-high to none, and enemies re-path through the gaps. Knock out a third of a building's walls and the roof caves in
+- Cutaway: inside a building, or just north of it, the roof and awning fade and the walls drop to waist height
+- Street elements: power poles with sagging wires along Hollis, two sandbag nests, scaffolding on the pharmacy, a fenced garage yard, newspaper boxes, rubble piles
+- Benchmark: its heavy moments now include blowing open the nearest building wall
+- Cost: each building is one wall mesh (rebuilt only when a piece changes state or the cutaway toggles), one roof, one sign; interiors and street extras merge into the level's baked meshes
 ## 0.14.1 (Dec 12, 2026) Benchmark
 - Benchmark button on the title (or `#bench`): a 45 s auto-played fight with an 18-enemy wave, an airstrike and car blasts, then a results card measured on the device itself (average fps, 95th-percentile frame time, slowest 1%, hitches over 33 ms, peak draw calls and triangles, resolution scale, screen, tier) with Copy Results. iPad numbers now come from the iPad, not a desktop GPU.
 ## 0.14.0 (Dec 12, 2026) Street Level

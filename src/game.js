@@ -7,8 +7,9 @@ import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide,
 import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist } from './actors.js';
 import { TPL, rig, play as playClip } from './cast.js';
 
-export const VERSION = '0.14.1';
+export const VERSION = '0.15.0';
 export const CHANGES = [
+  ['0.15.0 Buildings', 'Three buildings on the block: a diner, a pharmacy and an auto repair garage, with storefront windows, doors, signs, awnings and furnished rooms you can fight through', 'XCOM 2 style destruction: blasts crack walls, then knock them down to rubble; cover drops from full to waist-high to none and enemies path through the gaps; knock out enough walls and the roof caves in', 'Step inside or behind a building and its roof fades and the walls drop to waist height, so you never lose sight of yourself', 'New street detail: power poles with sagging wires, sandbag nests, scaffolding, a fenced garage yard, newspaper boxes and rubble piles', 'Benchmark now also blows open a building wall'],
   ['0.14.1 Benchmark', 'Benchmark button on the title screen: a 45 second auto-played fight with a big wave and an airstrike, then a results card (frame rate, slowest frames, hitches) measured on your own device'],
   ['0.14.0 Street Level', 'Movement fixed: animations no longer slide and snap back, legs follow your movement while the chest aims, feet match your speed', 'A real rifle-ready stance, rifle held in both hands', 'The giant white light is gone (a runaway explosion light)', 'New street: Meshy street lights, parked cars in real colours, benches, bus stops, bins, cones, raised planters, an asphalt car park and a concrete checkpoint', 'Smoother explosions, cleaner roads, closer camera, the airstrike jet no longer fills the screen, harder-hitting drop-in'],
   ['0.13.1 Smooth And Clean', 'Every street prop and enemy rebuilt light for a top-down camera: about a quarter of the triangles', 'Gun light no longer strobes or bleaches the street: one steady muzzle glow while firing', 'Same shadows on every device, every enemy animates every frame, no blurry resolution drop', 'Cover posts are clean concrete barriers; burnt cars settle as blackened shells'],
@@ -309,6 +310,7 @@ function runBench() {
     if (ev === 0 && el > WARM + 8000) { ev++; const k = [['walker', 8], ['runner', 4], ['trooper', 3], ['drone', 2], ['stalker', 1]]; let n = 0; for (const [t, c] of k) for (let j = 0; j < c; j++, n++) { const a = n / 18 * 6.283; try { spawn(t, P.x + Math.cos(a) * 14, P.z + Math.sin(a) * 11) } catch (e) {} } }
     if (ev === 1 && el > WARM + 18000) { ev++; G.strat.air = 0; callStrat('air') }
     if (ev === 2 && el > WARM + 30000) { ev++; for (let j = 0; j < 3; j++) later(j * 0.25, () => { const x = P.x + rnd(-8, 8), z = P.z - 8 + rnd(-3, 3); explosion(x, z, 1.1); blast(x, z, 4.5, 200) }) }
+    if (ev === 3 && el > WARM + 36000 && W.bldWalls) { ev++; let best = null, bd = 1e9; for (const p of W.bldWalls) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (p.state < 2 && d < bd) { bd = d; best = p } } if (best) for (let j = 0; j < 2; j++) later(j * 0.3, () => { explosion(best.x + best.nx, best.z + best.nz, 1.1); blast(best.x + best.nx * 0.5, best.z + best.nz * 0.5, 4.5, 220) }) }
     if (el > WARM + LEN) { done = true; finish() }
   };
   requestAnimationFrame(step);
