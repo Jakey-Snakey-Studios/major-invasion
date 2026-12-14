@@ -38,9 +38,8 @@ function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castSha
 // through the left hand, so both hands sit on the gun in every clip of the pack (they were authored holding a rifle).
 // 0.13.0-0.15.0 oriented it to the body's forward in Meshy's "Run and Shoot" pose, which left it hanging vertically.
 const GUNFIT = { len: 0.86, grip: 0.3 };
-function attachGun(c, model = RIFLE, pre = null) {
+function attachGun(c, model = RIFLE) {
   const hand = bone(c, /RightHand$/), lh = bone(c, /LeftHand$/); if (!hand || !lh || !model) return null;
-  if (pre) return attachPrefit(c, hand, lh, model, pre);
   // 1. normalise the model: long axis on +X, barrel toward +X, length GUNFIT.len, grip at the origin
   const gun = model.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
   const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
@@ -67,43 +66,110 @@ function attachGun(c, model = RIFLE, pre = null) {
   const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip);
   act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return { pivot, tip, q: c.gunQ };
 }
-// a gun model that is already laid out (barrel +X, grip at the origin): scale to its real length, same hand fit as the rifle
-function attachPrefit(c, hand, lh, model, pre) {
-  const k = pre.fit / pre.len, g2 = new THREE.Group(), gun = model.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(k); g2.add(gun);
-  const act = c.acts['R Idle Aiming']; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
-  const rp = hand.getWorldPosition(new THREE.Vector3()), lp = lh.getWorldPosition(new THREE.Vector3());
-  const X = lp.clone().sub(rp).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
-  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-  const holder = new THREE.Group(), ws = new THREE.Vector3(); hand.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); hand.add(holder);
-  const pivot = new THREE.Group(); pivot.add(g2); holder.add(pivot); holder.updateMatrixWorld(true);
-  const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
-  const palm = rp.clone().addScaledVector(X, 0.06).addScaledVector(Y, -0.045); pivot.position.copy(holder.worldToLocal(palm));
-  const tip = new THREE.Object3D(); tip.position.set(pre.muzzle[0] * k, pre.muzzle[2] * k, 0); g2.add(tip);   // Blender z (up) is glTF y
-  act.stop(); return { pivot, tip, q: pivot.quaternion.clone() };
-}
 // ---------- weapons (0.20.0): the rifle is always there; a pickup swaps in a heavy weapon until its ammo runs out ----------
 export const WPN = {
-  shotgun: { name: 'Shotgun', ammo: 18, cd: 0.68, kick: 0.34, shake: 0.18, fit: 0.98 },
-  hmg: { name: 'Machine Gun', ammo: 160, cd: 0.068, kick: 0.14, shake: 0.035, fit: 1.2, slow: 0.85 },
-  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12 } };
+  shotgun: { name: 'Shotgun', ammo: 18, cd: 0.68, kick: 0.34, shake: 0.18, fit: 0.98, fore: 0.3 },
+  hmg: { name: 'Machine Gun', ammo: 160, cd: 0.068, kick: 0.14, shake: 0.035, fit: 1.2, slow: 0.85, fore: 0.32 },
+  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12, fore: 0.22 } };
 export function setWeapon(w) { const c = P.c; if (!c || !c.guns || !c.guns[w]) w = 'rifle'; P.wpn = w; if (!c || !c.guns) return;
-  for (const [k, g] of Object.entries(c.guns)) g.pivot.visible = k === w; const g = c.guns[w]; c.gun = g.pivot; c.tip = g.tip; c.gunQ = g.q }
+  for (const [k, g] of Object.entries(c.guns)) g.g.visible = k === w; const g = c.guns[w]; c.tip = g.tip; if (c.hold) c.hold.fore = g.fore }
+// ---------- the hold (0.21.0): the gun rides the upper chest, stock in the right shoulder pocket; both arms are solved
+// onto it every frame (two-bone IK), so every clip and every gun gets hands on the grip and the handguard.
+// The retargeted Pro Rifle Pack put the rifle at mouth height on Brannigan (taller, longer neck than the source soldier).
+const HOLD = { drop: 0.1, out: 0.05, neck: 0.12, head: 0.2 };
+function rifleGroup() { const gun = RIFLE.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
+  let b = new THREE.Box3().setFromObject(gun), sz = b.getSize(new THREE.Vector3());
+  if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
+  const g2 = new THREE.Group(); g2.add(a); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a); sz = b.getSize(new THREE.Vector3());
+  a.scale.multiplyScalar(GUNFIT.len / sz.x); g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a);
+  const span = [[1e9, -1e9], [1e9, -1e9]], v = new THREE.Vector3(), L = b.max.x - b.min.x;
+  a.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i += 3) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const e = v.x < b.min.x + L * 0.2 ? 0 : v.x > b.max.x - L * 0.2 ? 1 : -1; if (e < 0) continue; span[e][0] = Math.min(span[e][0], v.y); span[e][1] = Math.max(span[e][1], v.y) } });
+  if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
+  const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
+  const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip); return { g: g2, tip, fore: null } }
+function prefitGroup(k) { const j = GJ[k], sc = WPN[k].fit / j.len, g2 = new THREE.Group(), gun = GUNS[k].clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(sc); g2.add(gun);
+  const tip = new THREE.Object3D(); tip.position.set(j.muzzle[0] * sc, j.muzzle[2] * sc, 0); g2.add(tip);   // Blender z (up) is glTF y
+  return { g: g2, tip, fore: WPN[k].fore != null ? WPN[k].fore : null } }
+const _h = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion() };
+function holdSetup(c) {
+  const B = re => bone(c, re); const chest = B(/(^|rig)Spine0?2$/), arms = {};
+  for (const s of ['Right', 'Left']) arms[s] = { u: B(new RegExp(s + 'Arm$')), f: B(new RegExp(s + 'ForeArm$')), h: B(new RegExp(s + 'Hand$')) };
+  if (!chest || !RIFLE || !arms.Right.h || !arms.Left.h) { const r = attachGun(c); if (r) { c.guns = { rifle: { g: r.pivot, tip: r.tip } }; c.gun = r.pivot; c.gunQ = r.q } return }
+  // calibrate in the mocap aim pose: where the hands sit on the rifle line and how they are turned
+  const act = c.acts['R Idle Aiming']; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const W = o => o.getWorldPosition(new THREE.Vector3()), WQ = o => o.getWorldQuaternion(new THREE.Quaternion());
+  const rp = W(arms.Right.h), lp = W(arms.Left.h);
+  const X0 = lp.clone().sub(rp).normalize(), Z0 = new THREE.Vector3().crossVectors(X0, _Y).normalize(), Y0 = new THREE.Vector3().crossVectors(Z0, X0);
+  const G0 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X0, Y0, Z0)), G0i = G0.clone().invert();
+  const grip0 = rp.clone().addScaledVector(X0, 0.06).addScaledVector(Y0, -0.045);
+  // the new gun frame: level, pointing where the mocap pointed, lowered into the shoulder pocket and a little out to the right
+  const X = new THREE.Vector3(X0.x, 0, X0.z).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = _Y.clone();
+  const G = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)), Gi = G.clone().invert();
+  const grip = grip0.clone().addScaledVector(Y, -HOLD.drop).addScaledVector(Z, HOLD.out);
+  const hold = c.hold = { arms, side: {}, head: B(/(^|rig)Head$/), neck: B(/(^|rig)Neck$/) };
+  for (const s of ['Right', 'Left']) { const A = arms[s];
+    hold.side[s] = { rot: G0i.clone().multiply(WQ(A.h)),                                      // hand turn relative to the gun
+      at: W(A.h).sub(grip0).applyQuaternion(G0i),                                           // wrist position in gun space
+      la: W(A.f).distanceTo(W(A.u)), lb: W(A.h).distanceTo(W(A.f)) } }
+  // the anchor: a node on the chest at the grip, turned to the gun frame, at world scale
+  const holder = new THREE.Group(), ws = new THREE.Vector3(); chest.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); chest.add(holder);
+  const pivot = new THREE.Group(); holder.add(pivot); holder.updateMatrixWorld(true);
+  pivot.quaternion.copy(holder.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(G)); pivot.position.copy(holder.worldToLocal(grip.clone()));
+  c.gun = pivot; c.gunQ = pivot.quaternion.clone(); c.guns = { rifle: rifleGroup() };
+  for (const k in GUNS) if (GJ[k]) c.guns[k] = prefitGroup(k);
+  for (const g of Object.values(c.guns)) pivot.add(g.g);
+  act.stop(); setWeapon('rifle');
+}
+// aim bone b so that its child point moves toward target (world)
+function aimAt(b, from, to) { const { q, q2 } = _h; q.setFromUnitVectors(from.normalize(), to.normalize()); b.getWorldQuaternion(q2); q.multiply(q2); b.parent.getWorldQuaternion(q2); b.quaternion.copy(q2.invert().multiply(q)); b.updateMatrixWorld(true) }
+function solveArm(A, sd, T, pole, handQ) {
+  const S0 = A.u.getWorldPosition(_h.a), E0 = A.f.getWorldPosition(_h.b).clone(), Sp = S0.clone();
+  const a = sd.la, b = sd.lb, n = T.clone().sub(Sp), d = clamp(n.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3); n.normalize();
+  const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+  const p = pole.clone().sub(Sp); p.addScaledVector(n, -p.dot(n)).normalize();
+  const E = Sp.clone().addScaledVector(n, x).addScaledVector(p, h);
+  aimAt(A.u, E0.sub(Sp), E.clone().sub(Sp));
+  const Ef = A.f.getWorldPosition(new THREE.Vector3()), H0 = A.h.getWorldPosition(new THREE.Vector3());
+  aimAt(A.f, H0.sub(Ef), T.clone().sub(Ef));
+  A.f.getWorldQuaternion(_h.q3); A.h.quaternion.copy(_h.q3.invert().multiply(handQ)); A.h.updateMatrixWorld(true);
+}
+export function holdIK(c) { const H = c && c.hold; if (!H || !c.gun) return;
+  c.root.updateMatrixWorld(true);
+  // keep the barrel level whatever the chest does (running leans the chest forward), then the reload tilt on top
+  if (!P.dead) { const q = c.gun.getWorldQuaternion(_h.q), f = new THREE.Vector3(1, 0, 0).applyQuaternion(q); f.y = 0;
+    if (f.lengthSq() > 1e-4) { f.normalize(); const z = new THREE.Vector3().crossVectors(f, _Y).normalize(); const lv = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, _Y, z));
+      c.gun.parent.getWorldQuaternion(_h.q2); c.gun.quaternion.copy(_h.q2.invert().multiply(lv)) }
+    if (c === P.c && P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) }
+    c.gun.updateMatrixWorld(true) }
+  const G = c.gun.getWorldQuaternion(new THREE.Quaternion()), O = c.gun.getWorldPosition(new THREE.Vector3());
+  const ex = new THREE.Vector3(1, 0, 0).applyQuaternion(G), ey = new THREE.Vector3(0, 1, 0).applyQuaternion(G), ez = new THREE.Vector3(0, 0, 1).applyQuaternion(G);
+  for (const s of ['Right', 'Left']) { const sd = H.side[s], A = H.arms[s];
+    const at = sd.at.clone(); if (s === 'Left' && H.fore != null) at.x = H.fore;
+    const T = O.clone().addScaledVector(ex, at.x).addScaledVector(ey, at.y).addScaledVector(ez, at.z);
+    const Sh = A.u.getWorldPosition(new THREE.Vector3());
+    // elbows: down, the right one out to the side (rifle stance), the left one under the handguard
+    const pole = Sh.clone().addScaledVector(ey, -0.6).addScaledVector(ez, s === 'Right' ? 0.45 : -0.15).addScaledVector(ex, s === 'Right' ? -0.15 : 0.1);
+    solveArm(A, sd, T, pole, G.clone().multiply(sd.rot)) }
+  // head up: the mocap bows it to sights that now sit lower; look along the barrel instead
+  if (!P.dead) for (const [b, a] of [[H.neck, HOLD.neck], [H.head, HOLD.head]]) if (b) { _h.q.setFromAxisAngle(ez, a); b.getWorldQuaternion(_h.q2); _h.q.multiply(_h.q2); b.parent.getWorldQuaternion(_h.q3); b.quaternion.copy(_h.q3.invert().multiply(_h.q)); b.updateMatrixWorld(true) } }
 export function giveGun(w) { if (P.wpn === w) P.wAmmo = Math.min(WPN[w].ammo * 2, P.wAmmo + WPN[w].ammo); else { setWeapon(w); P.wAmmo = WPN[w].ammo; P.reload = 0 } P.fireCd = 0.25; snd('rack', { vol: 0.8 }); HOOK.onGun && HOOK.onGun(WPN[w].name) }
 export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].name] : null;
 const GUNDROP = { n: 14 };
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
-export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); const r = attachGun(P.c); if (r) { P.c.guns = { rifle: r }; for (const k in GUNS) if (GJ[k]) { const g = attachGun(P.c, GUNS[k], { fit: WPN[k].fit, len: GJ[k].len, muzzle: GJ[k].muzzle }); if (g) P.c.guns[k] = g } setWeapon('rifle') } play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
 // (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _gx = new THREE.Vector3();
-export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead || P.roll > 0 || !c.gun) return;
+export function aimTwist() { twist(); holdIK(P.c) }
+function twist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dead || P.roll > 0 || !c.gun) return;
   c.root.updateMatrixWorld(true); c.gun.getWorldQuaternion(_q); _gx.set(1, 0, 0).applyQuaternion(_q);
   const want = Math.atan2(P.ax, P.az), d = clamp(angDiff(Math.atan2(_gx.x, _gx.z), want), -1.4, 1.4); if (Math.abs(d) < 0.005) return;
   _q.setFromAxisAngle(_Y, d / c.spine.length); for (const b of c.spine) { b.parent.getWorldQuaternion(_q2); _q3.copy(_q2).invert().multiply(_q).multiply(_q2); b.quaternion.premultiply(_q3); b.updateMatrixWorld(true) }
   // reload: tip the rifle down and in while the mag is swapped
-  if (P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.quaternion.copy(c.gunQ); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) } else c.gun.quaternion.copy(c.gunQ) }
+  c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
 export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0, wpn: 'rifle', wAmmo: 0 }); setWeapon('rifle'); GUNDROP.n = 14;
   P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; P.c.m.position.y = P.c.t.y; play(P.c, 'R Idle Aiming', { fade: 0 }) }

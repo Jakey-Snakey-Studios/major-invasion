@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.21.0 (Dec 14, 2026) Gun Hold
+Jacob: "hes holding his gun wrong work on that its a big focus".
+- The retargeted Pro Rifle Pack aim put the rifle at mouth height on Brannigan (taller, longer neck than the source soldier): the gun ran through his jaw, his head bowed into it, and the barrel pitched at the ground while running.
+- The gun now rides his upper chest (Spine2), 10 cm lower and 5 cm out to the right of where the mocap held it, stock in the shoulder pocket, barrel kept level in the world. Both arms are solved onto it every frame with two-bone IK (elbows down, the right one out), hand angles taken from the mocap's own grip; each gun sets where the left hand goes on its handguard. Neck and head are lifted to look along the barrel. The reload tilt rides on top. Cost: 0.03 ms a frame.
+- Checked by eye in the lineup from the game camera and from the side: idle, run forward, run left, with all four guns.
+
 ## 0.20.0 (Dec 14, 2026) Brannigan's Guns
 Jacob: "Yes, add weapons" and "needs a movement and mechanics pass" (running looked wrong, shooting felt weak).
 - Running: the template stripped the hips' x and z travel, but Blender rigs export with the armature turned 90 degrees, so in the hips' parent space z is up. That kept the forward travel (he slid 1.95 m and snapped back every cycle) and flattened his bob. cast.js now finds the up axis from the rig and strips the two flat axes. Checked in the game: right run clip for each direction, 0 m hip drift.

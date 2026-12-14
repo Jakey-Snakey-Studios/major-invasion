@@ -4,12 +4,15 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, heavyHud, giveGun, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
+import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.21.0';
 export const CHANGES = [
+  ['0.21.0 Gun Hold', 'Brannigan holds his guns properly: stock in the shoulder, right hand on the grip, left hand on the handguard, the barrel level',
+    'No more rifle in his face: the gun sits at chest height and he looks along the barrel, standing, running and strafing',
+    'Every gun (rifle, shotgun, machine gun, rocket launcher) uses the same hold'],
   ['0.20.0 Brannigan\'s Guns', 'Weapon drops: a shotgun, a machine gun and a rocket launcher fall from the horde (a glowing blue pickup); walk over one to swap it in until its ammo runs out, then the rifle comes back',
     'Shotgun: nine pellets, a pump between shots, knocks zombies off their feet up close. Machine Gun: 160 rounds, slows you a little. Rocket: six rounds, bursts on the first thing it hits (keep your distance)',
     'Running fixed: Brannigan no longer slides forward and snaps back every stride',
@@ -367,7 +370,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, NADE, pullPin, throwNade, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
-  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(w) { giveGun(w) }, LINEUP, TPL, AUDIO };
+  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(w) { giveGun(w) }, hold: () => holdIK(P.c), LINEUP, TPL, AUDIO };
 
 // ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------
 const BENCH = { on: false };

@@ -42,6 +42,7 @@ Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-do
 - [ ] Stalker model is still 13k triangles with four 1024 px maps on desktop
 
 ## Done
+- [x] Gun hold: stock in the shoulder, hands solved onto every gun, no rifle in the face — 0.21.0
 - [x] Brannigan's weapons: shotgun, machine gun and rocket launcher drops — 0.20.0
 - [x] Movement and mechanics pass: running slide fixed, rifle hits harder — 0.20.0
 - [x] Brannigan replaces the resistance rifleman as the hero — 0.19.0
