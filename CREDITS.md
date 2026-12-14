@@ -49,3 +49,14 @@ All from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (roya
 
 ## Added Dec 13 (0.18.0 Street Upgrade)
 - Poly Haven (polyhaven.com), CC0: Ammo Box, Medical Box, Wooden Military Crate, Trashbag, Cardboard Box 01, Metal Jerrycan, Utility Box 02, Planter Box 02, Exterior Aircon Unit. Slimmed for this game with glTF-Transform and meshoptimizer.
+
+## City Models (added Dec 14, 2026; staged in assets/city-real, not yet placed in the game)
+From Sketchfab, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: textures resized to 512 px and converted to WebP with glTF-Transform.
+- chicago.glb: "Realistic chicago buildings" by 99.Miles, https://sketchfab.com/3d-models/realistic-chicago-buildings-c4a3993ef1e84e6d9d5a15c78da88aae
+- oldapt.glb: "Old Apartment Building" by jimbogies, https://sketchfab.com/3d-models/old-apartment-building-a2a27bec2e364496b34ae399ee93cb67
+- modapt.glb: "Modular Apartment Building" by jimbogies, https://sketchfab.com/3d-models/modular-apartment-building-a4553c5449f74dfb979cb6c5d891b063
+- front.glb: "Buildings Front" by Zambur, https://sketchfab.com/3d-models/buildings-front-75876ad5f6bf4a30baa71673c303213d
+- london.glb: "[FREE] London, Kinnaird House" by 99.Miles, https://sketchfab.com/3d-models/free-london-kinnaird-house-ff13d8c9407f4796886a689a758dc862
+- barrier.glb: "Concrete Barrier / Drum Barrel / Fences" by Myjato, https://sketchfab.com/3d-models/concrete-barrier-drum-barrel-fences-0b6775113093414c8174982c4d9337a4
+- lights.glb: "Abandoned street lights pack" by sergeilihandristov, https://sketchfab.com/3d-models/abandoned-street-lights-pack-c853eca300e8435d8fe9206bcb524eda
+- street.glb: "Street Asset Pack" by vmatthew, https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48
