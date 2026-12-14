@@ -1,8 +1,9 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.0 Street Upgrade. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## P1 (Fix Now)
+- [x] Touch buttons and HUD (Jacob, Dec 13: "fix the buttons and UI"): arc layout, counts on buttons, readable cooldowns (0.18.1)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
 - [ ] Touch triangles: the street alone is about 95 to 125k triangles with its shadow pass (budget 100k); fights peak at 104 calls and 160k (desktop-measured, SwiftShader). Cap cut to 12 on touch in 0.17.0; next, fewer shadow casters in the static street or merged LODs
 - [ ] Footsteps for zombies and the hero, sirens, a real fire crackle: none in the library (need a recorded source)
@@ -15,7 +16,7 @@ Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.0 Street Upgrade. One top-do
 - [ ] Still no free realistic match: a modern assault rifle (replaces the Mixamo-pack rifle), a frag grenade (Poly Pizza has low-poly ones), a city bus, street trees and planter shrubs. Options: Sketchfab CC BY (the jss-studio Sketchfab key is invalid, needs a new key), or Tripo/Meshy free monthly credits
 - [x] Street upgrade, part 1 (Jacob, Dec 13: "the street level needs a big upgrade, needs more buildings too"): laundromat and hardware store, Poly Haven clutter, rooftop AC units (0.18.0)
 - [ ] Street upgrade, part 2: a third new building in the NE checkpoint block, fire escapes and roller shutters on the city-frame facades (Poly Haven, already in Game Assets), varied frame heights, a parapet on the frame roofs
-- [ ] Uncommitted lighting and camera work (brighter night, per-side rim colours, higher narrower camera, `aimTorch`) is sitting in the main checkout from the Dec 13 "Major invasion cleanup" session, labelled 0.18.0. It was never shipped; review it with Jacob and ship it as 0.18.1 on top of the street upgrade (it also edits src/world.js)
+- [ ] Uncommitted lighting and camera work (brighter night, per-side rim colours, higher narrower camera, `aimTorch`) is sitting in the main checkout from the Dec 13 "Major invasion cleanup" session, labelled 0.18.0. It was never shipped; review it with Jacob and ship it as 0.18.2 on top of the street upgrade and the 0.18.1 touch controls (it also edits src/world.js)
 - [ ] Interiors next: a second storey on the diner with stairs and a floor that drops (XCOM 2), and the upper floor fading when you're under it
 - [ ] Grenade on a controller (the game has no gamepad gameplay yet; only the pause menu reads a controller)
 - [ ] Pacing check with Jacob on the iPad: does wave 3 still spike? (The bot never dodges, so its deaths overstate it)

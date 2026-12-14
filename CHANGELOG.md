@@ -1,5 +1,12 @@
 # Major Invasion Changelog
 
+## 0.18.1 (Dec 13, 2026) Touch Controls
+Jacob (screenshot of 0.18.0 in the browser pane): "fix the buttons and UI".
+- Reload, Frag and Dash: 72 px (62 px on phones, was 66x58), in an arc around the bottom-right corner (Brawl Stars style) instead of a row floating 170 px up the right side; the corner stays free for the aim stick.
+- The frag count and dash charges are on the Frag and Dash buttons; the separate Frag/Dash chips under the card are hidden on touch. Frag dims at zero.
+- Strike and Supply: the recharge shade sits behind the label (it covered the word before), the label dims while recharging, and the seconds left show in the corner. 72x66 on touch; the two no longer touch or overlap on phones.
+- Tested headless (Chrome, no window) at 1180x820, 1133x744, 844x390, 1190x1030 and desktop 1440x900; taps on Reload, Dash, Frag and Supply checked on iPad and phone sizes.
+
 ## 0.18.0 (Dec 13, 2026) Street Upgrade
 Jacob: "The street level needs a big upgrade, needs more buildings too", and the model list should come from free sources.
 - Two new enterable buildings on the XCOM 2 kit (breakable walls, cutaway, doors, signs, awnings, interiors): LAUNDROMAT on the SE plaza (washers along the back, a folding table) and HARDWARE on the crash-site block (stocked shelving, a counter).

@@ -8,8 +8,10 @@ import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, ste
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.18.1';
 export const CHANGES = [
+  ['0.18.1 Touch Controls', 'Reload, Frag and Dash sit in an arc around your right thumb, bigger, with your frag count and dash charges on the buttons',
+    'Strike and Supply show the seconds left and stay readable while they recharge'],
   ['0.18.0 Street Upgrade', 'Two new buildings you can enter and blow open: a laundromat on the plaza and a hardware store by the crash site',
     'Trash bags and boxes heaped against the walls, utility boxes on the kerbs, crates and jerrycans at the checkpoint, AC units on the rooftops',
     'Real-world pickups: a steel ammo can, a first-aid case and a wooden supply crate'],
@@ -242,11 +244,11 @@ function hud() {
   $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < 35);
   $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle';
   $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
-  $('gN').textContent = P.frags;
-  $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`;
+  $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
+  $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
   const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of 4';
   $('obj').textContent = obj; $('kN').textContent = P.kills;
-  for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%' }
+  for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%'; b.dataset.cd = Math.ceil(G.strat[k]) + 's' }
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
 }
 // off-screen arrows for ranged threats, the boss and the landing zone
