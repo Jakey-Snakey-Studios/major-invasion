@@ -22,7 +22,8 @@ export async function loadCast() {
     template('drone', 'assets/lo/c_alien_drone.glb', 0.9, { rim: RIM.alien }),
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
-    ...[['mag', 'ammo', 0.75], ['health', 'healthpack', 0.8], ['frag', 'grenade', 0.5], ['crate', 'crate_tarp_large', 1.6]].map(([k, n, sz]) => opt((n === 'ammo' ? 'assets/lo/' : 'assets/x/') + n + '.glb').then(g => { if (g) { if (k === 'crate') g.scene.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); PK[k] = fit(g.scene, sz) } })),
+    // 0.18.0: real-world pickups from Poly Haven (CC0): a steel ammo can, a first-aid case, a wooden military supply crate
+    ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) })),
     opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
     opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
 }

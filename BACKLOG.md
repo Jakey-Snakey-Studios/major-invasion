@@ -1,6 +1,6 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.17.0 Polish (feature freeze). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.0 Street Upgrade. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## P1 (Fix Now)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
@@ -11,7 +11,11 @@ Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.17.0 Polish (feature freeze). O
 ## P2 (Jacob Asked)
 - [x] 0.15.0 verdict (no polish, NPCs broken, textures don't match, bland terrain, bad sound): lineup audit, one material pass, set dressing, full recorded-sound rebuild (0.17.0)
 - [x] Dec 12 notes: pause menu, hero rig/grip/animation, no drop pod or respawn, grenade system, pacing and optimisation, doors, plugin pass (0.16.0)
-- [ ] Meshy jobs waiting for Jacob's Meshy sign-in (the session can't use his browser): a modern assault rifle (replaces the Mixamo-pack rifle), a frag grenade, ammo box, medkit, supply crate, a city bus, street trees and planter shrubs. Then file them under `Game Assets/Meshy/Major Invasion` for the other games (the library was connected read-only on Dec 12, so nothing new could be written there)
+- [x] Ammo box, medkit and supply crate: free Poly Haven models (0.18.0)
+- [ ] Still no free realistic match: a modern assault rifle (replaces the Mixamo-pack rifle), a frag grenade (Poly Pizza has low-poly ones), a city bus, street trees and planter shrubs. Options: Sketchfab CC BY (the jss-studio Sketchfab key is invalid, needs a new key), or Tripo/Meshy free monthly credits
+- [x] Street upgrade, part 1 (Jacob, Dec 13: "the street level needs a big upgrade, needs more buildings too"): laundromat and hardware store, Poly Haven clutter, rooftop AC units (0.18.0)
+- [ ] Street upgrade, part 2: a third new building in the NE checkpoint block, fire escapes and roller shutters on the city-frame facades (Poly Haven, already in Game Assets), varied frame heights, a parapet on the frame roofs
+- [ ] Uncommitted lighting and camera work (brighter night, per-side rim colours, higher narrower camera, `aimTorch`) is sitting in the main checkout from the Dec 13 "Major invasion cleanup" session, labelled 0.18.0. It was never shipped; review it with Jacob and ship it as 0.18.1 on top of the street upgrade (it also edits src/world.js)
 - [ ] Interiors next: a second storey on the diner with stairs and a floor that drops (XCOM 2), and the upper floor fading when you're under it
 - [ ] Grenade on a controller (the game has no gamepad gameplay yet; only the pause menu reads a controller)
 - [ ] Pacing check with Jacob on the iPad: does wave 3 still spike? (The bot never dodges, so its deaths overstate it)

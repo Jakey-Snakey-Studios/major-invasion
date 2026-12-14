@@ -228,6 +228,8 @@ export async function buildLevel() {
     opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
+    // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)
+    ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
     ...['sedan', 'hatch', 'suv', 'wagon', 'pickup'].flatMap(n => [load('assets/kit/car_' + n + '.glb').then(g => K['car_' + n] = g), load('assets/kit/car_' + n + '_far.glb').then(g => K['far_' + n] = g)])]);
   K.lamp = K.streetlight;
 
@@ -257,7 +259,7 @@ export async function buildLevel() {
     const lotC = PBR('Concrete046', [1, 1], { rough: 0.9, col: 0x5c5853 }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.6 });  // 0.17.0: darker, it read as a bright flat slab at night lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1;
     for (const [m, x, z] of [[lotA, -(SW + E) / 2, (SW + E) / 2], [lotC, (SW + E) / 2, -(SW + E) / 2]]) { const L = new THREE.Mesh(new THREE.PlaneGeometry(E - SW, E - SW), m); L.rotation.x = -Math.PI / 2; L.position.set(x, 0.02, z); L.receiveShadow = true; STATIC.add(L) } }
   // city frame: modular facades just outside the north, west and east edges (lit windows here and there)
-  W.fronts = [];
+  W.fronts = []; W.roofs = [];
   if (K.apt && K.fac) { const lit = [new THREE.MeshBasicMaterial({ color: 0xd99a58 }), new THREE.MeshBasicMaterial({ color: 0x7fa8d8 })]; const fillM = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 1 }), roofM = PBR('Concrete046', [8, 8], { col: 0x8a857e, rough: 0.95 });
     const APT = { shops: ['door_window_small_01', 'door_centered_large_01', 'door_window_small_05', 'door_offset_small_03'], win: ['window_centered_double_01', 'window_centered_small_01', 'window_centered_double_02'] };
     const FAC = { shops: ['door_recessed_large_01', 'door_window_small_01'], win: ['window_tall_large_02', 'window_centered_medium_01'] };
@@ -275,7 +277,7 @@ export async function buildLevel() {
       const fx = -nx * (E + 0.6), fz = -nz * (E + 0.6), along = side * (SW + 1 + span / 2), cx = fx + (nz ? along : 0) - nx * D / 2, cz = fz + (nx ? along : 0) - nz * D / 2;
       const x0 = fx + (nz ? along : 0) - ux * (bays * 3 / 2 + 1.5), z0 = fz + (nx ? along : 0) - uz * (bays * 3 / 2 + 1.5); face(kit, K2, STATIC, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0 * 3);
       const fill = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 : D, top - 0.2, nz ? D : bays * 3), fillM); fill.position.set(cx - nx * 0.4, (top - 0.2) / 2, cz - nz * 0.4); STATIC.add(fill);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof) } }
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(nz ? bays * 3 + 0.4 : D + 0.4, 0.3, nz ? D + 0.4 : bays * 3 + 0.4), roofM); roof.position.set(cx - nx * 0.4, top + 0.05, cz - nz * 0.4); STATIC.add(roof); W.roofs.push({ x: cx - nx * 0.4, z: cz - nz * 0.4, y: top + 0.2, nx, nz, len: bays * 3, D }) } }
 
   // ruined brick runs: low cover
   const brick = PBR('Bricks105', [1, 1], { rough: 0.9, col: 0xb5aaa0 });
@@ -386,9 +388,40 @@ export async function buildLevel() {
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
-  buildBuildings(); extras(K); dressing();
+  buildBuildings(); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   return K;
+}
+
+// ---------- street clutter (0.18.0): Poly Haven props (CC0) where people left things ----------
+// Trash bags and boxes heaped against walls, utility boxes on the kerbs, jerrycans and crates at the checkpoint, AC units
+// on the city-frame roofs (the top-down camera sees every roof). All static: baked into the level's merged draws.
+function clutter(K) {
+  const r = mrand(1807), on = (x, z, rad) => W.boxes.some(b => { if (!b.on) return false; const ox = x - b.cx, oz = z - b.cz, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c; return Math.abs(lx) < b.hx + rad && Math.abs(lz) < b.hz + rad });
+  const road = (x, z) => Math.abs(x) < RW + 0.4 || Math.abs(z) < RW + 0.4;
+  const ok = (x, z, rad = 0.5) => Math.abs(x) < ARENA - 0.8 && Math.abs(z) < ARENA - 0.8 && !road(x, z) && freeOfBld(x, z, 0.2) && !on(x, z, rad);
+  const put = (g, x, z, len, ry, y = 0, axis = 'h') => { if (!g) return null; const o = place(g, x, y, z, ry); fitTo(o, len, axis); o.position.y += y; prep(o, len > 0.9); return o };
+  // a heap: two to five bags with a box or two, one low collision box (stops walking, not bullets)
+  const heap = (x, z, ry, n) => { if (!ok(x, z, 0.9)) return false; for (let i = 0; i < n; i++) { const a = ry + (i - n / 2) * 0.55, d = 0.35 + r() * 0.35, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (i % 3 === 2) put(K.ph_cardboard_box_01, px, pz, 0.55 + r() * 0.2, r() * 6); else put(K.ph_trashbag, px, pz, 0.6 + r() * 0.25, r() * 6) }
+    addBox(x, z, 0.75, 0.75, 0, 0.6); return true };
+  // against the city frame (north, west and east edges) and along the walls of the enterable buildings
+  let n = 0, k = 0; const want = TOUCH ? 10 : 18;
+  while (n < want && k++ < 300) { const side = k % 3, al = (r() - 0.5) * 2 * (ARENA - 3), inset = ARENA - 1.4;
+    const [x, z, ry] = side === 0 ? [al, -inset, Math.PI / 2] : side === 1 ? [-inset, al, 0] : [inset, al, Math.PI]; if (Math.abs(al) < SW + 1.5) continue;
+    if (heap(x, z, ry, 2 + (r() * 4 | 0))) n++ }
+  for (const b of BLD) { const W2 = b.w * BAY, D2 = b.d * BAY, back = b.front === 'n' ? b.z0 + D2 + 0.8 : b.z0 - 0.8;
+    heap(b.x0 + W2 * 0.25, back, 0, 3 + (r() * 2 | 0)); heap(b.x0 - 0.8, b.z0 + D2 * 0.5, Math.PI / 2, 2 + (r() * 2 | 0)) }
+  // utility boxes on the kerbs, backs to the street
+  for (const [x, z, ry] of [[-30, SW + 0.9, Math.PI], [16, SW + 0.9, Math.PI], [-SW - 0.9, -30, Math.PI / 2], [SW + 0.9, 30, -Math.PI / 2], [-16, -SW - 0.9, 0]]) if (ok(x, z, 0.6)) { const o = put(K.ph_utility_box_02, x, z, 1.15, ry, 0, 'y'); if (o) boxOf(o, 0.05, 1.1) }
+  // the checkpoint: stacked military crates and jerrycans by the barrels
+  for (const [x, z, ry, y] of [[30.5, -16.5, 0.1, 0], [31.9, -16.4, -0.05, 0], [31.2, -16.45, 0.4, 0.48], [16.2, -21, 1.5, 0]]) if (y > 0 || ok(x, z, 0.7)) { const o = put(K.ph_wooden_military_crate, x, z, 1.25, ry, y); if (o && !y) boxOf(o, 0.05, 0.9) }
+  for (const [x, z] of [[19.6, -23.8], [20.1, -24.2], [-22.4, 20.1], [-34.5, 19.8], [-33.9, 20.3]]) if (ok(x, z, 0.3)) put(K.ph_metal_jerrycan, x, z, 0.45, r() * 6, 0, 'y');
+  // planters either side of the laundromat door
+  for (const x of [11.4, 17.6]) if (ok(x, 20.2, 0.4)) { const o = put(K.ph_planter_box_02, x, 20.2, 1.7, 0); if (o) boxOf(o, 0.05, 0.5) }
+  // AC units on the city-frame roofs, set back from the street edge
+  if (K.ph_exterior_aircon_unit) for (const R of W.roofs) { const per = TOUCH ? 1 : 5; for (let i = 0; i < per; i++) { const al = (i + 0.5) / per - 0.5 + (r() - 0.5) * 0.15, off = (r() - 0.3) * R.D * 0.4;
+      const x = R.x + (R.nz ? al * R.len : off * -R.nx), z = R.z + (R.nx ? al * R.len : off * -R.nz); put(K.ph_exterior_aircon_unit, x, z, 1.9 + r() * 0.6, Math.atan2(R.nx, R.nz) + (r() < 0.5 ? 0 : Math.PI / 2), R.y) } }
 }
 
 // ---------- set dressing (0.17.0): library decals, alien creep, checkpoint beacons ----------
@@ -436,6 +469,9 @@ export const BLD = [
   { id: 'diner', name: 'DINER', x0: 27, z0: 12, w: 3, d: 2, front: 'n', tex: 'PaintedPlaster013', wall: 0xb7c4b8, trim: 0x2c4a44, awn: [0x9e2a22, 0xe8e0d0] },
   { id: 'pharm', name: 'PHARMACY', x0: 10, z0: -37, w: 3, d: 2, front: 's', tex: 'Bricks105', wall: 0xa88878, trim: 0x23282c, awn: [0x2e6b3e, 0xe8e0d0] },
   { id: 'garage', name: 'AUTO REPAIR', x0: -38, z0: 33.5, w: 4, d: 2, front: 'n', tex: 'Concrete046', wall: 0x9a958c, trim: 0x3a3226, awn: null },
+  // 0.18.0 street upgrade: a laundromat on the plaza and a hardware store on the crash-site block
+  { id: 'laund', name: 'LAUNDROMAT', x0: 10, z0: 21, w: 3, d: 2, front: 'n', tex: 'PaintedPlaster013', wall: 0xc9bfa8, trim: 0x24384a, awn: [0x2a5a8a, 0xe8e0d0] },
+  { id: 'hardw', name: 'HARDWARE', x0: -26, z0: -16, w: 3, d: 2, front: 's', tex: 'Bricks105', wall: 0x9a7262, trim: 0x2a2420, awn: [0xb8701a, 0x2a2420] },
 ];
 // is a spot clear of every building footprint (+pad)?
 export const freeOfBld = (x, z, pad = 1.2) => !BLD.some(b => x > b.x0 - pad && x < b.x0 + b.w * 3 + pad && z > b.z0 - pad && z < b.z0 + b.d * 3 + pad);
@@ -492,6 +528,12 @@ function interior(b, root, cx, cz, W2, D2) {
     bx(L, cx + 2.2, cx + 5.4, 0, 0.95, back - 0.4, back + 0.4, 0x8a2a20); for (let i = 0; i < 6; i++) bx(L, cx + 2.4 + i * 0.5, cx + 2.75 + i * 0.5, 0.95, 1.15 + r() * 0.2, back - 0.2, back + 0.2, 0x505456);
     for (let i = 0; i < 3; i++) { const x = cx + 3.2 + i * 0.7, z = cz + 0.6; const g = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10); g.translate(x, 0.45, z); const n = g.attributes.position.count, c = new Float32Array(n * 3).fill(0); for (let j = 0; j < n; j++) { c[j * 3] = 0.25; c[j * 3 + 1] = 0.35; c[j * 3 + 2] = 0.55 } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); L.push(g) }
     addBox(cx + 3.8, back, 1.6, 0.4, 0, 0.95); addBox(cx + 3.9, cz + 0.6, 1.1, 0.35, 0, 0.9) }
+  if (b.id === 'laund') { for (let i = 0; i < 6; i++) { const x = cx - W2 / 2 + 1.0 + i * 1.15; bx(L, x - 0.45, x + 0.45, 0, 0.95, back - 0.4, back + 0.4, 0xd8d8d4); bx(L, x - 0.22, x + 0.22, 0.35, 0.75, back + fz * 0.41 - 0.02, back + fz * 0.41 + 0.02, 0x2a3036) }
+    addBox(cx, back, (W2 - 1.4) / 2, 0.4, 0, 0.95); bx(L, cx - 2.2, cx + 2.2, 0, 0.82, cz + fz * 0.3 - 0.4, cz + fz * 0.3 + 0.4, 0x8a7a62); addBox(cx, cz + fz * 0.3, 2.2, 0.4, 0, 0.82);
+    for (let i = 0; i < 4; i++) { const x = cx - 1.8 + i * 1.2, z = cz + fz * 0.3; bx(L, x - 0.25, x + 0.25, 0.82, 1.05, z - 0.2, z + 0.2, [0x6a8ab0, 0xc8c0b0, 0xb06a5a, 0x8aa070][i]) } }
+  if (b.id === 'hardw') { for (const z of [cz - 1.2, cz + 0.6]) { bx(L, cx - 3.6, cx + 1.4, 0, 1.8, z - 0.3, z + 0.3, 0x4a4e52);
+      for (let i = 0; i < 10; i++) { const x = cx - 3.4 + i * 0.48, y = 0.4 + (i % 3) * 0.5; bx(L, x, x + 0.38, y, y + 0.3, z - 0.32, z + 0.32, [0xc07a1a, 0x2a6aa8, 0xb83a2a, 0x7a8a3a, 0xd8d0b8][i % 5]) } addBox(cx - 1.1, z, 2.5, 0.3, 0, 1.8) }
+    bx(L, cx + 2.4, cx + 3.6, 0, 1.0, cz - 1.6, cz + 1.4, 0x6a4a32); addBox(cx + 3.0, cz - 0.1, 0.6, 1.5, 0, 1.0) }
   const g = mergeGeometries(L.map(x => x.index ? x.toNonIndexed() : x), false); g.deleteAttribute('uv'); boxUV(g);
   const m = new THREE.Mesh(g, W.propM); m.castShadow = false; m.receiveShadow = true; root.add(m);
 }
@@ -528,7 +570,7 @@ export function buildBuildings() {
           if (!B.fallen && B.pieces.filter(q => q.state >= 2).length >= Math.ceil(B.pieces.length * 0.34)) collapse(B) } };
       p.setBoxes(); B.pieces.push(p); W.props.push(p); W.bldWalls.push(p) }
     // floor, interior, roof
-    const flCol = b.id === 'diner' ? 0x2a2a2c : b.id === 'pharm' ? 0x8a8478 : 0x5a5650;
+    const flCol = b.id === 'diner' ? 0x2a2a2c : b.id === 'pharm' || b.id === 'laund' ? 0x8a8478 : 0x5a5650;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W2 - 0.1, D2 - 0.1), PBR(b.id === 'diner' ? 'PavingStones142' : 'Concrete046', [W2 / 2, D2 / 2], { col: flCol, rough: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.06, cz); floor.receiveShadow = true; STATIC.add(floor);
     interior(b, STATIC, cx, cz, W2, D2);
     { const L = [], rc = new THREE.Color(0x3a3836).getHex(), pc = new THREE.Color(b.wall).multiplyScalar(0.8).getHex();

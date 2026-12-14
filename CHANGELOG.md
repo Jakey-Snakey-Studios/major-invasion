@@ -1,5 +1,13 @@
 # Major Invasion Changelog
 
+## 0.18.0 (Dec 13, 2026) Street Upgrade
+Jacob: "The street level needs a big upgrade, needs more buildings too", and the model list should come from free sources.
+- Two new enterable buildings on the XCOM 2 kit (breakable walls, cutaway, doors, signs, awnings, interiors): LAUNDROMAT on the SE plaza (washers along the back, a folding table) and HARDWARE on the crash-site block (stocked shelving, a counter).
+- Street clutter from Poly Haven (CC0), downloaded into Game Assets/Models/Poly Haven and slimmed to 300-1,700 triangles with 256 px textures (assets/ph): trash-bag and box heaps against the city frame and the building walls, utility boxes on the kerbs, stacked military crates and jerrycans at the checkpoint, planters by the laundromat door, AC units on the city-frame roofs (5 per roof on desktop, 1 on touch). All static and baked into the merged level draws.
+- Pickups replaced with Poly Haven models: ammo can (was the Quaternius sci-fi box), first-aid case (was the sci-fi health pack), wooden military supply crate (was a green-tinted tarp crate).
+- Budget (touch tier, gameplay camera, 9 spots): draw calls unchanged (48-88), triangles +4k to +13k per spot (the hardware store and its shadow are the largest share).
+- Still open from the model list: a modern assault rifle, a city bus, street trees and shrubs (Poly Haven's foliage is 27k-2M triangles; no free realistic match found).
+
 ## 0.17.0 (Dec 12, 2026) Polish
 Jacob on 0.15.0: "no polish, not ready, way too buggy… The bullet play is the only thing I like." Problems named: NPCs broken, textures and shading don't match, terrain bland; then "sounds are also crap". Feature freeze: no new systems, the shooting untouched; finish or cut.
 - NPC audit: a debug lineup (`?lineup`, `__mi.LINEUP`) poses every character in every clip from the game camera and close up, and reports bone height, bounding box and root drift per clip.

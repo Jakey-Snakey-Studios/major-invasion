@@ -46,3 +46,6 @@ All from the Sonniss GDC Game Audio Bundles in Jacob's Game Assets library (roya
 
 ## Added Dec 12 (0.17.0 Polish)
 - Decals: ambientCG (CC0) TireTracks001, AsphaltDamage001, Leaking003, Leaking005, from Jacob's Game Assets\Decals.
+
+## Added Dec 13 (0.18.0 Street Upgrade)
+- Poly Haven (polyhaven.com), CC0: Ammo Box, Medical Box, Wooden Military Crate, Trashbag, Cardboard Box 01, Metal Jerrycan, Utility Box 02, Planter Box 02, Exterior Aircon Unit. Slimmed for this game with glTF-Transform and meshoptimizer.

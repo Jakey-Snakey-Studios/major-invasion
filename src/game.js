@@ -8,8 +8,11 @@ import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, ste
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 export const CHANGES = [
+  ['0.18.0 Street Upgrade', 'Two new buildings you can enter and blow open: a laundromat on the plaza and a hardware store by the crash site',
+    'Trash bags and boxes heaped against the walls, utility boxes on the kerbs, crates and jerrycans at the checkpoint, AC units on the rooftops',
+    'Real-world pickups: a steel ammo can, a first-aid case and a wooden supply crate'],
   ['0.17.0 Polish', 'Feature freeze: nothing new, the shooting is untouched. Everything that was there is finished or cut',
     'Characters: every enemy checked clip by clip. Bodies no longer hang in the air after dying, the alien troopers carry their rifles, the hero dashes instead of a roll that tore the rifle from his hands, and every character casts the same real shadow',
     'The stalker is cut: its animation sank into the street and it had no hit or death',
