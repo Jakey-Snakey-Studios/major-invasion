@@ -1,5 +1,12 @@
 # Major Invasion Changelog
 
+## 0.23.0 (Dec 14, 2026) Real Guns
+Jacob: "replace these assets with more consistent pieces", "blender pass on these assets".
+- The stylised Quaternius guns are replaced by realistic PBR models from Sketchfab (CC BY): Remington 870 (shotgun), M249 (machine gun, now a real belt-fed one), RPG-7 (rocket).
+- Blender pass (tools/gun_pass.py, background Blender): world transforms baked, parts joined, muzzle to +X, real length (870 1.06 m, M249 1.04 m, RPG-7 1.3 m), origin at the right-hand grip, M249 bipod legs removed and cut from 13.3k to 5.7k triangles, weighted normals, opaque materials. The grip, handguard and muzzle points go to guns.json and drive the hold (left hand on the pump, the M249 handguard, the RPG tube). The RPG is lifted onto the shoulder.
+- Textures 512 px WebP with meshopt: 185 KB, 202 KB and 145 KB (were 1.1, 1.0 and 4.2 MB).
+- Checked on him in the lineup from three sides and fired in the Showcase demo; no console errors.
+
 ## 0.22.0 (Dec 14, 2026) Night Lights
 Jacob: Major Invasion "needs too much work to get it up to par"; he chose to fix the look first. A Dec 13 playthrough of 0.17.0 found the night murky (dark blue on dark blue), the hero lost among the horde, black squares on the road and tall lamp posts leaning across the screen.
 - Brighter night: exposure 1.0 to 1.22, moon key 1.15 to 1.85, sky fill 1.45 to 1.9, a lighter fog and background (0x141d2a) at about half the density.

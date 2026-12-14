@@ -8,8 +8,11 @@ import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlaye
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 export const CHANGES = [
+  ['0.23.0 Real Guns', 'Realistic guns that match the rifle: a Remington 870 pump shotgun, an M249 machine gun and an RPG-7',
+    'Each one is real size with the hands on its real grips, and the RPG rides up on his shoulder',
+    'Lighter downloads: the three guns are about half a megabyte together'],
   ['0.22.0 Night Lights', 'A brighter night: the street, the cars and the horde read clearly instead of dark blue on dark blue', 'Brannigan carries a rifle torch that lights the way he aims', 'Colour tells you who is who: Brannigan has a cool white edge, zombies a red one, aliens green', 'A higher camera: tall lamp posts no longer lean across the screen', 'The black squares on the road are gone (patched-asphalt decals), and fewer tyre marks'],
   ['0.21.0 Gun Hold', 'Brannigan holds his guns properly: stock in the shoulder, right hand on the grip, left hand on the handguard, the barrel level',
     'No more rifle in his face: the gun sits at chest height and he looks along the barrel, standing, running and strafing',

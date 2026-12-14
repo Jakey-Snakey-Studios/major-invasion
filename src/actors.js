@@ -70,9 +70,9 @@ function attachGun(c, model = RIFLE) {
 export const WPN = {
   shotgun: { name: 'Shotgun', ammo: 18, cd: 0.68, kick: 0.34, shake: 0.18, fit: 0.98, fore: 0.3 },
   hmg: { name: 'Machine Gun', ammo: 160, cd: 0.068, kick: 0.14, shake: 0.035, fit: 1.2, slow: 0.85, fore: 0.32 },
-  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12, fore: 0.22 } };
+  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12, fore: 0.22, lift: [0.13, 0.03] } };  // the RPG rides up on the shoulder
 export function setWeapon(w) { const c = P.c; if (!c || !c.guns || !c.guns[w]) w = 'rifle'; P.wpn = w; if (!c || !c.guns) return;
-  for (const [k, g] of Object.entries(c.guns)) g.g.visible = k === w; const g = c.guns[w]; c.tip = g.tip; if (c.hold) c.hold.fore = g.fore }
+  for (const [k, g] of Object.entries(c.guns)) g.g.visible = k === w; const g = c.guns[w]; c.tip = g.tip; if (c.hold) { c.hold.fore = g.fore; c.hold.lift = g.lift } }
 // ---------- the hold (0.21.0): the gun rides the upper chest, stock in the right shoulder pocket; both arms are solved
 // onto it every frame (two-bone IK), so every clip and every gun gets hands on the grip and the handguard.
 // The retargeted Pro Rifle Pack put the rifle at mouth height on Brannigan (taller, longer neck than the source soldier).
@@ -88,9 +88,10 @@ function rifleGroup() { const gun = RIFLE.clone(true); gun.traverse(o => { if (o
   if (span[0][1] - span[0][0] < span[1][1] - span[1][0]) { a.rotation.y += Math.PI; g2.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(a) }
   const cc = b.getCenter(new THREE.Vector3()); a.position.sub(new THREE.Vector3(b.min.x + GUNFIT.grip * GUNFIT.len, cc.y, cc.z));
   const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip); return { g: g2, tip, fore: null } }
-function prefitGroup(k) { const j = GJ[k], sc = WPN[k].fit / j.len, g2 = new THREE.Group(), gun = GUNS[k].clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(sc); g2.add(gun);
+function prefitGroup(k) { const j = GJ[k], sc = j.real ? 1 : WPN[k].fit / j.len, g2 = new THREE.Group(), gun = GUNS[k].clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(sc); g2.add(gun);
   const tip = new THREE.Object3D(); tip.position.set(j.muzzle[0] * sc, j.muzzle[2] * sc, 0); g2.add(tip);   // Blender z (up) is glTF y
-  return { g: g2, tip, fore: WPN[k].fore != null ? WPN[k].fore : null } }
+  if (WPN[k].lift) g2.position.set(0, WPN[k].lift[0], WPN[k].lift[1]);
+  return { g: g2, tip, fore: j.fore != null ? j.fore : WPN[k].fore != null ? WPN[k].fore : null, lift: WPN[k].lift || null } }
 const _h = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion() };
 function holdSetup(c) {
   const B = re => bone(c, re); const chest = B(/(^|rig)Spine0?2$/), arms = {};
@@ -146,7 +147,7 @@ export function holdIK(c) { const H = c && c.hold; if (!H || !c.gun) return;
   const ex = new THREE.Vector3(1, 0, 0).applyQuaternion(G), ey = new THREE.Vector3(0, 1, 0).applyQuaternion(G), ez = new THREE.Vector3(0, 0, 1).applyQuaternion(G);
   for (const s of ['Right', 'Left']) { const sd = H.side[s], A = H.arms[s];
     const at = sd.at.clone(); if (s === 'Left' && H.fore != null) at.x = H.fore;
-    const T = O.clone().addScaledVector(ex, at.x).addScaledVector(ey, at.y).addScaledVector(ez, at.z);
+    const T = O.clone().addScaledVector(ex, at.x).addScaledVector(ey, at.y).addScaledVector(ez, at.z); if (H.lift) T.addScaledVector(ey, H.lift[0]).addScaledVector(ez, H.lift[1]);
     const Sh = A.u.getWorldPosition(new THREE.Vector3());
     // elbows: down, the right one out to the side (rifle stance), the left one under the handguard
     const pole = Sh.clone().addScaledVector(ey, -0.6).addScaledVector(ez, s === 'Right' ? 0.45 : -0.15).addScaledVector(ex, s === 'Right' ? -0.15 : 0.1);
