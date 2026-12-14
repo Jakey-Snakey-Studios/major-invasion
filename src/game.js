@@ -8,8 +8,10 @@ import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlaye
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 export const CHANGES = [
+  ['0.24.0 Horde Test', 'Horde Test button on the title screen: it holds 12, 20, 30, 40 and 50 zombies on the street in turn and times every frame on your own device',
+    'The results card shows how many zombies stay smooth on that device, next to the game\'s current limit, and Copy Results sends them to Claude'],
   ['0.23.0 Real Guns', 'Realistic guns that match the rifle: a Remington 870 pump shotgun, an M249 machine gun and an RPG-7',
     'Each one is real size with the hands on its real grips, and the RPG rides up on his shoulder',
     'Lighter downloads: the three guns are about half a megabyte together'],
@@ -365,6 +367,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   $('ld').textContent = 'Ready'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (G.showcase) start();
   if (/bench/.test(location.hash)) runBench();
+  if (/horde/.test(location.hash)) runHorde();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
 $('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { ambience(false); G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
 $('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').innerHTML = '<h3>What\'s New</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
@@ -418,6 +421,49 @@ function runBench() {
   }
 }
 $('bBench').onclick = runBench;
+
+// ---------- horde test (0.24.0): how many zombies this device holds at 60 fps ----------
+// Steps the alive count up (12, 20, 30, 40, 50), topping the horde back up as the bot kills them, and times every frame at each step.
+const HORDE = [12, 20, 30, 40, 50], H_WARM = 3000, H_LEN = 9000;
+function runHorde() {
+  if (BENCH.on || G.state === 'load') return; BENCH.on = true;
+  G.bot = true; $('bench').classList.remove('on'); start();
+  const tag = $('benchTag'); tag.classList.add('on');
+  const res = [];
+  let si = 0, t0 = performance.now(), last = 0, ft = [], calls = 0, tris = 0, live = 0, done = false;
+  const step = now => {
+    if (done) return; requestAnimationFrame(step);
+    if (G.state === 'play') { P.hp = Math.max(P.hp, 60); P.lives = Math.max(P.lives, 2) }
+    G.queue.length = 0; G.phase = 'wave';   // the director stays out of it: the test owns the horde
+    const N = HORDE[si], el = now - t0;
+    for (let k = 0; k < 6 && alive() < N; k++) { const a = Math.random() * 6.283, r = 11 + Math.random() * 6; try { spawn(Math.random() < 0.25 ? 'runner' : 'walker', P.x + Math.cos(a) * r, P.z + Math.sin(a) * r) } catch (e) {} }
+    if (el > H_WARM) { if (last) ft.push(now - last); const i = R.info.render; calls = Math.max(calls, i.calls); tris = Math.max(tris, i.triangles); live += alive() }
+    last = now;
+    tag.textContent = 'Horde Test · ' + N + ' Zombies · ' + Math.max(0, Math.ceil((H_WARM + H_LEN - el) / 1000)) + 's';
+    if (el > H_WARM + H_LEN) {
+      const f = ft.slice().sort((a, b) => a - b), n = f.length || 1, avg = f.reduce((a, b) => a + b, 0) / n, p95 = f[Math.min(n - 1, Math.floor(n * 0.95))] || 0;
+      res.push({ n: N, alive: live / n, fps: 1000 / avg, p95, hitch: f.filter(x => x > 33.4).length, calls, tris });
+      si++; ft = []; calls = 0; tris = 0; live = 0; last = 0; t0 = now;
+      if (si >= HORDE.length || p95 > 40) { done = true; finish() }   // stop early once a step is far past smooth
+    }
+  };
+  requestAnimationFrame(step);
+  function finish() {
+    BENCH.on = false; G.bot = false; tag.classList.remove('on');
+    const ok = res.filter(r => r.p95 <= 18 && r.hitch <= 2), best = ok.length ? ok[ok.length - 1].n : 0;
+    const tier = PHONE ? 'Phone' : TOUCH ? 'Tablet' : 'Desktop';
+    const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under 12 Zombies'], ['Game Cap Now', CAP + ' (' + tier + ')'],
+      ...res.map(r => [r.n + ' Zombies', r.fps.toFixed(0) + ' fps · 95% under ' + r.p95.toFixed(1) + ' ms · ' + r.hitch + ' hitches · ' + r.calls + ' calls · ' + (r.tris / 1000).toFixed(0) + 'k tris']),
+      ['Screen', innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + 'x'], ['Version', 'v' + VERSION]];
+    $('bTab').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    $('bSub').textContent = 'Horde Test · ' + (navigator.userAgent.match(/iPad|iPhone|Android|Windows|Mac OS X|Linux/) || ['Unknown'])[0];
+    $('bench').querySelector('h3').textContent = 'Horde Test Results';
+    BENCH.text = 'Major Invasion horde test\n' + rows.map(r => r.join(': ')).join('\n') + '\n' + navigator.userAgent;
+    window.__horde = { res, best };
+    $('bench').classList.add('on');
+  }
+}
+$('bHorde').onclick = runHorde;
 $('bCopy').onclick = () => { try { navigator.clipboard.writeText(BENCH.text || ''); $('bCopy').textContent = 'Copied' } catch (e) {} };
-$('bBack').onclick = () => { $('bench').classList.remove('on'); G.state = 'title'; clearEnemies(); clearPickups(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null); $('bCopy').textContent = 'Copy Results' };
-window.__mi.bench = runBench;
+$('bBack').onclick = () => { $('bench').classList.remove('on'); $('bench').querySelector('h3').textContent = 'Benchmark Results'; G.state = 'title'; clearEnemies(); clearPickups(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null); $('bCopy').textContent = 'Copy Results' };
+window.__mi.bench = runBench; window.__mi.horde = runHorde;

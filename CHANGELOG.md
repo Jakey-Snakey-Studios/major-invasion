@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.24.0 (Dec 14, 2026) Horde Test
+Jacob: "how many zombies can we add before we hit the limit for the ipad mini", then "Yes, add it".
+- Horde Test on the title screen (or `#horde`): the bot plays while the test holds 12, 20, 30, 40, then 50 zombies alive (walkers and runners topped up 11 to 17 m out, the director paused), 3 s warm-up and 9 s timed per step. It stops early if a step's slowest 5% go past 40 ms.
+- The card shows "Smooth Up To" (the biggest step with 95% of frames under 18 ms and at most 2 hitches), the game's current cap (12 on touch, 22 on desktop), and per step: frame rate, 95% frame time, hitches, draw calls and triangles.
+- Tested in headless Edge on the RTX 4060, muted: 50 zombies smooth there (239 draw calls, 382k triangles). The title buttons fit at 1180x820, 844x390 and 393x852. The iPad mini number needs Jacob's run.
+
 ## 0.23.0 (Dec 14, 2026) Real Guns
 Jacob: "replace these assets with more consistent pieces", "blender pass on these assets".
 - The stylised Quaternius guns are replaced by realistic PBR models from Sketchfab (CC BY): Remington 870 (shotgun), M249 (machine gun, now a real belt-fed one), RPG-7 (rocket).
