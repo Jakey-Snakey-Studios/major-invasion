@@ -9,7 +9,7 @@ import { snd, gunshot, heavyShot, impact } from './audio.js';
 const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
 
 // ---------- load the cast ----------
-const RIM = { hero: [0.1, 0.1, 0.12], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
+const RIM = { hero: [0.42, 0.6, 0.8], zed: [0.52, 0.14, 0.06], alien: [0.12, 0.75, 0.38], boss: [0.25, 0.9, 0.45] }; // 0.22.0: hero cool white, the dead red, aliens green
 export async function loadCast() {
   await Promise.all([
     template('hero', 'assets/hero/' + (TOUCH ? 'm/' : '') + 'brannigan.glb', 1.8, { rim: RIM.hero, boost: 0.95 }), // 0.19.0: Brannigan, Pro Rifle Pack baked on his own Mixamo rig

@@ -1,5 +1,14 @@
 # Major Invasion Changelog
 
+## 0.22.0 (Dec 14, 2026) Night Lights
+Jacob: Major Invasion "needs too much work to get it up to par"; he chose to fix the look first. A Dec 13 playthrough of 0.17.0 found the night murky (dark blue on dark blue), the hero lost among the horde, black squares on the road and tall lamp posts leaning across the screen.
+- Brighter night: exposure 1.0 to 1.22, moon key 1.15 to 1.85, sky fill 1.45 to 1.9, a lighter fog and background (0x141d2a) at about half the density.
+- A rifle torch: one spot light (no shadow) ahead of Brannigan along his aim, off when he's down.
+- A rim colour per side again (0.17.0 had made it one for everyone): Brannigan cool white, zombies red, aliens and the Marauder green; the rim is wider (squared, not cubed).
+- Camera: 24.5 m up and 11.4 m back (was 17.5 and 10.8) with a narrower lens (27 degrees, was 36), the same width of street in view; tall props lean far less at the screen edges.
+- The black squares were the patched-asphalt decals: cut. Tyre tracks 22 to 10. Lamp heads no longer cast shadows.
+- Tested headless (Edge, muted) with the bot at 1180x820 and 844x390: no errors, 59 to 89 draw calls in fights.
+
 ## 0.21.0 (Dec 14, 2026) Gun Hold
 Jacob: "hes holding his gun wrong work on that its a big focus".
 - The retargeted Pro Rifle Pack aim put the rifle at mouth height on Brannigan (taller, longer neck than the source soldier): the gun ran through his jaw, his head bowed into it, and the barrel pitched at the ground while running.

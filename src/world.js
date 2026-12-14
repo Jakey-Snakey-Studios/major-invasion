@@ -114,15 +114,19 @@ function bake(root, chunk = 40) {
 // Sodium-amber key from the street lamps, cold blue sky fill, alien green owns every alien threat.
 export const PAL = { key: 0xb4c6e6, fill: 0x4d6a9c, ground: 0x15130f, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
 export function lights() {
-  W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.35); S.add(W.hemi);
-  const moon = new THREE.DirectionalLight(PAL.key, 1.15); moon.position.set(-14, 30, 10);
+  W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.9); S.add(W.hemi);
+  const moon = new THREE.DirectionalLight(PAL.key, 1.85); moon.position.set(-14, 30, 10);
   moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
-  W.hemi.intensity = 1.45;
+  W.hemi.intensity = 1.9; // 0.22.0: brighter fill so the street and the cast read
+  // 0.22.0: a torch on the hero's rifle lights the way he aims (no shadow; one light) so he and what he faces read at night
+  W.torch = new THREE.SpotLight(0xdce8ff, 26, 18, 0.5, 0.55, 1.4); W.torch.castShadow = false; S.add(W.torch, W.torch.target);
   // the two nearest fires light the street around them, flickering
   W.fireL = []; for (let i = 0; i < (TOUCH ? 1 : 2); i++) { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.6); S.add(l); W.fireL.push(l) }
 }
+export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
+  t.intensity = on ? 26 : 0; t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
 export function stepWorld(dt, px, pz) {
   if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
   // fires: flames and smoke rising, flicker, nearest ones lit
@@ -291,7 +295,7 @@ export async function buildLevel() {
   // Meshy street light (6.6 m, twin arms reaching over the road), by the kerb
   for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, Math.PI / 2]); // 0.17.0: plus the crossroads corners
   for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, 0]);
-  W.lampK = kit(K.lamp, LP.length, true); const lb = W.lampK.box;
+  W.lampK = kit(K.lamp, LP.length, false); const lb = W.lampK.box; // 0.22.0: lamp heads cast no shadow (lamp-head shadows fell on the road from off screen; cheaper on iPad)
   LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
     const hx = x, hz = z, top = lb.max.y;
     const ox = ry ? 0 : -Math.sign(x) * 2.2, oz = ry ? -Math.sign(z) * 2.2 : 0; pools.push([hx + ox, hz + oz]); W.lampHeads.push(hx + ox, top - 0.5, hz + oz); lamp(i, x, z, ry, hx, hz, top) });
@@ -436,11 +440,11 @@ function dressing() {
   const road = (x, z) => Math.abs(x) < RW - 0.6 || Math.abs(z) < RW - 0.6;
   // skid marks: long dark tyre tracks swerving along both streets (cars fled the crossroads)
   const tyre = decalSet(0, 24, dm); let k = 0;
-  while (tyre.count < 22 && k++ < 400) { const along = Math.random() < 0.5, a = rnd(-36, 36), b = rnd(-RW + 1.2, RW - 1.2), x = along ? a : b, z = along ? b : a;
+  while (tyre.count < 10 && k++ < 400) { const along = Math.random() < 0.5, a = rnd(-36, 36), b = rnd(-RW + 1.2, RW - 1.2), x = along ? a : b, z = along ? b : a;
     if (!road(x, z) || Math.hypot(x, z) < 3) continue; put(tyre, x, 0.03, z, -Math.PI / 2, (along ? Math.PI / 2 : 0) + rnd(-0.25, 0.25), rnd(0.9, 1.15), rnd(5, 9)) }
   // patched and broken asphalt on the streets and in the parking lot
   const pm2 = dm.clone(); pm2.color.setHex(0x4c4c52); pm2.opacity = 0.75; const patch = decalSet(1, 20, pm2); k = 0;
-  while (patch.count < 18 && k++ < 400) { const x = rnd(-38, 38), z = rnd(-38, 38); if (!(road(x, z) || (x < -SW - 1 && z > SW + 1))) continue; const sz = rnd(1.6, 3.4); put(patch, x, 0.025, z, -Math.PI / 2, rnd(0, 6.28), sz, sz * rnd(0.6, 1)) }
+  while (patch.count < 0 && k++ < 400) /* 0.22.0: cut, the patches read as black squares on the road */ { const x = rnd(-38, 38), z = rnd(-38, 38); if (!(road(x, z) || (x < -SW - 1 && z > SW + 1))) continue; const sz = rnd(1.6, 3.4); put(patch, x, 0.025, z, -Math.PI / 2, rnd(0, 6.28), sz, sz * rnd(0.6, 1)) }
   // water and grime streaks down the city-frame facades
   const leak = [decalSet(2, 18, dm), decalSet(3, 18, dm)];
   for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0]]) for (let i = 0; i < 9; i++) { const along = rnd(-E + 3, E - 3); if (Math.abs(along) < SW + 1.5) continue;

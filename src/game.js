@@ -3,13 +3,14 @@
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
-import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
+import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked } from './world.js';
 import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 export const CHANGES = [
+  ['0.22.0 Night Lights', 'A brighter night: the street, the cars and the horde read clearly instead of dark blue on dark blue', 'Brannigan carries a rifle torch that lights the way he aims', 'Colour tells you who is who: Brannigan has a cool white edge, zombies a red one, aliens green', 'A higher camera: tall lamp posts no longer lean across the screen', 'The black squares on the road are gone (patched-asphalt decals), and fewer tyre marks'],
   ['0.21.0 Gun Hold', 'Brannigan holds his guns properly: stock in the shoulder, right hand on the grip, left hand on the handguard, the barrel level',
     'No more rifle in his face: the gun sits at chest height and he looks along the barrel, standing, running and strafing',
     'Every gun (rifle, shotgun, machine gun, rocket launcher) uses the same hold'],
@@ -335,6 +336,7 @@ function tick(rdt, doDraw = true) {
   stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt); if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); FX.blobs.put(P.x, P.z, 1.3); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : e.fly ? 0.9 : 1.2); FX.blobs.end();
   stepCam(rdt, P.x, P.z, G.state === 'play' ? P.ax : 0, G.state === 'play' ? P.az : -0.3);
+  aimTorch(P.x, P.z, P.ax, P.az, P.hp > 0);
   if (doDraw) draw();
 }
 // gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame

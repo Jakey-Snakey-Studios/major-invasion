@@ -24,16 +24,16 @@ const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
 // a warm sodium key and a cold blue hemisphere fill. No desktop-only post look.
-R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.0;
+R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.22; // 0.22.0: brighter night (0.17.0 read as dark blue on dark blue)
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow setup on every device (studio rule: unified shadow quality)
 export const S = new THREE.Scene();
-S.background = new THREE.Color(0x0a111c); S.fog = new THREE.FogExp2(0x0a111c, 0.012);
+S.background = new THREE.Color(0x141d2a); S.fog = new THREE.FogExp2(0x141d2a, 0.0065);
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
 export const draw = () => R.render(S, cam);
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape
-  cam.fov = clamp(36 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 30, 44);
+  cam.fov = clamp(27 * (1.5 / Math.max(1.2, cam.aspect)) ** 0.35, 22, 33); // 0.22.0: higher and narrower (less lean on tall props)
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', fitView); fitView();
@@ -75,7 +75,7 @@ export const V = () => new THREE.Vector3();
 export const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
 
 // ---------- camera feel: follow with aim lead, trauma shake, recoil kick, hit-stop ----------
-export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 17.5, back: 10.8, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
+export const CAM = { x: 0, z: 0, tx: 0, tz: 0, trauma: 0, kx: 0, kz: 0, h: 24.5, back: 11.4, stop: 0, motion: 1, lead: 1, zoom: 0, shot: 0, sx: 0, sz: 0 };
 // Shot cam (the action cousin of Dead Man's Hand's Dead Eye): slow motion, a punch-in on the spot and a short grade shift
 export function shotCam(x, z, dur = 0.7) { if (CAM.motion < 0.5) return hitStop(0.06); CAM.shot = Math.max(CAM.shot, dur); CAM.sx = x; CAM.sz = z; document.documentElement.classList.add('shot') }
 export const timeScale = () => CAM.shot > 0 ? 0.3 : 1;
