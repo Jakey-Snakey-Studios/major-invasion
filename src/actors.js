@@ -1,4 +1,4 @@
-// The player (Meshy resistance rifleman with a rifle on the hand bone) and the invaders.
+// The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
 import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
 import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
@@ -12,7 +12,7 @@ const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window
 const RIM = { hero: [0.1, 0.1, 0.12], zed: [0.3, 0.1, 0.05], alien: [0.1, 0.42, 0.25], boss: [0.2, 0.5, 0.3] };
 export async function loadCast() {
   await Promise.all([
-    template('hero', 'assets/meshy/' + (TOUCH ? 'm/' : '') + 'resistance_rifleman.glb', 1.8, { rim: RIM.hero, boost: 0.95, extra: 'assets/anim/hero_rifle.json' }),
+    template('hero', 'assets/hero/' + (TOUCH ? 'm/' : '') + 'brannigan.glb', 1.8, { rim: RIM.hero, boost: 0.95 }), // 0.19.0: Brannigan, Pro Rifle Pack baked on his own Mixamo rig
     template('worker', 'assets/lo/c_zombie_worker.glb', 1.78, { rim: RIM.zed }),
     template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed }),
     template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed }),
@@ -66,7 +66,7 @@ function attachGun(c) {
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
-export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = ['Spine02', 'Spine01', 'Spine'].map(n => bone(P.c, new RegExp('^' + n + '$'))).filter(Boolean); return P }
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
 // (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _gx = new THREE.Vector3();
@@ -78,7 +78,7 @@ export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.lengt
   if (P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.quaternion.copy(c.gunQ); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) } else c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
 export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 });
-  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; play(P.c, 'R Idle Aiming', { fade: 0 }) }
+  P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; P.c.m.position.y = P.c.t.y; play(P.c, 'R Idle Aiming', { fade: 0 }) }
 const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
 export function stepPlayer(dt, IN) {
   if (P.dead) return;
@@ -250,7 +250,7 @@ function kill(e, dx, dz, blast) {
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
 const _gb = new THREE.Vector3();
-function groundBody(c, dt) { if (!c.bones) { c.bones = []; c.m.traverse(o => { if (o.isBone) c.bones.push(o) }) }
+export function groundBody(c, dt) { if (!c.bones) { c.bones = []; c.m.traverse(o => { if (o.isBone) c.bones.push(o) }) }
   c.root.updateMatrixWorld(true); let lo = 1e9; for (const b of c.bones) { b.getWorldPosition(_gb); if (_gb.y < lo) lo = _gb.y }
   if (lo < 1e8) c.m.position.y -= (lo - c.root.position.y - 0.06) * Math.min(1, dt * 14) }
 // ---------- enemy shots: fast visible bolts you can dodge ----------

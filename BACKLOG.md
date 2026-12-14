@@ -10,6 +10,7 @@ Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-do
 - [ ] Jacob's device pass on the iPad mini: feel of the twin sticks and auto-aim, roll, shot cam, readability at night
 
 ## P2 (Jacob Asked)
+- [ ] Brannigan's weapons (Jacob, Dec 14): pump shotgun, heavy machine gun and rocket launcher as pickups. Models are ready in Game Assets/_staging/Brannigan for Major Invasion/guns (Quaternius CC0), SPAS-12 shot and pump cuts too — Dec 14
 - [x] 0.15.0 verdict (no polish, NPCs broken, textures don't match, bland terrain, bad sound): lineup audit, one material pass, set dressing, full recorded-sound rebuild (0.17.0)
 - [x] Dec 12 notes: pause menu, hero rig/grip/animation, no drop pod or respawn, grenade system, pacing and optimisation, doors, plugin pass (0.16.0)
 - [x] Ammo box, medkit and supply crate: free Poly Haven models (0.18.0)
@@ -40,4 +41,5 @@ Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-do
 - [ ] Stalker model is still 13k triangles with four 1024 px maps on desktop
 
 ## Done
+- [x] Brannigan replaces the resistance rifleman as the hero — 0.19.0
 - See CHANGELOG.md

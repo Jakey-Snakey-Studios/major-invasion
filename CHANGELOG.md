@@ -1,5 +1,13 @@
 # Major Invasion Changelog
 
+## 0.19.0 (Dec 14, 2026) Brannigan
+Jacob: Brannigan "and his weapons should end up in major invasion not a new game", and he replaces the soldier.
+- You play Brannigan, the leather-jacket brawler from Knuckle Row (Meshy model, rigged on Mixamo), in place of the Meshy resistance rifleman. The name plate and the dossier portrait show him.
+- The Pro Rifle Pack moves (aiming idle, eight-way runs, deaths front and back) are baked onto his own Mixamo skeleton in Blender (tools/brannigan_build.py). His rig rests in an A-pose and the pack's in a T-pose, so each bone is turned to the pack's rest direction before the motion is copied; without that his arms stayed in a boxer's guard.
+- The chest-aim twist finds his Mixamo spine bones; his death pose is kept on the street like the enemies' deaths.
+- Sizes: 15k triangles and 704 KB on desktop, 7k triangles and 503 KB on phones and iPads (meshopt and WebP).
+- Tested in the browser pane: Showcase demo at desktop size and on the phone preset (loads the phone model, 11 clips, no console errors), and his poses checked clip by clip in the ?lineup view.
+
 ## 0.18.1 (Dec 13, 2026) Touch Controls
 Jacob (screenshot of 0.18.0 in the browser pane): "fix the buttons and UI".
 - Reload, Frag and Dash: 72 px (62 px on phones, was 66x58), in an arc around the bottom-right corner (Brawl Stars style) instead of a row floating 170 px up the right side; the corner stays free for the aim stick.

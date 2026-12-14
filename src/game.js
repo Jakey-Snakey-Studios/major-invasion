@@ -4,12 +4,15 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
+import { loadCast, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.19.0';
 export const CHANGES = [
+  ['0.19.0 Brannigan', 'You play Brannigan now: the leather-jacket brawler from Knuckle Row takes over from the resistance rifleman',
+    'His own Mixamo rig carries the rifle moves: shouldered aim, eight-way running, deaths that land on the street',
+    'Lighter on phones: his model loads in about half a megabyte'],
   ['0.18.1 Touch Controls', 'Reload, Frag and Dash sit in an arc around your right thumb, bigger, with your frag count and dash charges on the buttons',
     'Strike and Supply show the seconds left and stay readable while they recharge'],
   ['0.18.0 Street Upgrade', 'Two new buildings you can enter and blow open: a laundromat on the plaza and a hardware store by the crash site',
@@ -318,7 +321,7 @@ function tick(rdt, doDraw = true) {
     stepPlayer(sdt, IN); if (NADE.hold && !P.dead && doDraw) previewNade(...nadeAim()); // once per rendered frame
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
     stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
-    if (P.c.mx) { P.c.mx.update(sdt); aimTwist() }
+    if (P.c.mx) { P.c.mx.update(sdt); aimTwist(); if (P.dead) groundBody(P.c, sdt) }  // 0.19.0: Brannigan's death lands on the street
     if (++hudN % 4 === 0) hud(); arrows();
   } else if (P.c && P.c.mx) P.c.mx.update(sdt);
   stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt); if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
