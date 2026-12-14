@@ -4,12 +4,16 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
+import { loadCast, heavyHud, giveGun, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 export const CHANGES = [
+  ['0.20.0 Brannigan\'s Guns', 'Weapon drops: a shotgun, a machine gun and a rocket launcher fall from the horde (a glowing blue pickup); walk over one to swap it in until its ammo runs out, then the rifle comes back',
+    'Shotgun: nine pellets, a pump between shots, knocks zombies off their feet up close. Machine Gun: 160 rounds, slows you a little. Rocket: six rounds, bursts on the first thing it hits (keep your distance)',
+    'Running fixed: Brannigan no longer slides forward and snaps back every stride',
+    'The rifle hits harder: two rounds drop a walker, a flash on every hit, more stagger and a bigger shove per shot'],
   ['0.19.0 Brannigan', 'You play Brannigan now: the leather-jacket brawler from Knuckle Row takes over from the resistance rifleman',
     'His own Mixamo rig carries the rifle moves: shouldered aim, eight-way running, deaths that land on the street',
     'Lighter on phones: his model loads in about half a megabyte'],
@@ -65,14 +69,15 @@ setHooks({
     if (e.type === 'boss') { shotCam(e.x, e.z, 1.4); explosion(e.x, e.z, 1.6); later(0.3, () => explosion(e.x + 1.5, e.z - 1, 1)); G.boss = null; later(2.2, startExtract) } },
   onPlayerHit() { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on') },
   onPlayerDown() { later(2.4, lose) },  // death is death (0.16.0): no reinforcements
+  onGun(name) { banner(name, 'Picked Up') },
   horde(x, z) { for (let i = 0; i < 8; i++) queue('walker', 1, true) },
   blast
 });
 // one blast for everything: enemies, the player, destructibles (with car chain reactions)
-function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false) {
+function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false, self = 1) {
   let killed = 0;
   if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r), dx = (e.x - x) / (d || 1), dz = (e.z - z) / (d || 1); const was = e.alive; damage(e, dmg * (0.35 + 0.65 * k), dx, dz, 3, true); if (was && !e.alive) killed++ } }
-  const pd = Math.hypot(P.x - x, P.z - z); if (pd < (enemyFire ? r : r * 0.7)) hurtPlayer((enemyFire ? dmg : dmg * 0.35) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
+  const pd = Math.hypot(P.x - x, P.z - z); if (pd < (enemyFire ? r : r * 0.7)) hurtPlayer((enemyFire ? dmg : dmg * 0.35 * self) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
   blastProps(x, z, r, dmg, { blast }, skip);
   if (killed >= 3) shotCam(x, z, 0.55);
 }
@@ -245,7 +250,7 @@ const PICKUPS_NEAR = () => { let b = null, bd = 12; for (const p of PICK) { cons
 let hudN = 0;
 function hud() {
   $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < 35);
-  $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle';
+  const hv = heavyHud(); if (hv) { $('aN').textContent = hv[0]; $('aL').textContent = hv[1] } else { $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle'; }
   $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
   $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
@@ -362,7 +367,7 @@ $('ver').textContent = 'v' + VERSION; applySet();
 
 // ---------- test hook ----------
 window.__mi = { G, P, EN, W, R, S, cam, CAM, THREE, CLOCK, IN, FX, start, pause, resume, NADE, pullPin, throwNade, spawn, blast, callStrat, explosion, startBoss, startExtract, startWave, tick: dt => tick(dt), draw, hud,
-  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(r, p) { }, LINEUP, TPL, AUDIO };
+  bot(on) { G.bot = on }, manual(on) { G.manual = on }, setGun(w) { giveGun(w) }, LINEUP, TPL, AUDIO };
 
 // ---------- benchmark: a fixed, auto-played heavy fight measured on the device itself (0.14.1) ----------
 const BENCH = { on: false };

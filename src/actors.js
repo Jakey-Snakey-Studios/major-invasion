@@ -4,7 +4,7 @@ import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hi
 import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
 import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
-import { snd, gunshot, impact } from './audio.js';
+import { snd, gunshot, heavyShot, impact } from './audio.js';
 // what a bullet hits decides its sound (0.17.0)
 const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
 
@@ -22,12 +22,15 @@ export async function loadCast() {
     template('drone', 'assets/lo/c_alien_drone.glb', 0.9, { rim: RIM.alien }),
     template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
+    // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
+    fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
+    ...Object.keys(WPN).map(k => opt('assets/guns/gun_' + k + '.glb').then(g => { if (g) { GUNS[k] = g.scene; PKG[k] = fit(g.scene.clone(true), 1.15) } })),
     // 0.18.0: real-world pickups from Poly Haven (CC0): a steel ammo can, a first-aid case, a wooden military supply crate
     ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) })),
     opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
     opt('assets/lo/dropship.glb').then(g => { if (g) CRAFT.ship = fit(g.scene, 12, true) })]);
 }
-let RIFLE = null; const PK = {}, CRAFT = {};
+let RIFLE = null; const PK = {}, CRAFT = {}, GUNS = {}, PKG = {}, GJ = {};
 function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castShadow = true } }); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), k = sz / Math.max(...b.getSize(new THREE.Vector3()).toArray());
   o.position.set(-c.x * k, keepY ? -c.y * k : -b.min.y * k, -c.z * k); o.scale.setScalar(k); const w = new THREE.Group(); w.add(o); return w }
 
@@ -35,10 +38,11 @@ function fit(o, sz, keepY = false) { o.traverse(m => { if (m.isMesh) { m.castSha
 // through the left hand, so both hands sit on the gun in every clip of the pack (they were authored holding a rifle).
 // 0.13.0-0.15.0 oriented it to the body's forward in Meshy's "Run and Shoot" pose, which left it hanging vertically.
 const GUNFIT = { len: 0.86, grip: 0.3 };
-function attachGun(c) {
-  const hand = bone(c, /RightHand$/), lh = bone(c, /LeftHand$/); if (!hand || !lh || !RIFLE) return null;
+function attachGun(c, model = RIFLE, pre = null) {
+  const hand = bone(c, /RightHand$/), lh = bone(c, /LeftHand$/); if (!hand || !lh || !model) return null;
+  if (pre) return attachPrefit(c, hand, lh, model, pre);
   // 1. normalise the model: long axis on +X, barrel toward +X, length GUNFIT.len, grip at the origin
-  const gun = RIFLE.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const gun = model.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true });
   const a = new THREE.Group(); a.add(gun); a.updateMatrixWorld(true);
   let b = new THREE.Box3().setFromObject(gun), sz = b.getSize(new THREE.Vector3());
   if (sz.y >= sz.x && sz.y >= sz.z) a.rotation.z = -Math.PI / 2; else if (sz.z >= sz.x) a.rotation.y = Math.PI / 2;
@@ -61,12 +65,36 @@ function attachGun(c) {
   const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
   const palm = rp.clone().addScaledVector(X, 0.06).addScaledVector(Y, -0.045); pivot.position.copy(holder.worldToLocal(palm));
   const tip = new THREE.Object3D(); tip.position.set(GUNFIT.len * (1 - GUNFIT.grip), 0.03, 0); g2.add(tip);
-  act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return tip;
+  act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return { pivot, tip, q: c.gunQ };
 }
+// a gun model that is already laid out (barrel +X, grip at the origin): scale to its real length, same hand fit as the rifle
+function attachPrefit(c, hand, lh, model, pre) {
+  const k = pre.fit / pre.len, g2 = new THREE.Group(), gun = model.clone(true); gun.traverse(o => { if (o.isMesh) o.castShadow = true }); gun.scale.setScalar(k); g2.add(gun);
+  const act = c.acts['R Idle Aiming']; act.reset().play(); c.mx.update(0); c.mx.setTime(0.3); c.root.rotation.set(0, 0, 0); c.root.updateMatrixWorld(true);
+  const rp = hand.getWorldPosition(new THREE.Vector3()), lp = lh.getWorldPosition(new THREE.Vector3());
+  const X = lp.clone().sub(rp).normalize(), Z = new THREE.Vector3().crossVectors(X, _Y).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  const holder = new THREE.Group(), ws = new THREE.Vector3(); hand.getWorldScale(ws); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); hand.add(holder);
+  const pivot = new THREE.Group(); pivot.add(g2); holder.add(pivot); holder.updateMatrixWorld(true);
+  const hq = holder.getWorldQuaternion(new THREE.Quaternion()); pivot.quaternion.copy(hq.invert().multiply(want));
+  const palm = rp.clone().addScaledVector(X, 0.06).addScaledVector(Y, -0.045); pivot.position.copy(holder.worldToLocal(palm));
+  const tip = new THREE.Object3D(); tip.position.set(pre.muzzle[0] * k, pre.muzzle[2] * k, 0); g2.add(tip);   // Blender z (up) is glTF y
+  act.stop(); return { pivot, tip, q: pivot.quaternion.clone() };
+}
+// ---------- weapons (0.20.0): the rifle is always there; a pickup swaps in a heavy weapon until its ammo runs out ----------
+export const WPN = {
+  shotgun: { name: 'Shotgun', ammo: 18, cd: 0.68, kick: 0.34, shake: 0.18, fit: 0.98 },
+  hmg: { name: 'Machine Gun', ammo: 160, cd: 0.068, kick: 0.14, shake: 0.035, fit: 1.2, slow: 0.85 },
+  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12 } };
+export function setWeapon(w) { const c = P.c; if (!c || !c.guns || !c.guns[w]) w = 'rifle'; P.wpn = w; if (!c || !c.guns) return;
+  for (const [k, g] of Object.entries(c.guns)) g.pivot.visible = k === w; const g = c.guns[w]; c.gun = g.pivot; c.tip = g.tip; c.gunQ = g.q }
+export function giveGun(w) { if (P.wpn === w) P.wAmmo = Math.min(WPN[w].ammo * 2, P.wAmmo + WPN[w].ammo); else { setWeapon(w); P.wAmmo = WPN[w].ammo; P.reload = 0 } P.fireCd = 0.25; snd('rack', { vol: 0.8 }); HOOK.onGun && HOOK.onGun(WPN[w].name) }
+export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].name] : null;
+const GUNDROP = { n: 14 };
 // ---------- the player ----------
 export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
-export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); attachGun(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
+export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); const r = attachGun(P.c); if (r) { P.c.guns = { rifle: r }; for (const k in GUNS) if (GJ[k]) { const g = attachGun(P.c, GUNS[k], { fit: WPN[k].fit, len: GJ[k].len, muzzle: GJ[k].muzzle }); if (g) P.c.guns[k] = g } setWeapon('rifle') } play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
 // (measured from the gun after the mixer, so every clip lines up whatever its authored stance)
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _gx = new THREE.Vector3();
@@ -77,7 +105,7 @@ export function aimTwist() { const c = P.c; if (!c || !c.spine || !c.spine.lengt
   // reload: tip the rifle down and in while the mag is swapped
   if (P.reload > 0) { const k = Math.sin(clamp(1 - P.reload / 1.4, 0, 1) * Math.PI); c.gun.quaternion.copy(c.gunQ); c.gun.rotateZ(-0.7 * k); c.gun.rotateX(0.5 * k) } else c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
-export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 });
+export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0, wpn: 'rifle', wAmmo: 0 }); setWeapon('rifle'); GUNDROP.n = 14;
   P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; P.c.m.position.y = P.c.t.y; play(P.c, 'R Idle Aiming', { fade: 0 }) }
 const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
 export function stepPlayer(dt, IN) {
@@ -87,7 +115,7 @@ export function stepPlayer(dt, IN) {
   // movement: quick to speed, quick to stop
   let mx = IN.mx, mz = IN.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
   if (P.dash > 0) { P.dash -= dt; } else {
-    const tx = mx * SPEED, tz = mz * SPEED, a = (ml > 0.05 ? ACC : DEC) * dt;
+    const spd = SPEED * (P.wpn === 'hmg' ? WPN.hmg.slow : 1), tx = mx * spd, tz = mz * spd, a = (ml > 0.05 ? ACC : DEC) * dt;
     const dx = tx - P.vx, dz = tz - P.vz, d = Math.hypot(dx, dz); if (d <= a) { P.vx = tx; P.vz = tz } else { P.vx += dx / d * a; P.vz += dz / d * a } }
   if (IN.dash && P.dashN > 0 && P.dash <= 0) { IN.dash = false; let dx = mx, dz = mz; if (Math.hypot(dx, dz) < 0.2) { dx = P.ax; dz = P.az } const l = Math.hypot(dx, dz) || 1;
     P.vx = dx / l * DASH_V; P.vz = dz / l * DASH_V; P.dash = 0.2; P.inv = Math.max(P.inv, 0.3); P.dashN--; if (P.dashCd <= 0) P.dashCd = 2.4; P.roll = 0.5; snd('swish', { vol: 0.7 }); dust(P.x, P.z, dx / l, dz / l) }
@@ -98,7 +126,7 @@ export function stepPlayer(dt, IN) {
   const want = Math.atan2(P.ax, P.az); P.face += clamp(angDiff(P.face, want), -20 * dt, 20 * dt);
   // reload: drops the rest of the mag (Helldivers)
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { if (P.side) { P.side = false } P.mag = 30; P.spare--; snd('rack', { vol: 0.7 }) } }
-  if ((IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
+  if (P.wpn === 'rifle' && (IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
   IN.reload = false;
   if (IN.fire && !NADE.hold && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
   if (IN.frag) { IN.frag = false; if (pullPin()) { const [tx, tz] = nadeTarget(Math.max(6, IN_AIMDIST.v)); throwNade(tx, tz) } } // quick throw (tap, bot)
@@ -126,18 +154,47 @@ export function muzzlePos() { if (P.c.tip) { P.c.tip.getWorldPosition(_m); retur
 let HOOK = { onKill() {}, onPlayerHit() {}, blast() {} };
 export const setHooks = h => HOOK = h;
 function fire() {
+  if (P.wpn && P.wpn !== 'rifle') return fireHeavy();
   const side = P.side || (P.mag === 0 && P.spare === 0);
   P.fireCd = side ? 0.26 : 0.1; if (!side) P.mag--; P.shots++;
   const spread = (side ? 0.012 : 0.018) + P.bloom * 0.012; P.bloom = Math.min(6, P.bloom + (side ? 2 : 1));
   const a = Math.atan2(P.ax, P.az) + rnd(-spread, spread), dx = Math.sin(a), dz = Math.cos(a);
   const mp = muzzlePos(); const ox = mp.x, oz = mp.z, oy = mp.y;
-  muzzle(ox, oy, oz, dx, dz); kick(-dx * 0.1, -dz * 0.1); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+  muzzle(ox, oy, oz, dx, dz); kick(-dx * 0.15, -dz * 0.15); shake(0.012);  // 0.20.0: a harder shove per shot brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
   if (Math.random() < 0.35) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.3, vy: 0.25, vz: dz * 0.3, life: rnd(1.6, 2.2), s0: 0.3, s1: 1.4, c: [0.75, 0.74, 0.72], a0: 0.32, a1: 0, fade: 0.1, drag: 1 }); // lingering gunsmoke
   gunshot(side);
-  shoot(P.x, P.z, ox, oy, oz, dx, dz, side ? 45 : 34, 34);
+  shoot(P.x, P.z, ox, oy, oz, dx, dz, side ? 45 : 38, 34, 1.4);   // 0.20.0: 38 a round, so a walker drops in two
+}
+function fireHeavy() {
+  const W = WPN[P.wpn]; P.fireCd = W.cd; P.wAmmo--; P.shots++;
+  const base = Math.atan2(P.ax, P.az), dx = Math.sin(base), dz = Math.cos(base), mp = muzzlePos(), ox = mp.x, oy = mp.y, oz = mp.z;
+  muzzle(ox, oy, oz, dx, dz); kick(-dx * W.kick, -dz * W.kick); shake(W.shake); heavyShot(P.wpn);
+  if (P.wpn === 'shotgun') { hitStop(0.02);
+    for (let i = 0; i < 9; i++) { const a = base + rnd(-0.11, 0.11); shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), 17, 15, 3.2, true) }
+    for (let i = 0; i < 4; i++) FX.smoke.add({ x: ox + dx * 0.4, y: oy, z: oz + dz * 0.4, vx: dx * rnd(1.5, 3) + rnd(-0.5, 0.5), vy: 0.3, vz: dz * rnd(1.5, 3) + rnd(-0.5, 0.5), life: rnd(0.9, 1.4), s0: 0.4, s1: 1.6, c: [0.78, 0.76, 0.74], a0: 0.4, a1: 0, fade: 0.1, drag: 3 });
+    later(0.36, () => brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz)) }
+  else if (P.wpn === 'hmg') { const sp = 0.016 + P.bloom * 0.006; P.bloom = Math.min(5, P.bloom + 0.5); const a = base + rnd(-sp, sp);
+    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), 30, 36, 2.2); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+    if (Math.random() < 0.3) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.4, vy: 0.3, vz: dz * 0.4, life: rnd(1.4, 2), s0: 0.3, s1: 1.3, c: [0.75, 0.74, 0.72], a0: 0.3, a1: 0, fade: 0.1, drag: 1 }) }
+  else { ROCKETS.push({ x: ox, z: oz, y: oy, dx, dz, d: 0 });
+    for (let i = 0; i < 6; i++) FX.smoke.add({ x: P.x - dx * 0.9, y: oy, z: P.z - dz * 0.9, vx: -dx * rnd(2, 5) + rnd(-1, 1), vy: rnd(0.2, 0.8), vz: -dz * rnd(2, 5) + rnd(-1, 1), life: rnd(1, 1.6), s0: 0.5, s1: 1.8, c: [0.8, 0.78, 0.75], a0: 0.45, a1: 0, fade: 0.1, drag: 3 }) }  // back-blast
+  if (P.wAmmo <= 0) { setWeapon('rifle'); later(0.3, () => snd('rack', { vol: 0.7 })) }
+}
+// rockets: fast (40 m/s), a short burning streak and a smoke trail, burst on the first body, cover or at 32 m
+const ROCKETS = [];
+function stepRockets(dt) {
+  for (let i = ROCKETS.length - 1; i >= 0; i--) { const r = ROCKETS[i]; let ht = 40 * dt, hit = null;
+    for (const e of EN) { if (!e.alive) continue; const ex = e.x - r.x, ez = e.z - r.z, t = ex * r.dx + ez * r.dz; if (t < 0 || t > ht) continue; const qx = ex - r.dx * t, qz = ez - r.dz * t; if (qx * qx + qz * qz < (e.r + 0.3) ** 2) { ht = t; hit = e } }
+    const cov = rayCover(r.x, r.z, r.dx, r.dz, ht, 1.1); if (cov) ht = cov.t;
+    const nx = r.x + r.dx * ht, nz = r.z + r.dz * ht;
+    FX.lines.add({ A: [r.x, r.y, r.z], B: [nx, r.y, nz], life: 0.05, w: 0.16, c: [1, 0.78, 0.45] });
+    FX.glow.add({ x: nx, y: r.y, z: nz, life: 0.04, s0: 0.9, s1: 0.5, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
+    FX.smoke.add({ x: r.x, y: r.y, z: r.z, vx: rnd(-0.3, 0.3), vy: 0.2, vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.25, s1: 0.9, c: [0.82, 0.8, 0.78], a0: 0.4, a1: 0, fade: 0.05, drag: 2 });
+    r.x = nx; r.z = nz; r.d += ht;
+    if (hit || cov || r.d > 32) { ROCKETS.splice(i, 1); explosion(nx, nz, 1.1); HOOK.blast(nx, nz, 4.6, 240, null, false, false, 0.45); hitStop(0.04) } }
 }
 // march the shot: nearest enemy or cover box along the ray (with a 0.15 m generosity)
-function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len) {
+function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false) {
   let best = null, bt = len;
   for (const e of EN) { if (!e.alive) continue; const r = e.r + 0.15, ex = e.x - px, ez = e.z - pz; const t = ex * dx + ez * dz; if (t < 0 || t > bt) continue; const px2 = ex - dx * t, pz2 = ez - dz * t; if (px2 * px2 + pz2 * pz2 < r * r) { bt = t; best = e } }
   const cov = rayCover(px, pz, dx, dz, bt, 1.1);
@@ -147,7 +204,8 @@ function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len) {
     FX.chunks.add({ x: hx, y: 0.9, z: hz, vx: -dx * 2 + rnd(-1, 1), vy: rnd(2, 4), vz: -dz * 2 + rnd(-1, 1), s: [0.06, 0.05, 0.06], col: new THREE.Color(0x8a857e), life: 2 });
     impact(surf(o), hx, hz);
     if (o) hurtProp(o, dmg * 0.25, false, HOOK); return }
-  if (best) { P.hits++; damage(best, dmg, dx, dz, 1); return }
+  if (best) { P.hits++; FX.flashS.add({ x: hx - dx * 0.3, y: best.fly ? best.fly : 1.15, z: hz - dz * 0.3, life: 0.045, s0: 0.55, s1: 0.8, c: [1, 0.92, 0.82], a0: 0.85, a1: 0 });
+    damage(best, fall ? dmg * (1 - 0.55 * bt / len) : dmg, dx, dz, kb); return }
   dust(hx, hz, dx, dz);
 }
 // ---------- frags (0.16.0): hold to aim (arc and blast-radius preview), the fuse burns from the pin pull (cooking),
@@ -209,7 +267,7 @@ const DEF = {
   stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
-  boss: { tpl: ['boss'], hp: 4200, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
+  boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
 export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') attachGun(c); return c }
@@ -227,25 +285,27 @@ export function spawn(type, x, z) {
   EN.push(e); return e;
 }
 export const alive = () => { let n = 0; for (const e of EN) if (e.alive) n++; return n };
-export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0; NADE.hold = false }
+export function clearEnemies() { for (const e of EN) freeRig(e.key, e.c); EN.length = 0; BOLTS.length = 0; for (const n of NADES) S.remove(n.m); NADES.length = 0; ROCKETS.length = 0; NADE.hold = false }
 
 export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (!e.alive) return; e.hp -= dmg; const y = e.fly ? e.fly : e.type === 'boss' ? 2 : 1.1;
   hitFX(e.x, y, e.z, dx, dz, e.D.alien, blast);
-  if (e.type !== 'boss') { e.vx += dx * 1.4 * kb; e.vz += dz * 1.4 * kb; if (Math.random() < 0.3 && e.state === 'move') { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
+  if (e.type !== 'boss') { e.vx += dx * 1.6 * kb; e.vz += dz * 1.6 * kb; if (Math.random() < (kb > 1 ? 0.6 : 0.3) && e.state === 'move') { e.flinch = 0.18; if (e.c.acts.hit) play(e.c, 'hit', { once: true, ts: 2.2, fade: 0.05 }) } }
   if (e.state === 'wind' && e.type === 'trooper' && Math.random() < 0.5) { e.state = 'move'; e.cool = 0.8 }  // a hit breaks the aim
   impact(e.type === 'drone' || e.type === 'boss' ? 'metal' : e.D.alien ? 'alien' : 'flesh', e.x, e.z);
   if (e.hp <= 0) kill(e, dx, dz, blast);
 }
 function kill(e, dx, dz, blast) {
   e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.05 : 0.035); HOOK.onKill(e, blast);
-  const c = e.c; e.kx = dx * (blast ? 7 : 2.4); e.kz = dz * (blast ? 7 : 2.4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
+  const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
   { const v = { walker: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
   if (blast && e.type !== 'boss') gibs(e.x, 1, e.z, e.D.alien, TOUCH ? 5 : 8, 1.2);
   (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx, e.z + dz, rnd(0.9, 1.4));
   if (e.type === 'drone') { explosion(e.x, e.z, 0.55, { debris: false }); HOOK.blast(e.x, e.z, 2.5, 30) }
   if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
   // drops
+  GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
+  if (gk.length && (Math.random() < (e.type === 'trooper' ? 0.1 : e.type === 'boss' ? 1 : 0.03) || GUNDROP.n >= 30)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
   const r = Math.random(); if (r < 0.12) drop('mag', e.x, e.z); else if (r < 0.22) drop('health', e.x, e.z); else if (r < 0.245) drop('frag', e.x, e.z);
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
@@ -275,7 +335,7 @@ export function hurtPlayer(dmg, dx = 0, dz = 0) {
 const SEP = 0.95;
 const FRU = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 2.2);
 export function stepEnemies(dt, sdt) {
-  stepBolts(sdt); stepNades(sdt);
+  stepBolts(sdt); stepNades(sdt); stepRockets(sdt);
   cam.updateMatrixWorld(); FRU.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   // separation through a coarse spatial hash
   const H = new Map(); for (const e of EN) if (e.alive && !e.fly) { const k = ((e.x + 50) / 2 | 0) * 100 + ((e.z + 50) / 2 | 0); (H.get(k) || H.set(k, []).get(k)).push(e) }
@@ -368,13 +428,13 @@ function melee(e, dt, dist, ux, uz, fast) {
 
 // ---------- pickups ----------
 export const PICK = [];
-function drop(kind, x, z) { const m = PK[kind] ? PK[kind].clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m); PICK.push({ kind, x, z, m, t: 0 }) }
+function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m); PICK.push({ kind, x, z, m, t: 0, w }) }
 export function stepPickups(dt) {
   for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = 0.15 + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
-    FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: 1.4, c: p.kind === 'health' ? [0.4, 1, 0.5] : [1, 0.85, 0.5], a0: 0.35, a1: 0.35 });
+    FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: 1.4, c: p.kind === 'health' ? [0.4, 1, 0.5] : p.kind === 'gun' ? [0.5, 0.8, 1] : [1, 0.85, 0.5], a0: p.kind === 'gun' ? 0.55 : 0.35, a1: p.kind === 'gun' ? 0.55 : 0.35 });
     const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.3;
     if (near && !P.dead && (p.kind !== 'health' || P.hp < P.max) && (p.kind !== 'mag' || P.spare < P.maxSpare) && (p.kind !== 'frag' || P.frags < 5)) {
-      if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;
+      if (p.kind === 'gun') giveGun(p.w); else if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;
       snd('ping', { vol: 0.6 }); S.remove(p.m); PICK.splice(i, 1); continue }
     if (p.t > 25) { S.remove(p.m); PICK.splice(i, 1) } }
 }

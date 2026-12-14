@@ -38,6 +38,9 @@ function look(root, rim, boost) {
     m.customProgramCacheKey = () => 'cast'; m.needsUpdate = true });
 }
 // load a model, measure it in its first pose and remember the scale for height h
+// which local axis of a bone's parent points up in the world (0 x, 1 y, 2 z)
+const _uq = new THREE.Quaternion(), _uv = new THREE.Vector3();
+function upAxis(b) { if (!b.parent) return 1; b.parent.getWorldQuaternion(_uq); _uv.set(0, 1, 0).applyQuaternion(_uq.invert()); const a = [Math.abs(_uv.x), Math.abs(_uv.y), Math.abs(_uv.z)]; return a.indexOf(Math.max(...a)) }
 export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 1, optional = false, prepare = null, extra = null } = {}) {
   const [g, ex] = await Promise.all([optional ? opt(path) : load(path), extra ? fetch(extra).then(r => r.json()) : null]); if (!g) return null;
   // extra clips retargeted offline onto this rig (0.16.0: Mixamo's Pro Rifle Pack on the Meshy rifleman, tools/retarget)
@@ -59,7 +62,9 @@ export async function template(key, path, h, { rim = [0.3, 0.12, 0.08], boost = 
       const a = mx.clipAction(c); a.reset().play(); mx.setTime(0); probe.updateMatrixWorld(true); rootB.getWorldPosition(pa);
       mx.setTime(Math.max(0, c.duration - 1e-3)); probe.updateMatrixWorld(true); rootB.getWorldPosition(pb); a.stop();
       c.userData = c.userData || {}; c.userData.speed = Math.hypot(pb.x - pa.x, pb.z - pa.z) * k / Math.max(0.05, c.duration);
-      const v = tr.values, x0 = v[0], z0 = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0 } }
+      // 0.20.0: strip along the two axes that lie flat in the world. Blender rigs export with the armature turned 90 degrees,
+      // so in the root's parent space 'up' can be z; stripping x and z there kept the forward slide and flattened the bob
+      const v = tr.values, keep = upAxis(rootB); for (let i = 0; i < v.length; i += 3) for (let j = 0; j < 3; j++) if (j !== keep) v[i + j] = v[j] }
     // in-place walk and run clips: estimate the stride from how far a foot sweeps along the body per half cycle
     let foot = null; probe.traverse(o => { if (!foot && o.isBone && /left.?foot$/i.test(o.name)) foot = o });
     if (foot) for (const c of g.animations) { if (c.userData && c.userData.speed > 0.2) continue; if (!/walk|run|prowl/i.test(c.name)) continue;

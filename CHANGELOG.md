@@ -1,5 +1,16 @@
 # Major Invasion Changelog
 
+## 0.20.0 (Dec 14, 2026) Brannigan's Guns
+Jacob: "Yes, add weapons" and "needs a movement and mechanics pass" (running looked wrong, shooting felt weak).
+- Running: the template stripped the hips' x and z travel, but Blender rigs export with the armature turned 90 degrees, so in the hips' parent space z is up. That kept the forward travel (he slid 1.95 m and snapped back every cycle) and flattened his bob. cast.js now finds the up axis from the rig and strips the two flat axes. Checked in the game: right run clip for each direction, 0 m hip drift.
+- Weapon drops: a shotgun, a machine gun and a rocket launcher (Quaternius Ultimate Gun Pack, CC0) drop from kills (3%, troopers 10%, the boss always, and at least one every 30 kills; the first can come after 16). Walk over one to swap it in; when its ammo is spent the rifle comes back. The HUD shows the weapon and its ammo, and a banner names the pickup.
+  - Shotgun: 18 shells, 9 pellets of 17 with distance falloff, heavy shove and stagger, pump between shots.
+  - Machine Gun: 160 rounds at about 15 a second, 30 a round, you move at 85%.
+  - Rocket: 6 rounds, 40 m/s with a smoke trail and back-blast, bursts on the first body or cover (radius 4.6, 240); your own blast hurts at 45%.
+- Rifle punch: 38 a round (walkers drop in two, was three), a white flash on every body hit, 60% stagger on heavy hits, more shove, kills thrown further, a harder camera kick and a thicker body layer in the shot. The boss gets 4700 health (was 4200) to match.
+- Sounds: the SPAS-12 blast and pump (Pole Position), the launch cut from Pole Position's Warfare 2 RPG recording, all mono at -16 LUFS. The machine gun uses the rifle takes slowed and thickened; the library has no recorded heavy machine gun yet.
+- Tested with the sound off: each weapon fired and killed in the Showcase demo, the bot picked up a rocket by itself, the HUD fits at 393x852, 844x390 and 1180x820, no console errors.
+
 ## 0.19.0 (Dec 14, 2026) Brannigan
 Jacob: Brannigan "and his weapons should end up in major invasion not a new game", and he replaces the soldier.
 - You play Brannigan, the leather-jacket brawler from Knuckle Row (Meshy model, rigged on Mixamo), in place of the Meshy resistance rifleman. The name plate and the dossier portrait show him.

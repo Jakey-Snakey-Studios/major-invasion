@@ -60,3 +60,4 @@ From Sketchfab, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/
 - barrier.glb: "Concrete Barrier / Drum Barrel / Fences" by Myjato, https://sketchfab.com/3d-models/concrete-barrier-drum-barrel-fences-0b6775113093414c8174982c4d9337a4
 - lights.glb: "Abandoned street lights pack" by sergeilihandristov, https://sketchfab.com/3d-models/abandoned-street-lights-pack-c853eca300e8435d8fe9206bcb524eda
 - street.glb: "Street Asset Pack" by vmatthew, https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48
+- Heavy weapons (0.20.0): shotgun, machine gun and rocket launcher models from Quaternius's Ultimate Gun Pack (CC0). Sounds: Franchi SPAS-12 Combat Shotgun blast and pump (Pole Position Production), rocket launch cut from The Warfare 2 Library RPG recording (Pole Position Production), both from the Sonniss GDC bundles.
