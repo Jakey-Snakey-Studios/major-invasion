@@ -1,11 +1,13 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.25.0 Zombies Only. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## P1 (Fix Now)
 - [x] Look pass (Dec 13): brighter night, hero rifle torch, rim colour per side, higher camera, black road squares cut (0.22.0)
 - [ ] Jacob's iPad read of 0.22.0: is the night bright enough, does Brannigan stand out, does the camera feel too far?
 - [ ] Burning-car smoke is a thick black column that hides Brannigan when he's beside the wreck (seen in the 0.22.0 test): thinner, greyer, or fade it near the hero
+- [x] Zombies only, alien troopers/drones off (rifle held wrong, T-pose on death); rim tint that made zombies red, hero white, aliens green removed (0.25.0)
+- [ ] Aliens back later: fix the trooper's rifle hold and death clip, then turn ZONLY off in actors.js
 - [x] Touch buttons and HUD (Jacob, Dec 13: "fix the buttons and UI"): arc layout, counts on buttons, readable cooldowns (0.18.1)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
 - [ ] Jacob runs Horde Test (title screen, 0.24.0) on the iPad mini and sends the card; set the touch CAP (now 12) from its Smooth Up To (laptop estimate 20 to 25)
