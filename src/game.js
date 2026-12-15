@@ -8,8 +8,9 @@ import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlaye
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.25.1';
+export const VERSION = '0.26.0';
 export const CHANGES = [
+  ['0.26.0 Bigger Hordes', 'The horde grows to fit your device: while the game runs smoothly, more zombies come at once (up to 24 on iPad and phone, 40 on a computer) and waves get up to half again as big. If frames slow, it eases back straight away, and it remembers what your device can take'],
   ['0.25.1 Faster Download', 'The street, the buildings and the props download in less than half the size, with the same look'],
   ['0.25.0 Zombies Only', 'Zombies only for now: the alien troopers and drones are gone (they held their rifles wrong and froze in a T-pose when they died), and zombies fill their places in every wave',
     'True colours: the coloured glow that turned zombies red, the hero white and aliens green is gone; every character keeps a faint neutral edge light'],
@@ -62,7 +63,21 @@ export const CHANGES = [
     'Night look on every device: sodium lamps, cold sky, alien green for every alien threat',
     'About 22 MB to download, a third of the draw calls']
 ];
-const CAP = TOUCH ? 12 : 22;  // 0.17.0: touch capped at 12 alive (16 pushed fights past 100 draw calls)
+// 0.26.0: the alive cap adapts to the device. It starts at the old fixed cap (0.17.0: touch 12, 16 pushed fights past 100 draw calls),
+// climbs by 2 while 95% of frames hold 60 fps and the cap is what's holding the horde back, and drops by 4 the moment frames slow.
+// The device's last good cap is remembered, so the next run starts close to it.
+const CAP_MIN = TOUCH ? 12 : 22, CAP_MAX = TOUCH ? 24 : 40, CAP_KEY = 'mi-cap';
+let CAP = (() => { try { const v = +localStorage.getItem(CAP_KEY); return v ? Math.max(CAP_MIN, Math.min(CAP_MAX, v - 4)) : CAP_MIN } catch (e) { return CAP_MIN } })();
+const capFT = []; let capT = 0;
+function stepCap(raw) {
+  if (!(raw > 0 && raw < 0.25)) return;  // skip odd frames: a clock step back, or the return from another app
+  capFT.push(raw * 1000); capT += raw; if (capT < 2) return;
+  const f = capFT.sort((a, b) => a - b), p95 = f[Math.floor(f.length * 0.95)] || 0; capFT.length = 0; capT = 0;
+  const was = CAP;
+  if (p95 > 24) CAP = Math.max(CAP_MIN, CAP - 4);
+  else if (p95 <= 18 && alive() >= CAP - 2 && G.queue.length) CAP = Math.min(CAP_MAX, CAP + 2);
+  if (CAP !== was) { G.cap = CAP; try { localStorage.setItem(CAP_KEY, CAP) } catch (e) {} }
+}
 // four waves, then the Marauder; each entry is [type, count]
 const WAVES = [  // 0.16.0: one life, so a gentler first two waves and a steeper finish (was 26/52/71/90 enemies)
   [['walker', 16], ['runner', 4]],
@@ -96,7 +111,8 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false, s
 
 // ---------- the director: pods from the street mouths, an alive cap, relax between waves ----------
 function queue(type, n, front = false) { for (let i = 0; i < n; i++) (front ? G.queue.unshift(type) : G.queue.push(type)) }
-function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; for (const [t, n] of WAVES[i]) queue(t, n); for (let k = G.queue.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [G.queue[k], G.queue[j]] = [G.queue[j], G.queue[k]] }
+function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; const big = 1 + 0.5 * (CAP - CAP_MIN) / (CAP_MAX - CAP_MIN); // 0.26.0: up to 50% bigger waves on a device that holds a bigger horde
+  for (const [t, n] of WAVES[i]) queue(t, Math.round(n * big)); for (let k = G.queue.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [G.queue[k], G.queue[j]] = [G.queue[j], G.queue[k]] }
   G.podT = i === 0 ? 2.5 : 0.5; banner('Wave ' + (i + 1), i === 0 ? 'Hold Hollis & 9th' : 'More Coming'); hud() }
 function spawnPoint() {
   // 20-28 m from you, off screen when possible, on open ground (pods walk in from just out of view)
@@ -350,6 +366,7 @@ function tick(rdt, doDraw = true) {
 // gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame
 function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
+  if (G.state === 'play' && !BENCH.on) stepCap(raw);
   if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- boot ----------
@@ -361,7 +378,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
-  warmPools(TOUCH ? { worker: 6, officer: 6, cop: 5, runner: 7, boss: 1 } : { worker: 9, officer: 9, cop: 8, runner: 10, boss: 1 }); // 0.25.0: zombies only, the alien slots go to them
+  warmPools(TOUCH ? { worker: 6, officer: 6, cop: 5, runner: 7, boss: 1 } : { worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 }); // 0.26.0: desktop pools cover its 40 cap // 0.25.0: zombies only, the alien slots go to them
   explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam);
   // upload every texture now (a new enemy type showing up mid-fight used to upload its maps on that frame: a hitch)
   { const seen = new Set(); S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { R.initTexture(v) } catch (e) {} } } }) }
@@ -455,7 +472,7 @@ function runHorde() {
     BENCH.on = false; G.bot = false; tag.classList.remove('on');
     const ok = res.filter(r => r.p95 <= 18 && r.hitch <= 2), best = ok.length ? ok[ok.length - 1].n : 0;
     const tier = PHONE ? 'Phone' : TOUCH ? 'Tablet' : 'Desktop';
-    const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under 12 Zombies'], ['Game Cap Now', CAP + ' (' + tier + ')'],
+    const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under 12 Zombies'], ['Game Cap Now', CAP_MIN + ' to ' + CAP_MAX + ' adaptive, ' + CAP + ' now (' + tier + ')'],
       ...res.map(r => [r.n + ' Zombies', r.fps.toFixed(0) + ' fps · 95% under ' + r.p95.toFixed(1) + ' ms · ' + r.hitch + ' hitches · ' + r.calls + ' calls · ' + (r.tris / 1000).toFixed(0) + 'k tris']),
       ['Screen', innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + 'x'], ['Version', 'v' + VERSION]];
     $('bTab').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');

@@ -1,5 +1,13 @@
 # Major Invasion Changelog
 
+## 0.26.0 (Dec 15, 2026) Bigger Hordes
+Jacob: "Can we add more zombies now?"
+- The alive cap adapts to the device instead of a fixed 12 (touch) or 22 (desktop). Every 2 seconds of play: if 95% of frames came in under 18 ms (60 fps) and the cap is what's holding the horde back, 2 more zombies may be alive at once; if they slow past 24 ms, the cap drops by 4 at once. The range is 12 to 24 on touch and 22 to 40 on desktop.
+- Waves grow with the cap, up to 50% bigger at the top of the range, so a smooth device gets a real horde instead of the same zombies arriving faster.
+- The device's last cap is saved, so the next run starts 4 below it instead of at the bottom.
+- Desktop keeps 43 zombies ready (was 35) so a big horde never builds new ones mid-fight. Benchmark and Horde Test are unaffected.
+- The iPad mini Horde Test is still the real check: the cap only knows how smooth the game feels, not how hot the iPad gets over a long session.
+
 ## 0.25.1 (Dec 15, 2026) Faster Download
 Phase 0 of the Last Block plan (Jacob: "Yes, start Phase 0").
 - 0.25.0 is back: zombies only, and a faint neutral edge light in place of the red, white and green glow.
