@@ -8,8 +8,11 @@ import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlaye
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.25.1';
 export const CHANGES = [
+  ['0.25.1 Faster Download', 'The street, the buildings and the props download in less than half the size, with the same look'],
+  ['0.25.0 Zombies Only', 'Zombies only for now: the alien troopers and drones are gone (they held their rifles wrong and froze in a T-pose when they died), and zombies fill their places in every wave',
+    'True colours: the coloured glow that turned zombies red, the hero white and aliens green is gone; every character keeps a faint neutral edge light'],
   ['0.24.0 Horde Test', 'Horde Test button on the title screen: it holds 12, 20, 30, 40 and 50 zombies on the street in turn and times every frame on your own device',
     'The results card shows how many zombies stay smooth on that device, next to the game\'s current limit, and Copy Results sends them to Claude'],
   ['0.23.0 Real Guns', 'Realistic guns that match the rifle: a Remington 870 pump shotgun, an M249 machine gun and an RPG-7',
@@ -358,7 +361,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
-  warmPools(TOUCH ? { worker: 4, officer: 4, cop: 3, runner: 4, trooper: 4, stalker: 3, drone: 3, boss: 1 } : { worker: 6, officer: 6, cop: 5, runner: 6, trooper: 7, stalker: 5, drone: 5, boss: 1 });
+  warmPools(TOUCH ? { worker: 6, officer: 6, cop: 5, runner: 7, boss: 1 } : { worker: 9, officer: 9, cop: 8, runner: 10, boss: 1 }); // 0.25.0: zombies only, the alien slots go to them
   explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam);
   // upload every texture now (a new enemy type showing up mid-fight used to upload its maps on that frame: a hitch)
   { const seen = new Set(); S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { R.initTexture(v) } catch (e) {} } } }) }

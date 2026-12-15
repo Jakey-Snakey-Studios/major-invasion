@@ -1,5 +1,18 @@
 # Major Invasion Changelog
 
+## 0.25.1 (Dec 15, 2026) Faster Download
+Phase 0 of the Last Block plan (Jacob: "Yes, start Phase 0").
+- 0.25.0 is back: zombies only, and a faint neutral edge light in place of the red, white and green glow.
+- The street, the staged city buildings, the street kit, the Poly Haven props, the stalker, the wreck and the drop ship now ship compressed (Draco): 32 models, 19.7 MB → 8.9 MB. They look the same: each was rendered before and after and compared.
+- Every code file is now stamped with the version (tools/stamp.mjs, from Mech Storm), so a phone never mixes new models with old cached code.
+
+## 0.25.0 (Dec 14, 2026) Zombies Only
+Jacob: aliens "holding rifles wrong", attacks that "make them tpose when they die", "Keep this limited to zombies for now", and "zombies look red, the player looks white, aliens looked green, all in a bad way".
+- Zombies only: the alien trooper and drone are no longer loaded or spawned. Their wave slots become walkers (troopers) and runners (drones, stalkers), so waves keep their size. The Marauder boss stays. Warm pools now hold more zombies instead (touch 24, desktop 36).
+- Headless death check of every type (hand span and hip height through 3 s after the kill): all four zombies (worker, officer, cop, runner) fall to the street, hips at 0.17 to 0.25 m; the trooper's death clip spread its arms at chest height (the T-pose), now gone with it.
+- Look: 0.22.0's per-side rim (red, cool white, green, at strength 0.9 with a squared falloff) lit most of each body from the top-down camera. Now one neutral rim for everyone with a 4th-power falloff at 0.6 (the hero slightly brighter so he reads in the horde), so the models' own textures show.
+- How many at once: the game cap is unchanged (12 alive on touch, 22 on desktop). The Horde Test (0.24.0) on the iPad mini is still the number to set the touch cap from.
+
 ## 0.24.0 (Dec 14, 2026) Horde Test
 Jacob: "how many zombies can we add before we hit the limit for the ipad mini", then "Yes, add it".
 - Horde Test on the title screen (or `#horde`): the bot plays while the test holds 12, 20, 30, 40, then 50 zombies alive (walkers and runners topped up 11 to 17 m out, the director paused), 3 s warm-up and 9 s timed per step. It stops early if a step's slowest 5% go past 40 ms.

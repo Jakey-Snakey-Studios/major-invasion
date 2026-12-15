@@ -1,11 +1,27 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.18.1 Touch Controls. One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.25.1 (Last Block plan, Phase 0). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+
+## Last Block Plan (Jacob approved Phase 0, Dec 15, 2026)
+Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and asked for a plan to make it solid. The game becomes **Last Block**: Brannigan with heavy weapons against zombie hordes on one city block at night. Survive the waves, then get extracted. Everything below that isn't in a phase waits or is cut.
+
+- **Phase 0 (0.25.1, done Dec 15):** zombies only and neutral rim light restored; 32 models compressed (19.7 → 8.9 MB); version stamping. **Waiting on Jacob:** run Horde Test on the iPad mini (title screen) and send the card. Its Smooth Up To sets the touch zombie cap (now 12).
+- **Phase 1 (Style Frame, Jacob approves screenshots before anything else):**
+  - one art family: the staged realistic buildings in assets/city-real placed on the block, plus Brannigan and zombies with matching shading;
+  - every character on the Mixamo skeleton with real death clips;
+  - thinner, greyer burning-car smoke that never hides Brannigan.
+- **Phase 2 (Vertical Slice, Jacob's iPad pass):**
+  - a 10-minute run of 5 waves, a big zombie boss, then extraction;
+  - rifle, shotgun, M249, RPG and grenades, with reload and weapon-swap animations;
+  - recorded footsteps and zombie sounds.
+- **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates, gamepad grenades. Close the P2 and P3 items below that depend on them.
 
 ## P1 (Fix Now)
 - [x] Look pass (Dec 13): brighter night, hero rifle torch, rim colour per side, higher camera, black road squares cut (0.22.0)
 - [ ] Jacob's iPad read of 0.22.0: is the night bright enough, does Brannigan stand out, does the camera feel too far?
 - [ ] Burning-car smoke is a thick black column that hides Brannigan when he's beside the wreck (seen in the 0.22.0 test): thinner, greyer, or fade it near the hero
+- [x] Zombies only, alien troopers/drones off (rifle held wrong, T-pose on death); rim tint that made zombies red, hero white, aliens green removed (0.25.0)
+- [ ] Aliens back later: fix the trooper's rifle hold and death clip, then turn ZONLY off in actors.js
 - [x] Touch buttons and HUD (Jacob, Dec 13: "fix the buttons and UI"): arc layout, counts on buttons, readable cooldowns (0.18.1)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
 - [ ] Jacob runs Horde Test (title screen, 0.24.0) on the iPad mini and sends the card; set the touch CAP (now 12) from its Smooth Up To (laptop estimate 20 to 25)
