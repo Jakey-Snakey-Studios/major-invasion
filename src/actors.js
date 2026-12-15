@@ -9,12 +9,7 @@ import { snd, gunshot, heavyShot, impact } from './audio.js';
 const surf = o => !o ? 'stone' : W.cars.includes(o) ? 'car' : o.type === 'window' ? 'glass' : (W.lampP.includes(o) || W.hydP.includes(o)) ? 'metal' : 'stone';
 
 // ---------- load the cast ----------
-// 0.25.0: one faint neutral moonlight rim for everyone again. 0.22.0's per-side colours flooded whole bodies from the top-down camera
-// (zombies read red, the hero white, aliens green); the characters' own textures now tell them apart
-const RIM = { hero: [0.34, 0.36, 0.4], zed: [0.2, 0.22, 0.26], alien: [0.2, 0.22, 0.26], boss: [0.2, 0.22, 0.26] };
-// 0.25.0: zombies only for now. The alien trooper held its rifle wrong and T-posed when it died, so aliens are not loaded or spawned;
-// any alien slot in a wave becomes a zombie (ZONLY maps it). The Marauder boss is a mutant and stays.
-export const ZONLY = { trooper: 'walker', stalker: 'runner', drone: 'runner' };
+const RIM = { hero: [0.42, 0.6, 0.8], zed: [0.52, 0.14, 0.06], alien: [0.12, 0.75, 0.38], boss: [0.25, 0.9, 0.45] }; // 0.22.0: hero cool white, the dead red, aliens green
 export async function loadCast() {
   await Promise.all([
     template('hero', 'assets/hero/' + (TOUCH ? 'm/' : '') + 'brannigan.glb', 1.8, { rim: RIM.hero, boost: 0.95 }), // 0.19.0: Brannigan, Pro Rifle Pack baked on his own Mixamo rig
@@ -22,8 +17,10 @@ export async function loadCast() {
     template('officer', 'assets/lo/c_zombie_officer.glb', 1.8, { rim: RIM.zed }),
     template('runner', 'assets/lo/c_zombie_runner.glb', 1.72, { rim: RIM.zed }),
     template('cop', 'assets/lo/c_mixamo_copzombie.glb', 1.78, { rim: RIM.zed }),
+    template('trooper', 'assets/lo/c_alien_trooper.glb', 2.0, { rim: RIM.alien }),
     // 0.17.0: the stalker is cut (one prowl clip, legs sank 0.4 m into the street, no hit or death clip); runners take its slots
-    template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.0 }),
+    template('drone', 'assets/lo/c_alien_drone.glb', 0.9, { rim: RIM.alien }),
+    template('boss', 'assets/lo/c_mixamo_marauder.glb', 3.3, { rim: RIM.boss, boost: 1.1 }),
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
@@ -346,7 +343,7 @@ function freeRig(key, c) { S.remove(c.root); c.root.rotation.set(0, 0, 0); c.roo
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 export function spawn(type, x, z) {
-  type = ZONLY[type] || type;
+  const d = DEF[type]; if (type === 'stalker' && !TPL.stalker) type = 'runner';
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = getRig(key);
   const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
