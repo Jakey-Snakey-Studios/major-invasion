@@ -17,6 +17,8 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
 - **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates, gamepad grenades. Close the P2 and P3 items below that depend on them.
 
 ## P1 (Fix Now)
+- **Shooting broken (Jacob, Dec 15, 0.26.0).** Headless touch test fires full mags and kills in both 0.26.0 and 0.24.0, so it doesn't reproduce yet. Waiting on what he sees (no shots, misses, aim, reload, a weapon).
+- **Replace the music (Jacob: "I hate the music").** Holst's Mars is out. Six licensed clips plus No Music sent to audition; wire in his pick. Workaround until then: Pause → Music: Off.
 - [x] Look pass (Dec 13): brighter night, hero rifle torch, rim colour per side, higher camera, black road squares cut (0.22.0)
 - [ ] Jacob's iPad read of 0.22.0: is the night bright enough, does Brannigan stand out, does the camera feel too far?
 - [ ] Burning-car smoke is a thick black column that hides Brannigan when he's beside the wreck (seen in the 0.22.0 test): thinner, greyer, or fade it near the hero
