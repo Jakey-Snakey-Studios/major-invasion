@@ -1,5 +1,10 @@
 # Major Invasion Changelog
 
+## 0.27.1 (Dec 16, 2026) Home Screen Fix
+- Fills the whole iPhone screen when played from the Home Screen. Newer iOS left a black strip along the bottom that could hide bottom buttons; the game now stretches to the full screen height (the fix Storm Talon got on Dec 13, now in every studio game).
+- After turning the phone, full-screen layers no longer keep the height from the other way round (which pushed menus and the turn card's message off the screen).
+- The Turn Your Phone card clears promptly after you turn the phone, and looks again once the turn settles, so it can't hang around when iOS reports the old screen size for a moment.
+
 ## 0.27.0 (Dec 15, 2026) Heavy Weapons
 Jacob: "Default weapon is the rifle, make other guns upgraded heavier caliber weapons, auto shotguns, etc. Do a pass on the pickups design and environment graphics and assets. There were some invisible walls."
 - **Heavy weapons.** The rifle stays the default (38 a round). Every pickup outguns it:
