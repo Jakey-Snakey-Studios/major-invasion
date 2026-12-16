@@ -1,5 +1,12 @@
 # Major Invasion Changelog
 
+## 0.28.0 (Dec 16, 2026) Missions
+Jacob, after naming Zombiewood as a game with fun gameplay: "Do the first 3" (missions with one goal each, star ratings with unlocks and replay, the weapon-swap rhythm). Only the structure is borrowed; the street, the zombies and the weapons are ours.
+- **Missions.** Deploy opens a mission list: First Night (two waves), Hold The Crossroads (60 s in the circle, the clock runs only while you are inside), Supply Run (six crates in three minutes), Shotgun Wedding (80 kills, every drop an Auto Shotgun), Minigun Mayhem (survive two minutes, a Minigun every 25 s) and Last Block (the full night with the Marauder and extraction).
+- **Stars.** Each mission scores 1 to 3 stars: finishing it, plus two challenges (a time, a damage limit or a kill count). The results screen ticks off each one. Total stars unlock missions 2 to 6; best stars are saved on the device. Retry, Next Mission and Missions buttons.
+- **Weapon-swap rhythm.** Every mission drops a heavy weapon on a timer (22 to 40 s), marked with the gold light column.
+- **Fuel barrels.** Ten red barrels on the corners. A few rounds light one, more set it off (a 5 m blast), and the blast sets off any barrel next to it. They come back when a mission starts.
+
 ## 0.27.2 (Dec 16, 2026) No More Stutters
 Jacob: "the game had hard stutters." Measured in a long iPad-mode run (counting shader compiles, texture uploads and zombie builds during play):
 - **The cause: transmission.** A few materials (zombie hair, the jet's and the vehicles' glass) used three.js transmission. While one was on screen, the renderer drew the whole scene a second time into a linear, untonemapped buffer, so every material compiled a second shader the first time it was seen mid-fight. About 25 compiles in the first 20 seconds, each a hard hitch on iPad Safari, plus a second scene pass every frame. Transmission is now off at load (plain see-through glass, the same from this camera).

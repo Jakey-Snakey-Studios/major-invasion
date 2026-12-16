@@ -1,11 +1,11 @@
 // The level: Hollis & 9th, a night crossroads. Static props are merged per material at load (bake);
 // collision is a list of rotated boxes plus a 1 m nav grid with a flow field toward the player.
-import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake } from './core.js';
+import { THREE, S, TOUCH, ARENA, rnd, clamp, PBR, tex, glowTex, load, opt, _v, _m4, CLOCK, shake, later } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FX, explosion, flash } from './fx.js';
 import { snd } from './audio.js';
 
-export const W = { boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], dirty: true };
+export const W = { boxes: [], cars: [], bars: [], fires: [], lamps: [], spawns: [], props: [], lampP: [], hydP: [], booms: [], dirty: true };
 const STATIC = new THREE.Group(); S.add(STATIC);
 const RW = 6, SW = 9, E = ARENA + 0.5;
 
@@ -146,6 +146,20 @@ export function stepWorld(dt, px, pz) {
 
 // ---------- destructibles ----------
 // cars: shoot or blast them enough and they blow up (big blast that hurts everything near), then burn
+// 0.28.0: red fuel barrels (the weapon-swap rhythm's second half): a few rounds set one off, and a blast sets off the next
+function boomBarrel(b, dmg, hooks) { if (b.dead) return; b.hp -= dmg; if (b.hp > 0) { if (!b.lit) { b.lit = true; W.fires.push(b.fire = { x: b.x, z: b.z, y: 1, t: 0, acc: 0, s: 0.35 }) } return }
+  b.dead = true; later(0.08 + Math.random() * 0.12, () => { b.o.visible = false; b.box.on = false; W.dirty = true; unfire(b);
+    explosion(b.x, b.z, 1.2); FX.scorch.add(b.x, b.z, 2.6); shake(0.35); hooks.blast(b.x, b.z, 5.2, 260, b, true) }) }
+export function resetBarrels() { for (const b of W.booms) { b.dead = false; b.lit = false; b.hp = b.max; b.o.visible = true; b.box.on = true; unfire(b) } W.dirty = true }
+function unfire(b) { if (!b.fire) return; const i = W.fires.indexOf(b.fire); if (i >= 0) W.fires.splice(i, 1); b.fire = null }
+function fuel(K, ok) { if (!K.barrel) return; const red = new Map();
+  // clusters of three, so one going up sets off the other two (and any car beside them)
+  const spots = []; let groups = 0;
+  for (const [cx, cz] of [[-10.5, -10.8], [10.6, 10.9], [11.2, -24], [-24, 10.8], [24.5, 10.6], [-11, 30], [30, -10.7], [-30.5, -10.9], [10.8, 31], [-10.7, -31]]) { if (groups >= 5) break;
+    const g = [[0, 0], [1.05, 0.25], [0.35, 1.0]].map(([dx, dz]) => [cx + dx, cz + dz]).filter(([x, z]) => ok(x, z, 0.45)); if (g.length >= 2) { spots.push(...g); groups++ } }
+  for (const [x, z] of spots) {
+    const o = place(K.barrel, x, 0, z, rnd(0, 6), 1, S); o.traverse(m => { if (m.isMesh) { if (!red.has(m.material)) { const c = m.material.clone(); c.color.setHex(0xb3301f); c.emissive && c.emissive.setHex(0x1a0400); red.set(m.material, c) } m.material = red.get(m.material) } });
+    const b = { x, z, o, hp: 70, max: 70, boom: true, state: 0 }; b.box = boxOf(o, 0.02, 1.2, b); W.booms.push(b); W.props.push(b) } }
 export function damageCar(c, dmg, hooks) {
   if (c.dead) return; c.hp -= dmg;
   if (c.hp < c.max * 0.4 && !c.smoking) { c.smoking = true; burn(c.o, 0.72); FX.scorch.add(c.x, c.z, 2.2); W.fires.push({ x: c.x, z: c.z, y: 1.3, t: 0, acc: 0, s: 0.45 }) }
@@ -177,6 +191,7 @@ function dustCloud(x, z, n, s, col = [0.6, 0.58, 0.55]) { for (let i = 0; i < n;
 // one damage entry point for every destructible; big = from a blast
 export function hurtProp(p, dmg, big, hooks) {
   if (p.car) return damageCar(p, dmg, hooks);
+  if (p.boom) return boomBarrel(p, big ? dmg : dmg * 4, hooks);
   if (p.state >= 2 || (p.blastOnly && !big)) return;
   p.hp -= dmg; const st = p.hp <= 0 ? 2 : p.hp <= p.max * 0.5 ? 1 : 0; if (st <= p.state) return;
   p.state = st; p.onState(st);
@@ -424,6 +439,7 @@ function clutter(K) {
   // the checkpoint: stacked military crates and jerrycans by the barrels
   for (const [x, z, ry, y] of [[30.5, -16.5, 0.1, 0], [31.9, -16.4, -0.05, 0], [31.2, -16.45, 0.4, 0.48], [16.2, -21, 1.5, 0]]) if (y > 0 || ok(x, z, 0.7)) { const o = put(K.ph_wooden_military_crate, x, z, 1.25, ry, y); if (o && !y) boxOf(o, 0.05, 0.9) }
   for (const [x, z] of [[19.6, -23.8], [20.1, -24.2], [-22.4, 20.1], [-34.5, 19.8], [-33.9, 20.3]]) if (ok(x, z, 0.3)) put(K.ph_metal_jerrycan, x, z, 0.45, r() * 6, 0, 'y');
+  fuel(K, ok);
   // planters either side of the laundromat door
   for (const x of [11.4, 17.6]) if (ok(x, 20.2, 0.4)) { const o = put(K.ph_planter_box_02, x, 20.2, 1.7, 0); if (o) boxOf(o, 0.05, 0.5) }
   // AC units on the city-frame roofs, set back from the street edge

@@ -3,13 +3,15 @@
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
-import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked } from './world.js';
+import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked, resetBarrels } from './world.js';
 import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
+import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.27.2';
+export const VERSION = '0.28.0';
 export const CHANGES = [
+  ['0.28.0 Missions', 'Deploy now opens six short missions, each with one clear goal: survive two waves, hold the crossroads, grab six supply crates against the clock, a shotgun-only kill count, two minutes of minigun mayhem, and the full night (Last Block)', 'Every mission scores 1 to 3 stars (finish it, then two challenges such as a time or a damage limit). Stars unlock the next missions and your best is saved, with Retry and Next Mission on the results screen', 'Heavy weapons now drop on a timer in every mission, so you keep swapping guns, and red fuel barrels on the corners blow up when shot and set off the barrels next to them'],
   ['0.27.2 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
   ['0.27.1 Home Screen Fix', 'Fills the whole iPhone screen when played from the Home Screen, with no black strip along the bottom'],
   ['0.27.0 Heavy Weapons', 'Every pickup gun is a heavy upgrade: a full-auto shotgun, a .50 cal whose rounds punch through zombies, and a minigun that spins up and shreds (it replaces the RPG). A heavy weapon drops near you at the start of every wave, under a gold light. Pickups glow on the ground in their colour and blink before they vanish. A crashed bus, an armored truck, an ambulance and a police car replace the alien wrecks, and the invisible walls by the crates and trash heaps are gone'],
@@ -116,9 +118,10 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false, s
 function queue(type, n, front = false) { for (let i = 0; i < n; i++) (front ? G.queue.unshift(type) : G.queue.push(type)) }
 function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; const big = 1 + 0.5 * (CAP - CAP_MIN) / (CAP_MAX - CAP_MIN); // 0.26.0: up to 50% bigger waves on a device that holds a bigger horde
   for (const [t, n] of WAVES[i]) queue(t, Math.round(n * big)); for (let k = G.queue.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [G.queue[k], G.queue[j]] = [G.queue[j], G.queue[k]] }
-  if (i > 0) { // 0.27.0: every wave after the first drops a heavy weapon a few steps away, marked with a gold light column
-    for (let k = 0; k < 16; k++) { const a = rnd(0, 6.283), d = rnd(4.5, 8), x = clamp(P.x + Math.sin(a) * d, -36, 36), z = clamp(P.z + Math.cos(a) * d, -36, 36); if (!blocked(x, z)) { dropGun(x, z); break } } }
-  G.podT = i === 0 ? 2.5 : 0.5; banner('Wave ' + (i + 1), i === 0 ? 'Hold Hollis & 9th' : 'More Coming'); hud() }
+  if (i > 0) heavyDrop(); // 0.27.0: every wave after the first drops a heavy weapon a few steps away, marked with a gold light column
+  G.podT = i === 0 ? 2.5 : 0.5; banner('Wave ' + (i + 1), i === 0 ? (G.m.id === 'last' ? 'Hold Hollis & 9th' : G.m.name) : 'More Coming'); hud() }
+// a heavy weapon 4.5 to 8 m from you on open ground (the mission's weapon if it has one)
+function heavyDrop() { for (let k = 0; k < 16; k++) { const a = rnd(0, 6.283), d = rnd(4.5, 8), x = clamp(P.x + Math.sin(a) * d, -36, 36), z = clamp(P.z + Math.cos(a) * d, -36, 36); if (!blocked(x, z)) { dropGun(x, z, G.m.gun); return } } }
 function spawnPoint() {
   // 20-28 m from you, off screen when possible, on open ground (pods walk in from just out of view)
   let best = null, bs = -1;
@@ -132,12 +135,34 @@ function stepDirector(dt) {
     G.podT -= dt * (P.hp < 35 && G.phase === 'wave' ? 0.45 : 1) * (near > 7 ? 0.3 : 1) * (alive() < 4 ? 3 : 1); // peak fade: ease off while you're hurt or swamped; build-up: no dead air when the street is empty // peak fade (Left 4 Dead's Director): ease off while you're hurt
     if (G.podT <= 0 && G.queue.length && alive() < CAP) { const [x, z] = spawnPoint(); const n = Math.min(G.queue.length, CAP - alive(), 3 + ((Math.random() * 3) | 0));
       for (let i = 0; i < n; i++) { const t = G.queue.shift(); spawn(t, x + rnd(-2, 2), z + rnd(-2, 2)) } G.podT = rnd(1.6, 3.4) * (G.phase === 'extract' ? 0.7 : 1) }
-    if (G.phase === 'wave' && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < WAVES.length - 1 ? 'Patch Up · Resupply Ready' : 'Something Big Is Coming') }
+    if (G.endless && G.queue.length < 8) refill();
+    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < G.m.waves - 1 ? 'Patch Up · Resupply Ready' : G.m.boss ? 'Something Big Is Coming' : 'Last One Down'); hud() }
   }
   if (G.phase === 'relax') { G.relax -= dt; if (!P.dead) P.hp = Math.min(P.max, P.hp + dt * 3.5);  // field dressing: up to about +38 over the breather
-    if (G.relax <= 0) { if (G.wave < WAVES.length - 1) startWave(G.wave + 1); else startBoss() } }
+    if (G.relax <= 0) { if (G.wave < G.m.waves - 1) startWave(G.wave + 1); else if (G.m.boss) startBoss(); else missionEnd(true) } }
   if (G.phase === 'extract') stepExtract(dt);
 }
+// endless missions keep the street full: walkers with runners mixed in, more runners as the clock runs
+function refill() { const k = Math.min(0.45, 0.2 + (CLOCK.t - G.t0) / 600); for (let i = 0; i < 10; i++) queue(Math.random() < k ? 'runner' : 'walker', 1) }
+// ---------- missions (0.28.0) ----------
+const CRATES = [];
+function stepMission(dt) {
+  const m = G.m, ms = G.ms, secs = CLOCK.t - G.t0; if (P.dead) return;
+  ms.dropT -= dt; if (ms.dropT <= 0) { ms.dropT = m.drop; heavyDrop() }  // the weapon-swap rhythm: a heavy weapon on a timer
+  if (m.type === 'hold') { const z = m.zone, inside = Math.hypot(P.x - z.x, P.z - z.z) < z.r; if (inside) ms.hold += dt; ms.inside = inside;
+    const c = inside ? [1, 0.82, 0.3] : [1, 0.45, 0.2]; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283 + CLOCK.t * 0.25; FX.glow.add({ x: z.x + Math.sin(a) * z.r, y: 0.15, z: z.z + Math.cos(a) * z.r, life: 0.034, s0: 0.55, c, a0: 0.7, a1: 0.7 }) }
+    if (ms.hold >= m.hold) missionEnd(true) }
+  else if (m.type === 'crates') { for (let i = CRATES.length - 1; i >= 0; i--) { const c = CRATES[i];
+      FX.lasers.add({ A: [c.x, 0, c.z], B: [c.x, 12, c.z], life: 0.034, w: 0.3, c: [0.35, 0.7, 1], a: 0.4 }); FX.glow.add({ x: c.x, y: 0.3, z: c.z, life: 0.034, s0: 2.4, c: [0.35, 0.7, 1], a0: 0.5, a1: 0.5 });
+      if (Math.hypot(P.x - c.x, P.z - c.z) < 1.7) { S.remove(c.m); CRATES.splice(i, 1); ms.got++; snd('rack', { vol: 0.7 }); snd('ping', { vol: 0.7 }); P.spare = Math.min(P.maxSpare, P.spare + 1); banner('Crate ' + ms.got + ' Of ' + m.crates, ms.got < m.crates ? 'Keep Moving' : 'All Crates') } }
+    if (ms.got >= m.crates) missionEnd(true); else if (secs > m.limit) missionEnd(false, 'Out Of Time') }
+  else if (m.type === 'kills') { if (P.kills >= m.kills) missionEnd(true) }
+  else if (m.type === 'timer') { if (secs >= m.time) missionEnd(true) }
+}
+function placeCrates(n) { const spots = [[-30, -6], [-8, -32], [30, -34], [33, 8], [10, 32], [-32, 30], [-20, -24], [24, 20], [-12, 14], [16, -14]].filter(([x, z]) => !blocked(x, z));
+  for (let k = spots.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [spots[k], spots[j]] = [spots[j], spots[k]] }
+  for (const [x, z] of spots.slice(0, n)) { const m = PK.crate ? PK.crate.clone(true) : new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.2), new THREE.MeshStandardMaterial({ color: 0x3c4a3a })); m.position.set(x, 0, z); m.rotation.y = rnd(0, 6); S.add(m); CRATES.push({ x, z, m }) } }
+function clearCrates() { for (const c of CRATES) S.remove(c.m); CRATES.length = 0 }
 function startBoss() { G.phase = 'boss'; const [x, z] = [0, -36]; G.boss = spawn('boss', x, z); banner('The Marauder', 'Bring It Down'); music('boss'); for (let i = 0; i < 6; i++) queue('walker', 1); hud(); $('boss').classList.add('on') }
 
 // ---------- stratagems: thrown beacons ----------
@@ -186,17 +211,25 @@ function stepExtract(dt) {
 
 // ---------- states ----------
 function banner(t, s) { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
-export function start() {
-  unlock(); clearEnemies(); clearPickups(); clearFX(); clearLater(); BEAC.length = 0; DROPS.length = 0; if (SHIP) { S.remove(SHIP); SHIP = null }
+export function start(m = G.m) {
+  G.m = m && m.id ? m : MBY.last; m = G.m; G.ms = { dropT: m.drop, hold: 0, got: 0, inside: false }; G.endless = m.type !== 'waves';
+  unlock(); clearEnemies(); clearPickups(); clearFX(); clearLater(); clearCrates(); resetBarrels(); BEAC.length = 0; DROPS.length = 0; if (SHIP) { S.remove(SHIP); SHIP = null }
   resetPlayer(0, 4); G.state = 'play'; G.t0 = CLOCK.t; G.strat = { air: 4, sup: 10 }; G.boss = null; G.lz = null;
-  for (const id of ['title', 'end']) $(id).classList.remove('on'); $('hud').classList.add('on'); document.body.classList.add('play'); $('boss').classList.remove('on');
-  music('fight'); startWave(0);
+  for (const id of ['title', 'end', 'mis']) $(id).classList.remove('on'); $('hud').classList.add('on'); document.body.classList.add('play'); $('boss').classList.remove('on');
+  music('fight');
+  if (G.endless) { G.wave = 0; G.phase = 'wave'; G.queue = []; refill(); G.podT = 2; if (m.type === 'crates') placeCrates(m.crates); banner(m.name, m.type === 'hold' ? 'Get To The Circle' : m.type === 'crates' ? 'Find The Crates' : m.type === 'kills' ? 'Kill ' + m.kills : 'Survive ' + mmss(m.time)); hud() }
+  else startWave(0);
   P.inv = 1.2; // you start on the street, rifle up (0.16.0: the drop pod is gone)
 }
-function lose() { G.state = 'end'; endScreen('Mission Failed', 'Hollis & 9th Fell'); music(null) }
-function win() { G.state = 'end'; endScreen('Extracted', 'Hollis & 9th Held'); if (SHIP) SHIP.position.y += 0.1; music(null); snd('ship', { vol: 0.8 }) }
-function endScreen(k, t) {
+function lose() { missionEnd(false) }
+function win() { if (SHIP) SHIP.position.y += 0.1; snd('ship', { vol: 0.8 }); missionEnd(true) }
+function missionEnd(ok, why) { if (G.state !== 'play') return; G.state = 'end'; music(null); clearCrates();
+  const m = G.m, r = { won: ok, secs: CLOCK.t - G.t0, kills: P.kills, taken: P.taken }, sc = G.showcase ? { n: 0, pass: m.stars.map(() => false), newBest: false } : score(m, r); G.last = sc;
+  endScreen(ok ? (m.id === 'last' ? 'Extracted' : 'Mission Complete') : (why || 'Mission Failed'), m.name, sc) }
+function endScreen(k, t, sc) {
   const secs = CLOCK.t - G.t0; $('eK').textContent = k; $('eT').textContent = t;
+  if (sc) { $('eStar').innerHTML = `<div class="stars">${starRow(sc.n)}</div>${sc.newBest ? '<div class="nb">New Best</div>' : ''}<ul>${G.m.stars.map(([s], i) => `<li class="${sc.pass[i] ? 'ok' : ''}">${s}</li>`).join('')}</ul>`;
+    const nx = MISSIONS[MISSIONS.indexOf(G.m) + 1]; $('bNext').style.display = nx && unlocked(nx) ? '' : 'none'; $('bNext').textContent = nx ? 'Next: ' + nx.name : '' }
   $('eS').innerHTML = `<span><b>${P.kills}</b>Kills</span><span><b>${P.shots ? Math.round(P.hits / P.shots * 100) : 0}%</b>Accuracy</span><span><b>${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}</b>Time</span><span><b>${Math.round(P.taken)}</b>Damage Taken</span>`;
   $('hud').classList.remove('on'); $('end').classList.add('on'); document.body.classList.remove('play');
   if (G.showcase) later(4, start);
@@ -287,7 +320,8 @@ function hud() {
   $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
   $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
-  const obj = G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of 4';
+  const ms = G.ms || {}, m = G.m || MBY.last, left = s => mmss(s);
+  const obj = m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves;
   $('obj').textContent = obj; $('kN').textContent = P.kills;
   for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%'; b.dataset.cd = Math.ceil(G.strat[k]) + 's' }
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
@@ -321,7 +355,7 @@ export function pause() {
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }
 function setPanel(on) { $('pause').classList.toggle('set', on); padFocus(0) }
-function quitToTitle() { ambience(false); G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); G.state = 'title'; clearEnemies(); clearPickups(); clearLater(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) }
+function quitToTitle() { ambience(false); G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); G.state = 'title'; clearEnemies(); clearPickups(); clearCrates(); clearLater(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) }
 $('bPause').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause() });
 $('pResume').onclick = resume; $('pRestart').onclick = () => { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); start() };
 $('pSet').onclick = () => setPanel(true); $('pBack').onclick = () => setPanel(false); $('pQuit').onclick = quitToTitle;
@@ -358,7 +392,7 @@ function tick(rdt, doDraw = true) {
     readInput();
     stepPlayer(sdt, IN); if (NADE.hold && !P.dead && doDraw) previewNade(...nadeAim()); // once per rendered frame
     if ((CLOCK.f & 7) === 0) flow(P.x, P.z);
-    stepEnemies(dt, sdt); stepDirector(sdt); stepStrats(sdt); stepPickups(sdt);
+    stepEnemies(dt, sdt); stepDirector(sdt); if (G.state === 'play') stepMission(sdt); stepStrats(sdt); stepPickups(sdt);
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist(); if (P.dead) groundBody(P.c, sdt) }  // 0.19.0: Brannigan's death lands on the street
     if (++hudN % 4 === 0) hud(); arrows();
   } else if (P.c && P.c.mx) P.c.mx.update(sdt);
@@ -397,7 +431,14 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   if (/bench/.test(location.hash)) runBench();
   if (/horde/.test(location.hash)) runHorde();
 })().catch(e => { console.error('boot', e); const l = $('ld'); l.textContent = 'Connection Hiccup · Tap To Retry'; l.style.pointerEvents = 'auto'; l.onclick = () => location.reload() });
-$('bPlay').onclick = start; $('bAgain').onclick = start; $('bMenu').onclick = () => { ambience(false); G.state = 'title'; clearEnemies(); clearPickups(); $('end').classList.remove('on'); $('title').classList.add('on'); music(null) };
+// mission select (0.28.0): Deploy opens the list; locked missions show the stars they need
+function showMissions() { const b = bestStars(), tot = totalStars(); $('mTot').textContent = tot + ' Of ' + MISSIONS.length * 3;
+  $('mList').innerHTML = MISSIONS.map((m, i) => { const ok = unlocked(m); return `<button class="mc${ok ? '' : ' lock'}" data-i="${i}"${ok ? '' : ' disabled'}><b>${i + 1}. ${m.name}</b><span class="stars">${starRow(b[m.id] || 0)}</span><small>${ok ? m.brief : 'Locked · Earn ' + m.need + (m.need === 1 ? ' Star' : ' Stars')}</small></button>` }).join('');
+  for (const id of ['title', 'end']) $(id).classList.remove('on'); $('mis').classList.add('on') }
+$('mList').addEventListener('click', e => { const c = e.target.closest('.mc'); if (c && !c.disabled) start(MISSIONS[+c.dataset.i]) });
+$('mBack').onclick = () => { $('mis').classList.remove('on'); $('title').classList.add('on') };
+$('bPlay').onclick = showMissions; $('bAgain').onclick = () => start(G.m); $('bNext').onclick = () => start(MISSIONS[MISSIONS.indexOf(G.m) + 1]);
+$('bMenu').onclick = () => { ambience(false); G.state = 'title'; clearEnemies(); clearPickups(); clearCrates(); $('end').classList.remove('on'); music(null); showMissions() };
 $('bNew').onclick = () => $('changes').classList.toggle('on'); $('changes').innerHTML = '<h3>What\'s New</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="btn g" id="cClose">Close</button>';
 $('changes').addEventListener('click', e => { if (e.target.id === 'cClose') $('changes').classList.remove('on') });
 $('bMotion').onclick = () => { CAM.motion = CAM.motion > 0.5 ? 0.3 : 1; $('bMotion').textContent = CAM.motion > 0.5 ? 'Motion: Full' : 'Motion: Reduced'; try { localStorage.setItem('mi_motion', CAM.motion) } catch (e) {} };

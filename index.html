@@ -44,7 +44,7 @@
 <title>Major Invasion</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.27.2","./src/audio.js":"./src/audio.js?v=0.27.2","./src/cast.js":"./src/cast.js?v=0.27.2","./src/core.js":"./src/core.js?v=0.27.2","./src/fx.js":"./src/fx.js?v=0.27.2","./src/game.js":"./src/game.js?v=0.27.2","./src/lineup.js":"./src/lineup.js?v=0.27.2","./src/world.js":"./src/world.js?v=0.27.2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.28.0","./src/audio.js":"./src/audio.js?v=0.28.0","./src/cast.js":"./src/cast.js?v=0.28.0","./src/core.js":"./src/core.js?v=0.28.0","./src/fx.js":"./src/fx.js?v=0.28.0","./src/game.js":"./src/game.js?v=0.28.0","./src/lineup.js":"./src/lineup.js?v=0.28.0","./src/missions.js":"./src/missions.js?v=0.28.0","./src/world.js":"./src/world.js?v=0.28.0"}}</script>
 <style>
 /* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
    Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
@@ -112,6 +112,16 @@ html.touch body.play .tb{display:block}.tb b{display:block;width:22px;height:22p
 .keys{margin-top:18px;font:500 13px Plex;color:#7d8a90;line-height:1.7}html.touch .keys{display:none}
 #ver{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font:600 13px Plex;color:#5d6a70;z-index:7}
 #title .row{margin-top:14px}
+#mis{z-index:7}#mis .panel{width:min(980px,96vw);max-height:100%;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
+#mList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;margin:12px 0}
+@media (max-height:440px){#mis .logo{font-size:34px!important}#mList{gap:7px;margin:8px 0}.mc{min-height:0;padding:8px 10px}.mc b{font-size:17px}.mc small{font-size:12.5px}}
+.mc{text-align:left;background:rgba(18,24,32,.88);border:1px solid var(--edge);padding:12px 14px;color:var(--khaki);cursor:pointer;min-height:96px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:start}
+.mc b{font:900 20px BSS;color:#f2ead8;letter-spacing:.03em}.mc small{grid-column:1/-1;font:500 14px/1.35 Plex;color:var(--khaki)}
+.mc:not(.lock):active{transform:translateY(1px)}.mc:focus-visible{outline:2px solid var(--amber)}.mc.lock{opacity:.5;cursor:default}
+.stars i{font-style:normal;font-size:20px;color:#3a4048;margin-left:2px}.stars i.on{color:var(--amber);text-shadow:0 0 10px rgba(255,180,60,.5)}
+#eStar .stars i{font-size:40px}#eStar .nb{font:900 18px BSS;color:var(--amber);letter-spacing:.08em;margin-top:2px}
+#eStar ul{list-style:none;padding:0;margin:8px 0 4px;font:500 15px/1.6 Plex;color:#7d8590}#eStar li::before{content:'✗ ';color:#7d3a30}#eStar li.ok{color:var(--khaki)}#eStar li.ok::before{content:'✓ ';color:var(--amber)}
+#end .btn{margin:6px 4px}
 #eS{display:flex;gap:22px;justify-content:center;margin:14px 0 24px}#eS span{font:600 13px Plex;color:var(--dim)}#eS b{display:block;font:900 34px BSS;color:var(--khaki)}
 #eK{font:800 18px BSS;color:var(--amber);letter-spacing:.06em}
 #changes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:84vh;overflow:auto;padding:20px 24px;z-index:9;display:none;text-align:left}#changes.on{display:block}
@@ -153,14 +163,15 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
   <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Hold Right Click (Aim, Cook, Release) · Reload R · Airstrike 1 · Resupply 2 · Pause Esc</div></div></div>
 <div id="benchTag"></div><div id="bench"><div class="panel"><h3>Benchmark Results</h3><div class="sub" id="bSub"></div><table id="bTab"></table><div class="row"><button class="btn" id="bCopy">Copy Results</button><button class="btn g" id="bBack">Back To Title</button></div></div></div>
 <div id="end" class="scr"><div class="panel"><div id="eK">Extracted</div><div class="logo" style="font-size:clamp(46px,8vw,76px)" id="eT">Hollis &amp; 9th Held</div>
-  <div id="eS"></div><button id="bAgain" class="btn">Deploy Again</button><button id="bMenu" class="btn g">Title</button></div></div>
+  <div id="eStar"></div><div id="eS"></div><button id="bAgain" class="btn">Retry</button><button id="bNext" class="btn g">Next Mission</button><button id="bMenu" class="btn g">Missions</button></div></div>
+<div id="mis" class="scr"><div class="panel"><div class="logo" style="font-size:clamp(40px,7vw,64px)">Missions</div><div class="tag">Stars <span id="mTot">0</span></div><div id="mList"></div><button id="mBack" class="btn g">Back</button></div></div>
 <button id="bPause" class="plate" aria-label="Pause"><b></b></button>
 <div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div>
   <div class="main"><button class="btn" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pSet">Settings</button><button class="btn g" id="pQuit">Quit To Title</button></div>
   <div class="sub"><button class="btn g" id="pMotion">Motion: Full</button><button class="btn g" id="pSfx">Sound: 100%</button><button class="btn g" id="pMus">Music: On</button><button class="btn" id="pBack">Back</button></div>
   <div class="hint">Esc Or P To Resume</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
-<script type="module" src="src/game.js?v=0.27.2"></script>
+<script type="module" src="src/game.js?v=0.28.0"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
