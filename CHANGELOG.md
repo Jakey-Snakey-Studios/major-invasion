@@ -1,9 +1,18 @@
 # Major Invasion Changelog
 
+<<<<<<< Updated upstream
 ## 0.27.1 (Dec 16, 2026) Home Screen Fix
 - Fills the whole iPhone screen when played from the Home Screen. Newer iOS left a black strip along the bottom that could hide bottom buttons; the game now stretches to the full screen height (the fix Storm Talon got on Dec 13, now in every studio game).
 - After turning the phone, full-screen layers no longer keep the height from the other way round (which pushed menus and the turn card's message off the screen).
 - The Turn Your Phone card clears promptly after you turn the phone, and looks again once the turn settles, so it can't hang around when iOS reports the old screen size for a moment.
+=======
+## 0.27.1 (Dec 15, 2026) No More Stutters
+Jacob: "the game had hard stutters." Measured in a long iPad-mode run (counting shader compiles, texture uploads and zombie builds during play):
+- **The cause: transmission.** A few materials (zombie hair, the jet's and the vehicles' glass) used three.js transmission. While one was on screen, the renderer drew the whole scene a second time into a linear, untonemapped buffer, so every material compiled a second shader the first time it was seen mid-fight. About 25 compiles in the first 20 seconds, each a hard hitch on iPad Safari, plus a second scene pass every frame. Transmission is now off at load (plain see-through glass, the same from this camera).
+- **Zombie pools.** The iPad pre-built 17 walkers and 7 runners, but the 0.26.0 cap of 24 plus falling bodies ran them dry, so new zombies were built mid-fight. Pools are now 26 walkers and 12 runners.
+- **Warm-up.** The pickup ring and beam (new in 0.27.0), the strike jet and the drop ship now compile on the loading screen.
+- **Result:** 1 shader compile during play (a shadow variant) instead of about 25, and no zombies built mid-fight.
+>>>>>>> Stashed changes
 
 ## 0.27.0 (Dec 15, 2026) Heavy Weapons
 Jacob: "Default weapon is the rifle, make other guns upgraded heavier caliber weapons, auto shotguns, etc. Do a pass on the pickups design and environment graphics and assets. There were some invisible walls."

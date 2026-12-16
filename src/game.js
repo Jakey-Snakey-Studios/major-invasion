@@ -10,7 +10,11 @@ import { LINEUP } from './lineup.js';
 
 export const VERSION = '0.27.1';
 export const CHANGES = [
+<<<<<<< Updated upstream
   ['0.27.1 Home Screen Fix', 'Fills the whole iPhone screen when played from the Home Screen, with no black strip along the bottom'],
+=======
+  ['0.27.1 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
+>>>>>>> Stashed changes
   ['0.27.0 Heavy Weapons', 'Every pickup gun is a heavy upgrade: a full-auto shotgun, a .50 cal whose rounds punch through zombies, and a minigun that spins up and shreds (it replaces the RPG). A heavy weapon drops near you at the start of every wave, under a gold light. Pickups glow on the ground in their colour and blink before they vanish. A crashed bus, an armored truck, an ambulance and a police car replace the alien wrecks, and the invisible walls by the crates and trash heaps are gone'],
   ['0.26.0 Bigger Hordes', 'The horde grows to fit your device: while the game runs smoothly, more zombies come at once (up to 24 on iPad and phone, 40 on a computer) and waves get up to half again as big. If frames slow, it eases back straight away, and it remembers what your device can take'],
   ['0.25.1 Faster Download', 'The street, the buildings and the props download in less than half the size, with the same look'],
@@ -382,11 +386,14 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
-  warmPools(TOUCH ? { worker: 6, officer: 6, cop: 5, runner: 7, boss: 1 } : { worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 }); // 0.26.0: desktop pools cover its 40 cap // 0.25.0: zombies only, the alien slots go to them
-  explosion(0, -60, 0.1, { loud: false }); R.compile(S, cam);
+  warmPools(TOUCH ? { worker: 9, officer: 9, cop: 8, runner: 12, boss: 1 } : { worker: 11, officer: 11, cop: 9, runner: 12, boss: 1 }); // 0.27.1: touch pools cover its 24 cap plus falling bodies (17 walkers and 7 runners ran dry mid-fight)
+  dropGun(0, -60); // 0.27.1: compile the pickup ring and beam shaders here, not on the first drop // 0.26.0: desktop pools cover its 40 cap // 0.25.0: zombies only, the alien slots go to them
+  explosion(0, -60, 0.1, { loud: false });
+  const craft = [CRAFT.jet, CRAFT.ship].filter(Boolean); for (const c of craft) { if (!c.parent) { c.userData.warm = 1; c.position.set(0, -40, -60); S.add(c) } } // 0.27.1: the strike jet and the drop ship compile here too
+  R.compile(S, cam);
   // upload every texture now (a new enemy type showing up mid-fight used to upload its maps on that frame: a hitch)
   { const seen = new Set(); S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { R.initTexture(v) } catch (e) {} } } }) }
-  unwarm(); clearFX();
+  unwarm(); clearFX(); clearPickups(); for (const c of craft) if (c.userData.warm) { S.remove(c); delete c.userData.warm }
   flow(P.x, P.z); stepCam(1, P.x, P.z, 0, -0.3); draw();
   $('ld').textContent = 'Ready'; $('bPlay').style.display = 'inline-block'; G.state = 'title'; window.__ready = true; requestAnimationFrame(frame);
   if (G.showcase) start();
