@@ -228,7 +228,8 @@ export async function buildLevel() {
   const K = {};
   const KN = { apt: 'env_modular_urban_apartments_facade', fac: 'env_modular_factory_facade', bar: 'env_concrete_road_barrier_02', trash: 'env_metal_trash_can', stove: 'env_barrel_stove', ubox: 'env_utility_box_01' };
   await Promise.all([...Object.entries(KN).map(([k, n]) => load(O(n)).then(g => K[k] = g)),
-    ...[['tank1', 'tank1'], ['tank2', 'tank2'], ['wreck', 'wreck'], ['crate', 'crate_tarp_large']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
+    // 0.27.0: the alien drop ship and the sci-fi tanks are gone; real city wrecks from the Fleet library (CC BY 4.0, optimized to 512 px WebP + Draco)
+    ...[['bus', 'v_bus'], ['armored', 'v_armored'], ['ambulance', 'v_ambulance'], ['police', 'v_police']].map(([k, n]) => opt(X(n)).then(g => K[k] = g)),
     opt('assets/kit/barrier.glb').then(g => K.sand = g), opt('assets/kit/hydrant.glb').then(g => K.hyd = g),
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
@@ -332,23 +333,25 @@ export async function buildLevel() {
       b.box = addBox(b.x + (bb.min.x + bb.max.x) / 2 * Math.cos(b.r), b.z - (bb.min.x + bb.max.x) / 2 * Math.sin(b.r), (bb.max.x - bb.min.x) / 2 + 0.05, (bb.max.z - bb.min.z) / 2 + 0.05, b.r, bb.max.y, b); im.setColorAt(i, WHITE); barrier(b) });
     S.add(im); W.barIM = im }
 
-  // NW: the alien crash site (ruined foundations, scorch, fires)
-  const landmark = (g, x, z, ry, len, { burnt = true, tilt = 0 } = {}) => { const o = prep(g.scene.clone(true)); if (burnt) burn(o, 0.38);
+  // NW: the bus crash (ruined foundations, scorch, fires)
+  const landmark = (g, x, z, ry, len, { burnt = true, tilt = 0, fire = burnt } = {}) => { const o = prep(g.scene.clone(true)); if (burnt) burn(o, 0.38);
     o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), sc = len / Math.max(sz.x, sz.z); o.scale.multiplyScalar(sc);
     o.position.set(-(b.min.x + b.max.x) / 2 * sc, -b.min.y * sc - 0.15, -(b.min.z + b.max.z) / 2 * sc); const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.set(tilt, ry, 0); STATIC.add(w);
     const lx = sz.x * sc, lz = sz.z * sc; addBox(x, z, lx / 2 * 0.8, lz / 2 * 0.75, ry, 2.5);
-    W.fires.push({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y: Math.min(3, sz.y * sc * 0.5), t: rnd(0, 9), acc: 0, s: 1.3 }); FX.scorch.add(x, z, len * 0.9); return w };
-  if (K.wreck) landmark(K.wreck, -25, -25, 0.7, 15, { burnt: false, tilt: 0.1 });
+    if (fire) { W.fires.push({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y: Math.min(3, sz.y * sc * 0.5), t: rnd(0, 9), acc: 0, s: 1.3 }); FX.scorch.add(x, z, len * 0.9) } return w };
+  // NW: a city bus crashed into the lot and burned out (was the alien drop ship crash until 0.27.0)
+  if (K.bus) landmark(K.bus, -25, -25, 0.7, 12, { burnt: true });
   ruin(-38, -13, -28, -13); ruin(-38, -13, -38, -22); ruin(-14, -38, -14, -30); ruin(-22, -38, -14, -38, 0.6, 1.2);
   const stove = (x, z) => { place(K.stove, x, 0, z); W.fires.push({ x, z, y: 1.1, t: rnd(0, 9), acc: 0, s: 0.75 }); addBox(x, z, 0.45, 0.45, 0, 1) };
-  for (const [x, z] of [[-13, -21], [-31, -12], [-18, -31]]) { stove(x, z); const t = place(K.trash, x + 1.2, 0, z + 0.8, rnd(0, 6)); boxOf(t) }
+  for (const [x, z] of [[-13, -21], [-31, -12], [-18, -31]]) { stove(x, z); const t = place(K.trash, x + 1.2, 0, z + 0.8, rnd(0, 6)); boxOf(t, -0.15) }
   // NE: army checkpoint with a burnt-out tank and supply crates
-  if (K.tank1) landmark(K.tank1, 30, -30, 0.6, 8.5);
-  if (K.crate) for (const [x, z, r] of [[14, -27, 0.2], [15.6, -27.3, 0.1], [14.8, -25.4, 1.4], [36, -12, 0.3]]) { const o = place(K.crate, x, 0, z, r, 1); fitTo(o, 1.4, 'y'); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(0.42, 0.45, 0.32) } }); boxOf(o) }
+  if (K.armored) landmark(K.armored, 30, -30, 0.6, 6.6, { burnt: false });
+  // 0.27.0: Poly Haven military crates (the tarp crate drew only its straps from above: invisible walls)
+  if (K.ph_wooden_military_crate) for (const [x, z, r, y] of [[14, -27, 0.2, 0], [15.4, -27.2, 0.1, 0], [14.7, -27.1, 0.5, 0.62], [14.8, -25.4, 1.4, 0], [36, -12, 0.3, 0], [36.3, -10.7, 1.8, 0]]) { const o = place(K.ph_wooden_military_crate, x, 0, z, r); fitTo(o, 1.3); o.position.y += y; prep(o, true); if (!y) boxOf(o) }
   for (const [x, z] of [[33, -14], [21, -36.5]]) boxOf(place(K.ubox, x, 0.18, z, rnd(0, 6)));
   // SW: parking lot (rows above), a wrecked tank, a burning barrel
-  if (K.tank2) landmark(K.tank2, -34, 23.5, 1.4, 7);
-  for (const [x, z] of [[-12, 23], [-38, 13]]) boxOf(place(K.trash, x, 0, z, rnd(0, 6)));
+  if (K.ambulance) landmark(K.ambulance, -34, 23.5, 1.4, 6.4, { burnt: false });
+  for (const [x, z] of [[-12, 23], [-38, 13]]) boxOf(place(K.trash, x, 0, z, rnd(0, 6)), -0.15);
   stove(-22, 24);
   // SE: plaza with planters and a second wreck
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), PBR('PavingStones142', [22, 22], { rough: 0.85, col: 0xb0aaa0 })); grime(plaza.material, { wet: true, key: 'plaza', dirt: 0.5 });
@@ -365,7 +368,7 @@ export async function buildLevel() {
   if (K.trashbin) for (const [x, z] of [[-18.5, RW + 1.2], [21.5, -RW - 1.2], [RW + 1.2, -18.5], [-RW - 1.2, 21.5], [RW + 1.2, 33.5]]) boxOf(place(K.trashbin, x, 0, z, rnd(0, 6)));
   if (K.cone) for (const [x, z] of [[11, -21.2], [12.5, -21.4], [14, -21.1], [-11.5, 21.3], [-13, 21.1], [3.6, -20], [-3.4, 20.2]]) place(K.cone, x, 0, z, rnd(0, 6));
   if (K.barrel) for (const [x, z] of [[18.5, -24.5], [19.3, -25.4], [21, -19.5], [-21.5, 19], [-20.6, 19.9]]) boxOf(place(K.barrel, x, 0, z, rnd(0, 6)));
-  if (K.tank2) landmark(K.tank2, 25, 25, 2.5, 7);
+  if (K.police) landmark(K.police, 25, 25, 2.5, 5.1, { burnt: false });
   stove(23.5, 21);
   // cover posts: Poly Haven Jersey barriers (the Meshy sandbag pile read as a wrecked car from above)
   if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-6, -18, 0.1], [6, 18, 3.1]];
@@ -408,7 +411,7 @@ function clutter(K) {
   // a heap: two to five bags with a box or two, one low collision box (stops walking, not bullets)
   const heap = (x, z, ry, n) => { if (!ok(x, z, 0.9)) return false; for (let i = 0; i < n; i++) { const a = ry + (i - n / 2) * 0.55, d = 0.35 + r() * 0.35, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       if (i % 3 === 2) put(K.ph_cardboard_box_01, px, pz, 0.55 + r() * 0.2, r() * 6); else put(K.ph_trashbag, px, pz, 0.6 + r() * 0.25, r() * 6) }
-    addBox(x, z, 0.75, 0.75, 0, 0.6); return true };
+    addBox(x, z, 0.45, 0.45, 0, 0.6); return true };  // 0.27.0: was 0.75, a wall well outside the bags
   // against the city frame (north, west and east edges) and along the walls of the enterable buildings
   let n = 0, k = 0; const want = TOUCH ? 10 : 18;
   while (n < want && k++ < 300) { const side = k % 3, al = (r() - 0.5) * 2 * (ARENA - 3), inset = ARENA - 1.4;
@@ -450,16 +453,16 @@ function dressing() {
   for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0]]) for (let i = 0; i < 9; i++) { const along = rnd(-E + 3, E - 3); if (Math.abs(along) < SW + 1.5) continue;
     const fx = -nx * (E + 0.6) + nx * 0.06 + (nz ? along : 0), fz = -nz * (E + 0.6) + nz * 0.06 + (nx ? along : 0), h = rnd(3.5, 6);
     put(leak[i % 2], fx, rnd(3.2, 6.5), fz, 0, Math.atan2(nx, nz), rnd(1.8, 3.2), h) }
-  // alien creep: a dark organic mat spreading from the crash site with faint living veins (shader over the ground)
-  const cm = new THREE.MeshStandardMaterial({ color: 0x0f0c14, roughness: 0.35, metalness: 0.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
+  // 0.27.0: a burn scar of soot and melted asphalt under the crashed bus (was the alien creep with green veins until 0.27.0)
+  const cm = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: 0.9, metalness: 0.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
   cm.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; sh.uniforms.uT = W.creepT = { value: 0 };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vCW;uniform float uT;' + GN + '\nvoid main() {')
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-      {vec2 d=vCW.xz-vec2(-25.0,-25.0);float r=length(d);float n=gf(vCW.xz*0.55)*0.6+gf(vCW.xz*0.12)*0.4;float edge=smoothstep(0.0,0.35,(15.0-r)/15.0+n*0.55-0.42);
-       diffuseColor.a=edge*0.92;diffuseColor.rgb*=0.7+n*0.6;float v=1.0-abs(gf(vCW.xz*0.35+7.0)-0.5)*60.0;float m=smoothstep(0.55,0.75,gf(vCW.xz*0.12+3.0));totalEmissiveRadiance+=vec3(0.05,0.16,0.12)*clamp(v,0.0,1.0)*m*edge*(0.5+0.25*sin(uT*1.3+r*0.4));}`) };
-  cm.customProgramCacheKey = () => 'creep';
-  const creep = new THREE.Mesh(new THREE.CircleGeometry(19, 48).rotateX(-Math.PI / 2), cm); creep.position.set(-25, 0.035, -25); creep.renderOrder = 1; creep.receiveShadow = true; S.add(creep);
+      {vec2 d=vCW.xz-vec2(-25.0,-25.0);float r=length(d);float n=gf(vCW.xz*0.55)*0.6+gf(vCW.xz*0.12)*0.4;float edge=smoothstep(0.0,0.35,(9.0-r)/9.0+n*0.55-0.42);
+       diffuseColor.a=edge*0.92;diffuseColor.rgb*=0.7+n*0.6;float v=1.0-abs(gf(vCW.xz*0.35+7.0)-0.5)*60.0;float m=smoothstep(0.55,0.75,gf(vCW.xz*0.12+3.0));totalEmissiveRadiance+=vec3(0.0);}`) };
+  cm.customProgramCacheKey = () => 'scar';
+  const creep = new THREE.Mesh(new THREE.CircleGeometry(11, 48).rotateX(-Math.PI / 2), cm); creep.position.set(-25, 0.035, -25); creep.renderOrder = 1; creep.receiveShadow = true; S.add(creep);
   // the army checkpoint's beacons keep flashing red and blue
   W.beacons = [[27.5, -22.5], [33.5, -24], [22, -33]];
   for (const im of [tyre, patch, ...leak]) im.instanceMatrix.needsUpdate = true;

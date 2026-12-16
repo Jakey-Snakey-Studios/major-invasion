@@ -51,8 +51,9 @@ export function gunshot(pistol) {
 // 0.20.0 heavy weapons. Shotgun: the SPAS-12 blast and its pump (Pole Position). Heavy MG: the rifle takes slowed and
 // thickened (no recorded HMG in the library yet). Rocket: the launch cut from Pole Position's Warfare 2 RPG recording.
 export function heavyShot(k) {
-  if (k === 'shotgun') { snd('shotgun', { vol: 1, det: 0.05, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.5, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); snd('pump', { vol: 0.65, delay: 0.34, gap: 0.3 }); duck(0.6, 0.4) }
+  if (k === 'shotgun') { snd('shotgun', { vol: 1, det: 0.05, gap: 0.05 }); snd('rifle', { vol: 0.35, rate: 0.5, det: 0.04, gap: 0, delay: 0.003 }); snd('tail', { vol: 0.5, rate: 0.85, delay: 0.03, gap: 0.1 }); /* 0.27.0: auto shotgun, no pump */ duck(0.6, 0.4) }
   else if (k === 'hmg') { snd('rifle', { vol: 0.9, rate: 0.74, det: 0.05, gap: 0.02 }); snd('rifle', { vol: 0.45, rate: 0.46, det: 0.04, gap: 0, delay: 0.004 }); snd('tail', { vol: 0.45, rate: 0.8, det: 0.06, gap: 0.07, delay: 0.03 }); if (Math.random() < 0.5) snd('shell', { vol: 0.3, rate: 0.8, delay: 0.3 + Math.random() * 0.1, gap: 0.06 }) }
+  else if (k === 'mini') { snd('rifle', { vol: 0.7, rate: 0.9, det: 0.08, gap: 0.03, max: 3 }); if (Math.random() < 0.4) snd('tail', { vol: 0.3, rate: 0.9, gap: 0.08, delay: 0.02 }) }
   else { snd('rocket', { vol: 1, det: 0.05, gap: 0.2 }); snd('tail', { vol: 0.5, rate: 0.6, delay: 0.05, gap: 0.2 }); duck(0.55, 0.6) }
 }
 // a bullet striking something: the surface decides the sound

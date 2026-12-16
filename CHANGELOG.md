@@ -1,5 +1,25 @@
 # Major Invasion Changelog
 
+## 0.27.0 (Dec 15, 2026) Heavy Weapons
+Jacob: "Default weapon is the rifle, make other guns upgraded heavier caliber weapons, auto shotguns, etc. Do a pass on the pickups design and environment graphics and assets. There were some invisible walls."
+- **Heavy weapons.** The rifle stays the default (38 a round). Every pickup outguns it:
+  - Auto Shotgun: full auto, 48 shells, 9 pellets of 24, no pump.
+  - .50 Cal: 85 a round (one walker per hit), and each round punches through two more zombies at 80% damage. Cover still stops it.
+  - Minigun: replaces the RPG (Jacob: "The rocket launcher wasn't very good, replace it with a minigun"). It spins up for 0.4 s, then fires 25 rounds a second (400 rounds) at 55 each, every round punching through one more zombie. You move at 70% speed while carrying it.
+  The models are still the Remington 870 and the M249 (the minigun borrows the M249) until Jacob approves new ones.
+- **Weapon drops.** Every wave after the first drops a heavy weapon 4 to 8 m from you. Kill drops are rarer: 2% or every 45 kills (was 3% or 30). The boss always drops one.
+- **Pickups.** A ground ring in each pickup's colour (green health, amber ammo, red frag, gold heavy weapon). Heavy weapons also get a gold light column and float higher at a larger size. Pickups blink for their last 5 seconds; heavy weapons stay 40 s (others 25 s). The pickup radius is 1.5 m (was 1.3).
+- **Invisible walls fixed.** I tested every collision box against what is drawn and rendered the block from above with all 276 boxes outlined:
+  - The checkpoint's tarp crates drew only their straps from above. They are now Poly Haven wooden military crates, one stacked.
+  - The trash-bag heaps blocked a 1.5 m square around a few bags; that is now 0.9 m.
+  - The trash cans' boxes no longer cover the gap around the cans.
+- **Environment.** The alien leftovers are gone:
+  - A crashed, burned-out city bus and a burn scar replace the alien drop ship and its green-veined creep.
+  - An armored truck holds the army checkpoint.
+  - An ambulance sits in the parking lot.
+  - An NYPD cruiser sits on the plaza.
+  All four are from the Fleet library (CC BY 4.0), together 1.2 MB.
+
 ## 0.26.0 (Dec 15, 2026) Bigger Hordes
 Jacob: "Can we add more zombies now?"
 - The alive cap adapts to the device instead of a fixed 12 (touch) or 22 (desktop). Every 2 seconds of play: if 95% of frames came in under 18 ms (60 fps) and the cap is what's holding the horde back, 2 more zombies may be alive at once; if they slow past 24 ms, the cap drops by 4 at once. The range is 12 to 24 on touch and 22 to 40 on desktop.

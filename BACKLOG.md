@@ -17,7 +17,7 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
 - **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates, gamepad grenades. Close the P2 and P3 items below that depend on them.
 
 ## P1 (Fix Now)
-- **Shooting broken (Jacob, Dec 15, 0.26.0).** Headless touch test fires full mags and kills in both 0.26.0 and 0.24.0, so it doesn't reproduce yet. Waiting on what he sees (no shots, misses, aim, reload, a weapon).
+- **New heavy weapon models (waiting on Jacob's OK to download).** 0.27.0 made the pickups heavy weapons, but they still use the Remington 870, M249 and RPG-7 models. Candidates from Sketchfab (CC BY): an AA-12 auto shotgun, an M2 .50 cal, and an M134 minigun (the minigun borrows the M249 for now).
 - **Replace the music (Jacob: "I hate the music").** Holst's Mars is out. Six licensed clips plus No Music sent to audition; wire in his pick. Workaround until then: Pause → Music: Off.
 - [x] Look pass (Dec 13): brighter night, hero rifle torch, rim colour per side, higher camera, black road squares cut (0.22.0)
 - [ ] Jacob's iPad read of 0.22.0: is the night bright enough, does Brannigan stand out, does the camera feel too far?

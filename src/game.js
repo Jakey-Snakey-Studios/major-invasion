@@ -4,12 +4,13 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked } from './world.js';
-import { loadCast, heavyHud, giveGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
+import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 export const CHANGES = [
+  ['0.27.0 Heavy Weapons', 'Every pickup gun is a heavy upgrade: a full-auto shotgun, a .50 cal whose rounds punch through zombies, and a minigun that spins up and shreds (it replaces the RPG). A heavy weapon drops near you at the start of every wave, under a gold light. Pickups glow on the ground in their colour and blink before they vanish. A crashed bus, an armored truck, an ambulance and a police car replace the alien wrecks, and the invisible walls by the crates and trash heaps are gone'],
   ['0.26.0 Bigger Hordes', 'The horde grows to fit your device: while the game runs smoothly, more zombies come at once (up to 24 on iPad and phone, 40 on a computer) and waves get up to half again as big. If frames slow, it eases back straight away, and it remembers what your device can take'],
   ['0.25.1 Faster Download', 'The street, the buildings and the props download in less than half the size, with the same look'],
   ['0.25.0 Zombies Only', 'Zombies only for now: the alien troopers and drones are gone (they held their rifles wrong and froze in a T-pose when they died), and zombies fill their places in every wave',
@@ -113,6 +114,8 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false, s
 function queue(type, n, front = false) { for (let i = 0; i < n; i++) (front ? G.queue.unshift(type) : G.queue.push(type)) }
 function startWave(i) { G.wave = i; G.phase = 'wave'; G.queue = []; const big = 1 + 0.5 * (CAP - CAP_MIN) / (CAP_MAX - CAP_MIN); // 0.26.0: up to 50% bigger waves on a device that holds a bigger horde
   for (const [t, n] of WAVES[i]) queue(t, Math.round(n * big)); for (let k = G.queue.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [G.queue[k], G.queue[j]] = [G.queue[j], G.queue[k]] }
+  if (i > 0) { // 0.27.0: every wave after the first drops a heavy weapon a few steps away, marked with a gold light column
+    for (let k = 0; k < 16; k++) { const a = rnd(0, 6.283), d = rnd(4.5, 8), x = clamp(P.x + Math.sin(a) * d, -36, 36), z = clamp(P.z + Math.cos(a) * d, -36, 36); if (!blocked(x, z)) { dropGun(x, z); break } } }
   G.podT = i === 0 ? 2.5 : 0.5; banner('Wave ' + (i + 1), i === 0 ? 'Hold Hollis & 9th' : 'More Coming'); hud() }
 function spawnPoint() {
   // 20-28 m from you, off screen when possible, on open ground (pods walk in from just out of view)

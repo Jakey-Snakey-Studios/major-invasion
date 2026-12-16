@@ -27,7 +27,7 @@ export async function loadCast() {
     load('assets/v2/rifle.glb').then(g => { RIFLE = g.scene }),
     // 0.20.0: Brannigan's heavy weapons (Quaternius, CC0): barrel on +X, origin at the grip, muzzle points in guns.json
     fetch('assets/guns/guns.json').then(r => r.json()).then(j => Object.assign(GJ, j)).catch(() => {}),
-    ...Object.keys(WPN).map(k => opt('assets/guns/gun_' + k + '.glb').then(g => { if (g) { GUNS[k] = g.scene; PKG[k] = fit(g.scene.clone(true), 1.15) } })),
+    ...Object.keys(WPN).map(k => opt('assets/guns/gun_' + k + '.glb').then(g => { if (g) { GUNS[k] = g.scene; PKG[k] = fit(g.scene.clone(true), 1.6) } })),
     // 0.18.0: real-world pickups from Poly Haven (CC0): a steel ammo can, a first-aid case, a wooden military supply crate
     ...[['mag', 'ph/ammo_box', 0.75], ['health', 'ph/medical_box', 0.8], ['frag', 'x/grenade', 0.5], ['crate', 'ph/wooden_military_crate', 1.6]].map(([k, n, sz]) => opt('assets/' + n + '.glb').then(g => { if (g) PK[k] = fit(g.scene, sz) })),
     opt('assets/lo/jet.glb').then(g => { if (g) CRAFT.jet = fit(g.scene, 6, true) }),
@@ -70,10 +70,14 @@ function attachGun(c, model = RIFLE) {
   act.stop(); c.gun = pivot; c.tip = tip; c.gunQ = pivot.quaternion.clone(); return { pivot, tip, q: c.gunQ };
 }
 // ---------- weapons (0.20.0): the rifle is always there; a pickup swaps in a heavy weapon until its ammo runs out ----------
+// 0.27.0 (Jacob: "make other guns upgraded heavier caliber weapons, auto shotguns"): every pickup outguns the rifle (38 a round, walker 70 hp).
+// Auto shotgun: full auto, 9 pellets of 24. .50 cal: 85 a round (one walker per hit), punches through 2 more bodies.
+// Minigun (replaced the RPG, Jacob: "the rocket launcher wasn't very good"): 0.4 s spin-up, then 25 rounds a second that punch through one body.
 export const WPN = {
-  shotgun: { name: 'Shotgun', ammo: 18, cd: 0.68, kick: 0.34, shake: 0.18, fit: 0.98, fore: 0.3 },
-  hmg: { name: 'Machine Gun', ammo: 160, cd: 0.068, kick: 0.14, shake: 0.035, fit: 1.2, slow: 0.85, fore: 0.32 },
-  rocket: { name: 'Rocket', ammo: 6, cd: 1.0, kick: 0.45, shake: 0.32, fit: 1.12, fore: 0.22, lift: [0.13, 0.03] } };  // the RPG rides up on the shoulder
+  shotgun: { name: 'Auto Shotgun', ammo: 48, cd: 0.17, kick: 0.3, shake: 0.12, fit: 0.98, fore: 0.3, pellets: 9, dmg: 24, spread: 0.13 },
+  hmg: { name: '.50 Cal', ammo: 150, cd: 0.075, kick: 0.2, shake: 0.05, fit: 1.2, slow: 0.85, fore: 0.32, dmg: 85, pierce: 2 },
+  mini: { name: 'Minigun', ammo: 400, cd: 0.04, kick: 0.09, shake: 0.03, fit: 1.25, slow: 0.7, fore: 0.32, dmg: 55, pierce: 1, spin: 0.4 } };
+const ROCKET = { r: 5.6, dmg: 320 };  // kept for the rocket code path (no weapon fires it since 0.27.0)  // the RPG rides up on the shoulder
 export function setWeapon(w) { const c = P.c; if (!c || !c.guns || !c.guns[w]) w = 'rifle'; P.wpn = w; if (!c || !c.guns) return;
   for (const [k, g] of Object.entries(c.guns)) g.g.visible = k === w; const g = c.guns[w]; c.tip = g.tip; if (c.hold) { c.hold.fore = g.fore; c.hold.lift = g.lift } }
 // ---------- the hold (0.21.0): the gun rides the upper chest, stock in the right shoulder pocket; both arms are solved
@@ -239,13 +243,17 @@ function fireHeavy() {
   const W = WPN[P.wpn]; P.fireCd = W.cd; P.wAmmo--; P.shots++;
   const base = Math.atan2(P.ax, P.az), dx = Math.sin(base), dz = Math.cos(base), mp = muzzlePos(), ox = mp.x, oy = mp.y, oz = mp.z;
   muzzle(ox, oy, oz, dx, dz); kick(-dx * W.kick, -dz * W.kick); shake(W.shake); heavyShot(P.wpn);
-  if (P.wpn === 'shotgun') { hitStop(0.02);
-    for (let i = 0; i < 9; i++) { const a = base + rnd(-0.11, 0.11); shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), 17, 15, 3.2, true) }
+  if (P.wpn === 'shotgun') { hitStop(0.015);
+    for (let i = 0; i < W.pellets; i++) { const a = base + rnd(-W.spread, W.spread); shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 15, 3.4, true) }
     for (let i = 0; i < 4; i++) FX.smoke.add({ x: ox + dx * 0.4, y: oy, z: oz + dz * 0.4, vx: dx * rnd(1.5, 3) + rnd(-0.5, 0.5), vy: 0.3, vz: dz * rnd(1.5, 3) + rnd(-0.5, 0.5), life: rnd(0.9, 1.4), s0: 0.4, s1: 1.6, c: [0.78, 0.76, 0.74], a0: 0.4, a1: 0, fade: 0.1, drag: 3 });
-    later(0.36, () => brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz)) }
+    brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz) }
   else if (P.wpn === 'hmg') { const sp = 0.016 + P.bloom * 0.006; P.bloom = Math.min(5, P.bloom + 0.5); const a = base + rnd(-sp, sp);
-    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), 30, 36, 2.2); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
+    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 38, 3, false, W.pierce); hitStop(0.006); brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz);
     if (Math.random() < 0.3) FX.smoke.add({ x: ox, y: oy, z: oz, vx: dx * 0.4, vy: 0.3, vz: dz * 0.4, life: rnd(1.4, 2), s0: 0.3, s1: 1.3, c: [0.75, 0.74, 0.72], a0: 0.3, a1: 0, fade: 0.1, drag: 1 }) }
+  else if (P.wpn === 'mini') { const t = CLOCK.t; if (t - (P.miniLast || -9) > 0.3) P.miniT = t; P.miniLast = t;
+    if (t - P.miniT < W.spin) { P.wAmmo++; P.shots--; P.fireCd = 0.05; snd('rack', { vol: 0.25, rate: 1.6, gap: 0.12 }); return }  // spinning up: whir, no round
+    const sp = 0.035 + P.bloom * 0.006; P.bloom = Math.min(5, P.bloom + 0.3); const a = base + rnd(-sp, sp);
+    shoot(P.x, P.z, ox, oy, oz, Math.sin(a), Math.cos(a), W.dmg, 36, 1.6, false, W.pierce); if (Math.random() < 0.5) brass(ox - dx * 0.4, oy, oz - dz * 0.4, dx, dz) }
   else { ROCKETS.push({ x: ox, z: oz, y: oy, dx, dz, d: 0 });
     for (let i = 0; i < 6; i++) FX.smoke.add({ x: P.x - dx * 0.9, y: oy, z: P.z - dz * 0.9, vx: -dx * rnd(2, 5) + rnd(-1, 1), vy: rnd(0.2, 0.8), vz: -dz * rnd(2, 5) + rnd(-1, 1), life: rnd(1, 1.6), s0: 0.5, s1: 1.8, c: [0.8, 0.78, 0.75], a0: 0.45, a1: 0, fade: 0.1, drag: 3 }) }  // back-blast
   if (P.wAmmo <= 0) { setWeapon('rifle'); later(0.3, () => snd('rack', { vol: 0.7 })) }
@@ -261,13 +269,18 @@ function stepRockets(dt) {
     FX.glow.add({ x: nx, y: r.y, z: nz, life: 0.04, s0: 0.9, s1: 0.5, c: [1, 0.6, 0.25], a0: 0.8, a1: 0 });
     FX.smoke.add({ x: r.x, y: r.y, z: r.z, vx: rnd(-0.3, 0.3), vy: 0.2, vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.25, s1: 0.9, c: [0.82, 0.8, 0.78], a0: 0.4, a1: 0, fade: 0.05, drag: 2 });
     r.x = nx; r.z = nz; r.d += ht;
-    if (hit || cov || r.d > 32) { ROCKETS.splice(i, 1); explosion(nx, nz, 1.1); HOOK.blast(nx, nz, 4.6, 240, null, false, false, 0.45); hitStop(0.04) } }
+    if (hit || cov || r.d > 32) { ROCKETS.splice(i, 1); explosion(nx, nz, 1.35); HOOK.blast(nx, nz, ROCKET.r, ROCKET.dmg, null, false, false, 0.45); hitStop(0.05) } }
 }
 // march the shot: nearest enemy or cover box along the ray (with a 0.15 m generosity)
-function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false) {
-  let best = null, bt = len;
-  for (const e of EN) { if (!e.alive) continue; const r = e.r + 0.15, ex = e.x - px, ez = e.z - pz; const t = ex * dx + ez * dz; if (t < 0 || t > bt) continue; const px2 = ex - dx * t, pz2 = ez - dz * t; if (px2 * px2 + pz2 * pz2 < r * r) { bt = t; best = e } }
+const _hits = [];
+function shoot(px, pz, ox, oy, oz, dx, dz, dmg, len, kb = 1, fall = false, pierce = 0) {
+  let best = null, bt = len; _hits.length = 0;
+  for (const e of EN) { if (!e.alive) continue; const r = e.r + 0.15, ex = e.x - px, ez = e.z - pz; const t = ex * dx + ez * dz; if (t < 0 || t > len) continue; const px2 = ex - dx * t, pz2 = ez - dz * t; if (px2 * px2 + pz2 * pz2 < r * r) _hits.push([t, e]) }
+  if (_hits.length) { _hits.sort((a, b) => a[0] - b[0]); [bt, best] = _hits[0] }
   const cov = rayCover(px, pz, dx, dz, bt, 1.1);
+  if (pierce && best && !cov) { // 0.27.0: heavy rounds go through: each body behind takes 80% of the last, cover still stops it
+    const far = Math.min(len, (rayCover(px, pz, dx, dz, len, 1.1) || { t: len }).t); let d = dmg;
+    for (let k = 1; k <= pierce && k < _hits.length && _hits[k][0] < far; k++) { d *= 0.8; const [t, e] = _hits[k]; FX.flashS.add({ x: px + dx * t, y: 1.15, z: pz + dz * t, life: 0.04, s0: 0.45, s1: 0.7, c: [1, 0.9, 0.8], a0: 0.7, a1: 0 }); damage(e, d, dx, dz, kb) } }
   const hx = px + dx * (cov ? cov.t : bt), hz = pz + dz * (cov ? cov.t : bt);
   tracer(ox, oy, oz, hx, cov ? 0.9 : best ? 1.2 : 0.4, hz);
   if (cov) { const o = cov.box.obj; sparks(hx, 0.9, hz, 3); FX.puff.add({ x: hx, y: 0.9, z: hz, vx: -dx, vy: 0.6, vz: -dz, life: 0.6, s0: 0.25, s1: 0.8, c: [0.6, 0.58, 0.55], a0: 0.7, a1: 0, drag: 2 });
@@ -375,7 +388,7 @@ function kill(e, dx, dz, blast) {
   if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
   // drops
   GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
-  if (gk.length && (Math.random() < (e.type === 'trooper' ? 0.1 : e.type === 'boss' ? 1 : 0.03) || GUNDROP.n >= 30)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
+  if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 45)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
   const r = Math.random(); if (r < 0.12) drop('mag', e.x, e.z); else if (r < 0.22) drop('health', e.x, e.z); else if (r < 0.245) drop('frag', e.x, e.z);
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
@@ -498,15 +511,25 @@ function melee(e, dt, dist, ux, uz, fast) {
 
 // ---------- pickups ----------
 export const PICK = [];
-function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m); PICK.push({ kind, x, z, m, t: 0, w }) }
+// 0.27.0 pickup look: a ground ring in the pickup's colour (green health, amber ammo, red frag, gold heavy weapon), a light column over
+// heavy weapons so they read through a horde, and a blink in the last 5 s before they go
+const PCOL = { health: 0x4dff7a, mag: 0xffc04a, frag: 0xff5a3c, gun: 0xffd24a }, PLIFE = { gun: 40 };
+const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(0.09, 0.32, 7, 12, 1, true).translate(0, 3.5, 0);
+const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m);
+  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, pmat(kind, 0.16))); S.add(g);
+  PICK.push({ kind, x, z, m, t: 0, w, g, ring, life: PLIFE[kind] || 25 }) }
+export function dropGun(x, z) { const gk = Object.keys(PKG).filter(k => k !== P.wpn); if (gk.length) drop('gun', x, z, gk[(Math.random() * gk.length) | 0]) }
+const unpick = (p, i) => { S.remove(p.m); S.remove(p.g); PICK.splice(i, 1) };
 export function stepPickups(dt) {
-  for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = 0.15 + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
-    FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: 1.4, c: p.kind === 'health' ? [0.4, 1, 0.5] : p.kind === 'gun' ? [0.5, 0.8, 1] : [1, 0.85, 0.5], a0: p.kind === 'gun' ? 0.55 : 0.35, a1: p.kind === 'gun' ? 0.55 : 0.35 });
-    const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.3;
+  for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = (p.kind === 'gun' ? 0.55 : 0.15) + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
+    const pulse = 1 + Math.sin(p.t * 5) * 0.08, left = p.life - p.t; p.ring.scale.setScalar(pulse); p.g.visible = p.m.visible = left > 5 || Math.sin(p.t * 18) > -0.3;
+    const c = PCOL[p.kind]; FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: p.kind === 'gun' ? 2 : 1.4, c: [(c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255], a0: p.kind === 'gun' ? 0.6 : 0.4, a1: p.kind === 'gun' ? 0.6 : 0.4 });
+    const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.5;
     if (near && !P.dead && (p.kind !== 'health' || P.hp < P.max) && (p.kind !== 'mag' || P.spare < P.maxSpare) && (p.kind !== 'frag' || P.frags < 5)) {
       if (p.kind === 'gun') giveGun(p.w); else if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;
-      snd('ping', { vol: 0.6 }); S.remove(p.m); PICK.splice(i, 1); continue }
-    if (p.t > 25) { S.remove(p.m); PICK.splice(i, 1) } }
+      snd('ping', { vol: 0.6 }); unpick(p, i); continue }
+    if (p.t > p.life) unpick(p, i) }
 }
-export function clearPickups() { for (const p of PICK) S.remove(p.m); PICK.length = 0 }
+export function clearPickups() { for (let i = PICK.length - 1; i >= 0; i--) unpick(PICK[i], i) }
 export { PK, CRAFT };

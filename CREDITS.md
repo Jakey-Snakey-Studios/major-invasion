@@ -62,3 +62,11 @@ From Sketchfab, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/
 - street.glb: "Street Asset Pack" by vmatthew, https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48
 - Heavy weapons (0.20.0): shotgun, machine gun and rocket launcher models from Quaternius's Ultimate Gun Pack (CC0). Sounds: Franchi SPAS-12 Combat Shotgun blast and pump (Pole Position Production), rocket launch cut from The Warfare 2 Library RPG recording (Pole Position Production), both from the Sonniss GDC bundles.
 - Guns (0.22.0), Sketchfab, CC BY 4.0, changed in Blender (scaled to real size, re-origined, M249 bipod removed and simplified, textures reduced to 512 px WebP): "Remington 870 (PBR|GR)" by tris.blend, https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6 ; "M249 light machine gun" by AK, https://sketchfab.com/3d-models/m249-light-machine-gun-75cacc16a52640c7adb100d7294da244 ; "RPG7" by m7md_3bdh, https://sketchfab.com/3d-models/rpg7-ba38024def3449eda57261d43ecab7db . They replace the 0.20.0 Quaternius guns.
+
+## City Wrecks (0.27.0)
+From Jacob's Game Assets library (Sketchfab, CC BY 4.0), simplified and re-textured at 512 px WebP for this game:
+- "MD '84 Armored - Low poly model" by Daniel Zhabotinsky, https://sketchfab.com/3d-models/md-84-armored-low-poly-model-26e809cce40e4359a3199649f12ef295
+- "Generic Town Bus" by own.guest, https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd
+- "Rettungswagen / Krankenwagen / Ambulance" by GRIP420, https://sketchfab.com/3d-models/rettungswagen-krankenwagen-ambulance-e6c4858d34f0440394c2aa772ebaca38
+- "Dodge Charger Police NYPD" by David_Holiday, https://sketchfab.com/3d-models/dodge-charger-police-nypd-578e2bfb9c8f415d932527a938e2fc64
+They replace the alien drop ship wreck and the two sci-fi tanks.
