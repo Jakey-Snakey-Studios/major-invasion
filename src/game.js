@@ -8,13 +8,10 @@ import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, r
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 
-export const VERSION = '0.27.1';
+export const VERSION = '0.27.2';
 export const CHANGES = [
-<<<<<<< Updated upstream
+  ['0.27.2 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
   ['0.27.1 Home Screen Fix', 'Fills the whole iPhone screen when played from the Home Screen, with no black strip along the bottom'],
-=======
-  ['0.27.1 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
->>>>>>> Stashed changes
   ['0.27.0 Heavy Weapons', 'Every pickup gun is a heavy upgrade: a full-auto shotgun, a .50 cal whose rounds punch through zombies, and a minigun that spins up and shreds (it replaces the RPG). A heavy weapon drops near you at the start of every wave, under a gold light. Pickups glow on the ground in their colour and blink before they vanish. A crashed bus, an armored truck, an ambulance and a police car replace the alien wrecks, and the invisible walls by the crates and trash heaps are gone'],
   ['0.26.0 Bigger Hordes', 'The horde grows to fit your device: while the game runs smoothly, more zombies come at once (up to 24 on iPad and phone, 40 on a computer) and waves get up to half again as big. If frames slow, it eases back straight away, and it remembers what your device can take'],
   ['0.25.1 Faster Download', 'The street, the buildings and the props download in less than half the size, with the same look'],
