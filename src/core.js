@@ -28,7 +28,7 @@ R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.22; // 0.22.0: brighter night (0.17.0 read as dark blue on dark blue)
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow setup on every device (studio rule: unified shadow quality)
 export const S = new THREE.Scene();
-S.background = new THREE.Color(0x141d2a); S.fog = new THREE.FogExp2(0x141d2a, 0.0065);
+S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
 export const draw = () => R.render(S, cam);
 export function fitView() {

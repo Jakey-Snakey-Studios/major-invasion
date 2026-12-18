@@ -211,7 +211,7 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
   FX.boom.add({ x, y: 1.4 * size, z, life: 1.4, s0: 5.5 * size, s1: 6.5 * size, r: rnd(-0.3, 0.3), f0: 0, f1: 35, a0: 1, a1: 1, fade: 0.75 });
   for (let i = 0; i < (TOUCH ? 14 : 24) * size; i++) { const a = rnd(0, 6.28), u = rnd(0.3, 1);
     FX.fire.add({ x: x + Math.cos(a) * 0.4, y: 0.6, z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * 6 * u * size, vy: rnd(2, 6), vz: Math.sin(a) * 6 * u * size, life: rnd(0.35, 0.7), s0: rnd(1, 1.8) * size, s1: rnd(2, 3) * size, c: [1, rnd(0.6, 0.9), 0.5], a0: 1, a1: 0, drag: 4, vr: rnd(-2, 2) }) }
-  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.62, 0.6, 0.58], a0: 0.32, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
+  for (let i = 0; i < (TOUCH ? 6 : 10); i++) FX.smoke.add({ x: x + rnd(-1, 1), y: rnd(0.8, 2), z: z + rnd(-1, 1), vx: rnd(-1, 1), vy: rnd(0.6, 1.6), vz: rnd(-1, 1), life: rnd(2.6, 4), s0: 2 * size, s1: 5.2 * size, c: [0.9, 0.87, 0.84], a0: 0.26, a1: 0, drag: 0.9, vr: rnd(-.25, .25), fade: 0.25 });
   FX.glow.add({ x, y: 1.2, z, life: 0.4, s0: 7 * size, s1: 5 * size, c: [1, 0.5, 0.18], a0: 0.6, a1: 0 });
   sparks(x, 0.8, z, TOUCH ? 14 : 26, [1, 0.7, 0.3], 14 * size);
   if (debris) for (let i = 0; i < (TOUCH ? 2 : 4); i++) { const a = rnd(0, 6.28), sp = rnd(4, 11) * size;

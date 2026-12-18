@@ -3,15 +3,16 @@
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
-import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked, resetBarrels } from './world.js';
+import { W, buildLevel, lights, bakeLamps, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked, resetBarrels } from './world.js';
 import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.29.0';
+export const VERSION = '0.30.0';
 export const CHANGES = [
+  ['0.30.0 Street Lights', 'The first graphics pass: lighting. A darker night lit by the street lights, with warm pools, dark gaps and real shadows from the buildings and cars. Wet streets catch the light, a thin mist drifts along the road, the torch is brighter, and a soft light follows Brannigan. Knock a lamp down and its light goes out. Smoke is grey now, not black.'],
   ['0.29.0 Horde Night', 'A new mission, Horde Night (second in the list, open from the start): 45 seconds to get ready, then a horde of hundreds pours down one street and later flanks you from a side street. Keep moving, steer it past the fuel barrels and frag the packs', 'The horde size fits your device: it grows while the game runs smoothly and eases back if frames slow, and it remembers what your device can take', 'Horde Test on the title screen now tests the horde (60 to 220 zombies on iPad, up to 340 on a computer)', 'Fixed: a multi-kill or a big blast can only slow time once every few seconds'],
   ['0.28.0 Missions', 'Deploy now opens six short missions, each with one clear goal: survive two waves, hold the crossroads, grab six supply crates against the clock, a shotgun-only kill count, two minutes of minigun mayhem, and the full night (Last Block)', 'Every mission scores 1 to 3 stars (finish it, then two challenges such as a time or a damage limit). Stars unlock the next missions and your best is saved, with Retry and Next Mission on the results screen', 'Heavy weapons now drop on a timer in every mission, so you keep swapping guns, and red fuel barrels on the corners blow up when shot and set off the barrels next to them'],
   ['0.27.2 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
@@ -454,6 +455,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
   console.log('unified materials', unifyWorld(S));
+  bakeLamps(); // 0.30.0: street light map, once every box is placed
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter

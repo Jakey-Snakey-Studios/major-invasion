@@ -1,5 +1,14 @@
 # Major Invasion Changelog
 
+## 0.30.0 (Dec 18, 2026) Street Lights
+Jacob: "I really like the gameplay but really hate the graphics", then "Start Lighting Pass", the first of four visual passes (lighting, ground, the block, props). Gameplay is unchanged.
+- **A real night.** The sky fill and moon are about a third as strong (hemisphere 1.9 to 0.56, moon 1.85 to 0.8) and the sky and fog are near black. The street lights, fires, torch and a soft light on Brannigan now do the lighting, so the block has warm pools and dark gaps instead of an even blue-grey wash.
+- **Street lights that light.** Every lamp is baked into one light map over the block (96 m, 256 texels) with shadows from the buildings, cars, barriers and walls. Every lit surface reads it: the ground, walls, cars, Brannigan, the zombies and the instanced horde. Smooth surfaces and puddles pick up a wet sodium sheen. The old fake glow circles on the ground are gone.
+- **Lights where the lamps are.** Each light now sits under the lamp's real head, at the end of its arm 6.2 m up (it was a guess 2.2 m out from the model's origin, which is not where the pole stands). The lamp's collision box is on the pole too (it was 0.75 m off). A lamp knocked down by a blast goes dark and the light map is rebaked (about 60 ms on the test machine, during the blast's hit-stop).
+- **Torch and hero light.** The rifle torch is brighter, longer and softer at the edge (44, 24 m, 0.75 penumbra; was 26, 18 m). A soft warm light follows Brannigan so he reads in the dark between lamps.
+- **Ground mist.** A thin mist drifts along the street at ankle height, lit warm where it passes under a lamp.
+- **Smoke.** Fire and explosion smoke is now grey haze, warm over fires (the smoke texture is dark, so it was drawing near-black discs).
+
 ## 0.29.0 (Dec 18, 2026) Horde Night
 Jacob asked how to add Days Gone-style elements, then picked "Build Horde Prototype": prove a horde of hundreds can run before building the rest (prep, traps, crafting, noise, the bike). Only the mechanics are borrowed; the street, the cast and the weapons are ours.
 - **The horde renderer (src/horde.js).** Each zombie type is one instanced mesh, so the whole horde is 3 draw calls. Its clips (run, walk, lunge, flinch, death) are baked on the loading screen into vertex animation textures (every vertex's skinned position and normal per frame, half floats), read in the vertex shader by vertex index. No skeletons or mixers at run time.

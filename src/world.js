@@ -84,6 +84,60 @@ const NOISE = (() => { const N = 256, P = 16, d = new Uint8Array(N * N * 4), L =
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; oc.forEach((o, k) => v += vn(o, x / N * o.n, y / N * o.n) * w[k]); const q = (y * N + x) * 4; d[q] = d[q + 1] = d[q + 2] = v * 255; d[q + 3] = 255 }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t })();
 const GN = `uniform sampler2D tNoise;float gf(vec2 p){return texture2D(tNoise,p*0.0625).r;}`;
+// 0.30.0 street light: every lamp bakes into one light map laid over the block (96 m, 256 texels), with shadows cast by
+// the buildings, cars and walls. Every lit material reads it (patched into three's shared shader chunks), so the ground,
+// the walls, the cast and the horde all pick up the same warm pools; puddles catch it as a wet sheen.
+const LF = { N: 256, X0: -48, S: 96, K: 4, on: [] };
+LF.tex = new THREE.DataTexture(new Uint8Array(LF.N * LF.N * 4), LF.N, LF.N); LF.tex.magFilter = LF.tex.minFilter = THREE.LinearFilter; LF.tex.generateMipmaps = false; LF.tex.needsUpdate = true;
+{ const u = { value: [LF.tex] }; // an array value, so every material's uniform copy still points at the one texture
+  for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[k]) THREE.ShaderLib[k].uniforms.lampTex = u;
+  const C = THREE.ShaderChunk;
+  C.shadowmap_pars_vertex = '#define LAMP_FIELD\nvarying vec3 vLampW;\n' + C.shadowmap_pars_vertex;
+  C.worldpos_vertex += '\n#ifdef LAMP_FIELD\n{vec4 lw=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLampW=(modelMatrix*lw).xyz;}\n#endif\n';
+  C.lights_pars_begin = 'varying vec3 vLampW;\nuniform sampler2D lampTex[1];\n' + C.lights_pars_begin;
+  C.lights_fragment_end += `
+{vec3 lf=texture2D(lampTex[0],(vLampW.xz+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;lf*=lf*${LF.K.toFixed(1)};
+vec3 lnW=inverseTransformDirection(normal,viewMatrix);
+lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
+#ifdef STANDARD
+float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*2.2;
+#endif
+}
+` }
+const SODIUM = [1.0, 0.62, 0.3];
+// the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head)
+export function bakeLamps() { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
+  for (const b of W.boxes) { if (!b.on || b.h < 0.4 || (b.hx < 0.3 && b.hz < 0.3)) continue; const r = Math.hypot(b.hx, b.hz);
+    const i0 = Math.max(0, Math.floor((b.cx - r - X0) / cs)), i1 = Math.min(N - 1, Math.ceil((b.cx + r - X0) / cs)), j0 = Math.max(0, Math.floor((b.cz - r - X0) / cs)), j1 = Math.min(N - 1, Math.ceil((b.cz + r - X0) / cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * cs - b.cx, dz = X0 + (j + 0.5) * cs - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
+      if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.h > hf[j * N + i]) hf[j * N + i] = b.h } }
+  const R = 11.5, I = 80;
+  for (let l = 0; l < heads.length / 3; l++) { if (LF.on[l] === false) continue; const hx = heads[l * 3], hy = heads[l * 3 + 1], hz = heads[l * 3 + 2];
+    const i0 = Math.max(0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(N - 1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(N - 1, Math.ceil((hz + R - X0) / cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
+      const x = X0 + (i + 0.5) * cs, z = X0 + (j + 0.5) * cs, dx = hx - x, dz = hz - z, h2 = dx * dx + dz * dz; if (h2 > R * R) continue;
+      const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
+      const n = Math.ceil(Math.sqrt(h2) / (cs * 1.2)); for (let k = 1; k < n; k++) { const t = k / n, y = 0.3 + dy * t, ii = Math.floor((x + dx * t - X0) / cs), jj = Math.floor((z + dz * t - X0) / cs);
+        if (hf[jj * N + ii] > y) { e = 0; break } }
+      if (e > 0) { D[q * 3] += e * SODIUM[0]; D[q * 3 + 1] += e * SODIUM[1]; D[q * 3 + 2] += e * SODIUM[2] } } }
+  // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
+  for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const q = j * N + i; if (!hf[q]) continue;
+    for (const o of [q - 1, q + 1, q - N, q + N]) for (let c = 0; c < 3; c++) if (src[o * 3 + c] > D[q * 3 + c]) D[q * 3 + c] = src[o * 3 + c] } }
+  // soften the shadow edges (two box-blur passes)
+  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } }
+  const px = LF.tex.image.data; for (let q = 0; q < N * N; q++) { for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  LF.tex.needsUpdate = true; W.lampTex = LF.tex }
+// 0.30.0: a thin ground mist drifting through the block, lit by the same street-light map (one transparent plane)
+function mist() {
+  const m = new THREE.ShaderMaterial({ uniforms: { tN: { value: NOISE }, tL: { value: LF.tex }, uT: W.mistT = { value: 0 } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform sampler2D tN,tL;uniform float uT;varying vec3 vW;void main(){vec2 p=vW.xz;
+float n=texture2D(tN,p*0.019+vec2(uT*0.006,uT*0.0035)).r*0.6+texture2D(tN,p*0.043-vec2(uT*0.01,-uT*0.004)).r*0.4;
+vec3 l=texture2D(tL,(p+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;l*=l*${LF.K.toFixed(1)};
+float e=smoothstep(${(LF.S / 2).toFixed(1)},${(LF.S / 2 - 6).toFixed(1)},max(abs(p.x),abs(p.y)));
+gl_FragColor=vec4(vec3(0.035,0.05,0.075)+l*0.12,smoothstep(0.36,0.78,n)*0.15*e);}` });
+  const g = new THREE.PlaneGeometry(LF.S, LF.S).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.42; o.renderOrder = -1; o.frustumCulled = false; S.add(o); W.mist = o }
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
 function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
@@ -114,26 +168,29 @@ function bake(root, chunk = 40) {
 // Sodium-amber key from the street lamps, cold blue sky fill, alien green owns every alien threat.
 export const PAL = { key: 0xb4c6e6, fill: 0x4d6a9c, ground: 0x15130f, fog: 0x0a1018, danger: 0x5dffa0, zed: 0xff4a2a, hero: 0x9fe8ff, player: [1, 0.86, 0.58] };
 export function lights() {
-  W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 1.9); S.add(W.hemi);
-  const moon = new THREE.DirectionalLight(PAL.key, 1.85); moon.position.set(-14, 30, 10);
+  W.hemi = new THREE.HemisphereLight(PAL.fill, PAL.ground, 0.56); S.add(W.hemi);
+  const moon = new THREE.DirectionalLight(PAL.key, 0.8); moon.position.set(-14, 30, 10);
   moon.castShadow = true; moon.shadow.mapSize.setScalar(1024); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 }); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03;
   S.add(moon, moon.target); W.moon = moon;
   // no image-based lighting: it cost about a third of the frame on iPad-class GPUs and barely reads at night from this camera
-  W.hemi.intensity = 1.9; // 0.22.0: brighter fill so the street and the cast read
+  // 0.30.0: a real night. Sky and moon only sketch the block in cold blue; the street lights, fires and torch light it
   // 0.22.0: a torch on the hero's rifle lights the way he aims (no shadow; one light) so he and what he faces read at night
-  W.torch = new THREE.SpotLight(0xdce8ff, 26, 18, 0.5, 0.55, 1.4); W.torch.castShadow = false; S.add(W.torch, W.torch.target);
+  W.torch = new THREE.SpotLight(0xe4eeff, 44, 24, 0.52, 0.75, 1.3); W.torch.castShadow = false; S.add(W.torch, W.torch.target);
+  // 0.30.0: a soft light that follows the hero, so he always reads in the dark gaps between street lights
+  W.heroL = new THREE.PointLight(0xffe6c8, 12, 9, 1.3); S.add(W.heroL);
   // the two nearest fires light the street around them, flickering
   W.fireL = []; for (let i = 0; i < (TOUCH ? 1 : 2); i++) { const l = new THREE.PointLight(0xff7a2a, 0, 14, 1.6); S.add(l); W.fireL.push(l) }
 }
 export function aimTorch(px, pz, ax, az, on) { const t = W.torch; if (!t) return; const l = Math.hypot(ax, az) || 1;
-  t.intensity = on ? 26 : 0; t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
+  t.intensity = on ? 44 : 0; if (W.heroL) W.heroL.position.set(px, 3.2, pz); t.position.set(px + ax / l * 0.5, 2.1, pz + az / l * 0.5); t.target.position.set(px + ax / l * 7, 0, pz + az / l * 7) }
 export function stepWorld(dt, px, pz) {
   if (W.moon) { W.moon.position.set(px - 14, 30, pz + 10); W.moon.target.position.set(px, 0, pz) }
+  if (W.mistT) W.mistT.value += dt;
   // fires: flames and smoke rising, flicker, nearest ones lit
   for (const f of W.fires) { f.t += dt; f.acc += dt;
     if (f.acc > (TOUCH ? 0.11 : 0.06)) { f.acc = 0; const d = Math.hypot(f.x - px, f.z - pz); if (d > 32) continue;
       FX.fire.add({ x: f.x + rnd(-.5, .5) * f.s, y: f.y, z: f.z + rnd(-.4, .4) * f.s, vy: rnd(1.2, 2.4), vx: rnd(-.2, .2), vz: rnd(-.2, .2), life: rnd(0.5, 0.8), s0: rnd(0.8, 1.2) * f.s, s1: 0.3, c: [1, 0.75, 0.45], a0: 0.9, a1: 0, vr: rnd(-1, 1) });
-      if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.18, 0.17, 0.17], a0: 0.55, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
+      if (Math.random() < 0.4) FX.smoke.add({ x: f.x, y: f.y + 1, z: f.z, vy: rnd(1, 1.6), vx: rnd(.1, .5), vz: rnd(-.6, -.1), life: rnd(2.5, 3.5), s0: 1, s1: 3.5 * f.s, c: [0.78, 0.62, 0.5], a0: 0.28, a1: 0, fade: 0.2, vr: rnd(-.3, .3) }) } }
   const near = W.fires.slice().sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
   W.fireL.forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 1, f.z); l.intensity = (TOUCH ? 7 : 10) * f.s * (0.8 + 0.2 * Math.sin(f.t * 9) * Math.sin(f.t * 5.3)) });
   if (W.creepT) W.creepT.value += dt;
@@ -209,11 +266,11 @@ function barrier(b) { b.hp = 220; b.max = 220; b.state = 0;
     W.barIM.instanceMatrix.needsUpdate = true; W.barIM.instanceColor.needsUpdate = true };
   W.props.push(b) }
 // street lamps topple in a blast (the light pool and head glow go out); one hit is enough
-function lamp(i, x, z, ry, hx, hz, top) { const p = { x, z, hp: 1, max: 1, state: 0, i, ry, blastOnly: true, fall: 0, dir: 0 };
+function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 1, max: 1, state: 0, i, ry, blastOnly: true, fall: 0, dir: 0 };
   p.onState = () => { p.state = 2; p.fall = 0.001; p.dir = Math.atan2(p.x - (p.bx ?? p.x - 1), p.z - (p.bz ?? p.z)); p.box.on = false; W.dirty = true;
-    _m4.makeScale(0, 0, 0); W.poolIM.setMatrixAt(i, _m4); W.poolIM.instanceMatrix.needsUpdate = true; const hp = W.heads.geometry.attributes.position; hp.setY(i, -50); hp.needsUpdate = true;
+    LF.on[i] = false; later(0.05, bakeLamps); const hp = W.heads.geometry.attributes.position; hp.setY(i, -50); hp.needsUpdate = true;
     sparksAt(hx, top, hz); snd('crumble', { vol: 0.5, x, z }) };
-  p.box = addBox(x, z, 0.18, 0.18, 0, 4, p); W.props.push(p); W.lampP.push(p); return p }
+  p.box = addBox(px, pz, 0.18, 0.18, 0, 4, p); W.props.push(p); W.lampP.push(p); return p } // 0.30.0: the box sits on the pole itself (it stands 0.75 m off the model's origin)
 function sparksAt(x, y, z) { for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * rnd(1, 5), rnd(0, 4), Math.sin(a) * rnd(1, 5)], len: 0.2, grav: 14, life: rnd(0.4, 0.9), w: 0.05, c: [1, 0.8, 0.45] }) } }
 // hydrants burst and spray water for a while
 function hydrant(i, x, z) { const p = { x, z, hp: 1, max: 1, state: 0, i, blastOnly: false, spray: 0 };
@@ -307,14 +364,16 @@ export async function buildLevel() {
   ruin(-23, E - 1, -SW - 1, E - 1, 0.6, 1.3, 0.3); ruin(SW + 1, E - 1, E, E - 1, 0.6, 1.3, 0.3);
 
   // lamps along both streets: model, a warm head glow and a pool of light on the ground
-  const pools = []; W.lampHeads = []; const LP = [];
-  // Meshy street light (6.6 m, twin arms reaching over the road), by the kerb
-  for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, Math.PI / 2]); // 0.17.0: plus the crossroads corners
-  for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, 0]);
+  W.lampHeads = []; const LP = [];
+  // Meshy street light (6.6 m, one arm with the light at its end), by the kerb
+  // 0.30.0: turned so every arm hangs over the road (the arm is the model's -x; half of them used to face the lots)
+  for (const x of [-32, -20, -10.5, 10.5, 20, 32]) for (const z of [-RW - 0.7, RW + 0.7]) LP.push([x, z, z > 0 ? -Math.PI / 2 : Math.PI / 2]); // 0.17.0: plus the crossroads corners
+  for (const z of [-32, -20, 20, 32]) for (const x of [-RW - 0.7, RW + 0.7]) LP.push([x, z, x > 0 ? 0 : Math.PI]);
   W.lampK = kit(K.lamp, LP.length, false); const lb = W.lampK.box; // 0.22.0: lamp heads cast no shadow (lamp-head shadows fell on the road from off screen; cheaper on iPad)
   LP.forEach(([x, z, ry], i) => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), ry); W.lampK.set(i, _m4.compose(new THREE.Vector3(x, 0.0, z), q, new THREE.Vector3(1, 1, 1)));
     const hx = x, hz = z, top = lb.max.y;
-    const ox = ry ? 0 : -Math.sign(x) * 2.2, oz = ry ? -Math.sign(z) * 2.2 : 0; pools.push([hx + ox, hz + oz]); W.lampHeads.push(hx + ox, top - 0.5, hz + oz); lamp(i, x, z, ry, hx, hz, top) });
+    // 0.30.0: measured on the model: the pole stands 0.75 m along its own x, the one light hangs at the arm's end 1.45 m the other way, 6.25 m up
+    const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.42, lz = hz + sn * 1.42; W.lampHeads.push(lx, 6.15, lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
   // hydrants on the corners
   if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
     HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + 0.14, z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
@@ -402,11 +461,10 @@ export async function buildLevel() {
   // outer walls
   addBox(0, -E - 5, 60, 5, 0, 9); addBox(0, E + 5, 60, 5, 0, 9); addBox(-E - 5, 0, 5, 60, 0, 9); addBox(E + 5, 0, 5, 60, 0, 9);
 
-  // lamp light: additive pools on the ground and glowing heads, one draw each
-  { const pm = new THREE.InstancedMesh(new THREE.CircleGeometry(5.4, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff9a44, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }), pools.length);
-    pools.forEach(([x, z], i) => { _m4.makeTranslation(x, 0.21, z); pm.setMatrixAt(i, _m4) }); pm.renderOrder = 1; S.add(pm); W.poolIM = pm;
-    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
-    const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xffb16a, size: 1.6, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(pts); W.heads = pts }
+  mist();
+  // lamp heads glow (the light itself is the baked light map, see bakeLamps)
+  { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(W.lampHeads, 3));
+    const pts = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex, color: 0xffb16a, size: 2.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(pts); W.heads = pts }
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
