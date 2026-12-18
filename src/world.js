@@ -101,7 +101,7 @@ vec3 lnW=inverseTransformDirection(normal,viewMatrix);
 lf*=(0.3+0.7*clamp(lnW.y*0.5+0.5,0.0,1.0))*clamp(1.0-(vLampW.y-4.5)/3.5,0.0,1.0);
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*lf;
 #ifdef STANDARD
-float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*2.2;
+float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet*max(lnW.y,0.0)*1.2;
 #endif
 }
 ` }
@@ -133,20 +133,27 @@ function mist() {
   const m = new THREE.ShaderMaterial({ uniforms: { tN: { value: NOISE }, tL: { value: LF.tex }, uT: W.mistT = { value: 0 } }, transparent: true, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform sampler2D tN,tL;uniform float uT;varying vec3 vW;void main(){vec2 p=vW.xz;
-float n=texture2D(tN,p*0.019+vec2(uT*0.006,uT*0.0035)).r*0.6+texture2D(tN,p*0.043-vec2(uT*0.01,-uT*0.004)).r*0.4;
+float n=texture2D(tN,p*0.045+vec2(uT*0.012,uT*0.007)).r*0.6+texture2D(tN,p*0.11-vec2(uT*0.02,-uT*0.008)).r*0.4;
 vec3 l=texture2D(tL,(p+${(-LF.X0).toFixed(1)})/${LF.S.toFixed(1)}).rgb;l*=l*${LF.K.toFixed(1)};
 float e=smoothstep(${(LF.S / 2).toFixed(1)},${(LF.S / 2 - 6).toFixed(1)},max(abs(p.x),abs(p.y)));
-gl_FragColor=vec4(vec3(0.035,0.05,0.075)+l*0.12,smoothstep(0.36,0.78,n)*0.15*e);}` });
+gl_FragColor=vec4(vec3(0.04,0.055,0.08)+l*0.045,smoothstep(0.4,0.8,n)*0.08*e);}` });
   const g = new THREE.PlaneGeometry(LF.S, LF.S).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.42; o.renderOrder = -1; o.frustumCulled = false; S.add(o); W.mist = o }
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
-function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false } = {}) {
+function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0 } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
-      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*0.21),tB2=texture2D(map,vGW.xz*0.053+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (wet ? 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.86,0.9,0.98),smoothstep(0.66,0.78,gW));' : ''))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.16,smoothstep(0.66,0.78,gW));' : '')) };
+      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*0.21),tB2=texture2D(map,vGW.xz*0.053+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(0.64,0.7,gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(0.94,0.985,jf.x),smoothstep(0.94,0.985,jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(0.8+0.3*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.32,pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
+// 0.31.0 road paint: worn and chipped in world space (no two stripes wear alike), never a flat slab
+function roadPaint(col, key) { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
+  m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE };
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + GN + '\nvoid main() {')
+      .replace('#include <map_fragment>', 'float pw=gf(vGW.xz*1.9+11.0)*0.55+gf(vGW.xz*6.1+3.0)*0.45;if(pw>0.6)discard;diffuseColor.rgb*=(0.55+0.45*gf(vGW.xz*0.8+5.0))*mix(1.0,0.62,smoothstep(0.44,0.6,pw));') };
+  m.customProgramCacheKey = () => 'mark_' + key; return m }
 // merge every static mesh per material, chunked so frustum culling still helps
 function bake(root, chunk = 40) {
   // geometry goes into root's local space (baking straight to world space double-moved every live car's body)
@@ -321,15 +328,24 @@ export async function buildLevel() {
   // one plane per street piece (the crossing used to be covered twice: dark seams where the two planes fought)
   for (const [w, d, x, z] of [[120, 2 * RW, 0, 0], [2 * RW, 60 - RW, 0, (60 + RW) / 2], [2 * RW, 60 - RW, 0, -(60 + RW) / 2]]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadM); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); r.receiveShadow = true; STATIC.add(r) }
   roadM.polygonOffset = true; roadM.polygonOffsetFactor = -1;
-  const lineM = new THREE.MeshStandardMaterial({ color: 0x67635a, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
-  for (let i = -56; i < 56; i += 6) for (const [x, z, r] of [[i, 0, 0], [0, i, Math.PI / 2]]) { if (Math.abs(i) < SW + 1) continue; const l = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.16), lineM); l.rotation.set(-Math.PI / 2, 0, r); l.position.set(x, 0.02, z); STATIC.add(l) }
-  for (const [x, z, r] of [[0, SW, 0], [0, -SW, 0], [SW, 0, Math.PI / 2], [-SW, 0, Math.PI / 2]]) for (let k = -4; k <= 4; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.6), lineM); l.rotation.set(-Math.PI / 2, 0, r); l.position.set(x + (r ? 0 : k * 1.25), 0.02, z + (r ? k * 1.25 : 0)); STATIC.add(l) }
-  const walk = PBR('PavingStones142', [1, 1], { rough: 0.85, col: 0x8e8a84 }), curbM = PBR('Concrete046', [1, 1], { col: 0x9a958d }); grime(walk, { key: 'walk', dirt: 0.5 });
+  // 0.31.0 markings, US style: double yellow centre line, dashed white lanes, stop lines, zebra crossings (all worn paint)
+  const white = roadPaint(0xa8a59c, 'w'), yellow = roadPaint(0xa87c26, 'y'), strip = (m, x, z, w, l, r) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.set(-Math.PI / 2, 0, r); o.position.set(x, 0.02, z); STATIC.add(o) };
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = ax ? Math.PI / 2 : 0, at = (u, v) => ax ? [ax * u, v] : [v, az * u]; // u: out along the arm, v: across it
+    const u0 = SW + 2.2, u1 = 60, L = u1 - u0;
+    for (const v of [-0.13, 0.13]) strip(yellow, ...at(u0 + L / 2, v), 0.11, L, r);
+    for (let u = u0 + 1; u < u1; u += 9) for (const v of [-RW / 2, RW / 2]) strip(white, ...at(u + 1.5, v), 0.12, 3, r);
+    const sv = ax + az > 0 ? 1 : -1; strip(white, ...at(SW + 1.85, sv * (RW / 2 + 0.05)), RW - 0.6, 0.45, r); // stop line across the inbound lanes
+    for (let k = -4; k <= 4; k++) strip(white, ...at(SW, k * 1.22), 0.5, 2.8, r) }
+  // 0.31.0 sidewalks: poured concrete in 1.5 m slabs with scored joints (the paving texture read as a tiny mosaic from this camera),
+  // a granite-grey curb flush with the walk, and a concrete gutter strip along the road edge that holds the rain
+  const walk = PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x6c6862 }); grime(walk, { key: 'walk', dirt: 0.6, ws: true, joints: 1.5, wet: true });
+  const curbM = PBR('Concrete046', [1, 1], { col: 0x86827b, rough: 0.75 }); grime(curbM, { key: 'curb', dirt: 0.3, ws: true });
+  const gutM = PBR('Concrete046', [1, 1], { col: 0x5e5b56, rough: 0.6 }); grime(gutM, { key: 'gutter', dirt: 0.6, ws: true, wet: true, joints: 1.5 }); gutM.polygonOffset = true; gutM.polygonOffsetFactor = -2;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = E - RW;
-    for (const along of ['x', 'z']) { const g = new THREE.BoxGeometry(along === 'x' ? L : SW - RW, 0.14, along === 'x' ? SW - RW : L); const uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (along === 'x' ? L : 3) / 2, uv.getY(i) * (along === 'x' ? 3 : L) / 2);
+    for (const along of ['x', 'z']) { const g = new THREE.BoxGeometry(along === 'x' ? L : SW - RW, 0.14, along === 'x' ? SW - RW : L);
       const m = new THREE.Mesh(g, walk); if (along === 'x') m.position.set(sx * (RW + L / 2), 0.07, sz * (RW + (SW - RW) / 2)); else m.position.set(sx * (RW + (SW - RW) / 2), 0.07, sz * (RW + L / 2)); STATIC.add(m);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.28, 0.2, along === 'x' ? 0.28 : L), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.1, sz * (RW + 0.14)); else c.position.set(sx * (RW + 0.14), 0.1, sz * (RW + L / 2)); STATIC.add(c) } }
+      const c = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? L : 0.3, 0.16, along === 'x' ? 0.3 : L), curbM); if (along === 'x') c.position.set(sx * (RW + L / 2), 0.08, sz * (RW + 0.15)); else c.position.set(sx * (RW + 0.15), 0.08, sz * (RW + L / 2)); STATIC.add(c);
+      const gt = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? L : 0.5, along === 'x' ? 0.5 : L), gutM); gt.rotation.x = -Math.PI / 2; if (along === 'x') gt.position.set(sx * (RW + L / 2), 0.016, sz * (RW - 0.25)); else gt.position.set(sx * (RW - 0.25), 0.016, sz * (RW + L / 2)); gt.receiveShadow = true; STATIC.add(gt) } }
 
   // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
   { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;

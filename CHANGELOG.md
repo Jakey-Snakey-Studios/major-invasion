@@ -1,5 +1,14 @@
 # Major Invasion Changelog
 
+## 0.31.0 (Dec 18, 2026) Streets
+Jacob: "Start Ground Pass", the second of four visual passes. Gameplay is unchanged.
+- **Road markings.** US-style: a double yellow centre line, dashed white lane lines, stop lines across the incoming lanes and zebra crossings. All the paint is worn and chipped in world space, so no two stripes wear alike (the old markings were flat beige slabs).
+- **Sidewalks.** Poured concrete in 1.5 m slabs with scored joints, each slab a slightly different shade (the paving texture read as a tiny mosaic from this camera).
+- **Curbs and gutters.** The curb is flush with the walk now (it stood above it), and a concrete gutter strip runs along the road edge.
+- **Puddles.** Smaller scattered patches, darker than the dry road with a soft sheen. (A glassier first try turned the hero's follow light into big beige blobs on the road; the phone check caught it.)
+- **Mist.** Much fainter and finer. At gameplay zoom the 0.30.0 mist read as drifting brown smoke.
+- **Lamp fix (0.30.0 follow-up).** Every lamp's arm hangs over the road, and its glow sits under the real lamp head (Jacob spotted a stray glow on top of every pole).
+
 ## 0.30.0 (Dec 18, 2026) Street Lights
 Jacob: "I really like the gameplay but really hate the graphics", then "Start Lighting Pass", the first of four visual passes (lighting, ground, the block, props). Gameplay is unchanged.
 - **A real night.** The sky fill and moon are about a third as strong (hemisphere 1.9 to 0.56, moon 1.85 to 0.8) and the sky and fog are near black. The street lights, fires, torch and a soft light on Brannigan now do the lighting, so the block has warm pools and dark gaps instead of an even blue-grey wash.
