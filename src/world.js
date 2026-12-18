@@ -139,11 +139,11 @@ float e=smoothstep(${(LF.S / 2).toFixed(1)},${(LF.S / 2 - 6).toFixed(1)},max(abs
 gl_FragColor=vec4(vec3(0.04,0.055,0.08)+l*0.045,smoothstep(0.4,0.8,n)*0.08*e);}` });
   const g = new THREE.PlaneGeometry(LF.S, LF.S).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.position.y = 0.42; o.renderOrder = -1; o.frustumCulled = false; S.add(o); W.mist = o }
 // world-space grime: cracked patches, dark wear and wet puddles that catch the lamps (nothing visibly tiles)
-function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0 } = {}) {
+function grime(m, { cracks = null, wet = false, key = 'g', dirt = 0.45, ws = false, joints = 0, wsk = 1, jt = 0.3 } = {}) {
   m.onBeforeCompile = sh => { sh.uniforms.tNoise = { value: NOISE }; if (cracks) sh.uniforms.tCr = { value: cracks };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGW;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGW;' + (cracks ? 'uniform sampler2D tCr;' : '') + GN + '\nvoid main() {')
-      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*0.21),tB2=texture2D(map,vGW.xz*0.053+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(0.64,0.7,gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(0.94,0.985,jf.x),smoothstep(0.94,0.985,jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(0.8+0.3*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
+      .replace('#include <map_fragment>', (ws ? '{vec4 tA=texture2D(map,vGW.xz*' + (0.21 * wsk).toFixed(3) + '),tB2=texture2D(map,vGW.xz*' + (0.053 * wsk).toFixed(3) + '+0.37);diffuseColor*=mix(tA,tB2,0.5);}' : '#include <map_fragment>') + '\nfloat gD=gf(vGW.xz*0.17),gC=gf(vGW.xz*0.05+31.0),gW=gf(vGW.xz*0.07+57.0),pW=smoothstep(0.64,0.7,gW*0.45+gf(vGW.xz*0.31+19.0)*0.55);' + (cracks ? 'diffuseColor.rgb*=mix(1.0,clamp(texture2D(tCr,vGW.xz*0.12).r*1.6,0.55,1.0),smoothstep(0.58,0.78,gC)*0.7);' : '') + 'diffuseColor.rgb*=1.0-smoothstep(0.35,0.85,gD)*' + dirt.toFixed(2) + ';' + (joints ? `{vec2 jp=vGW.xz/${joints.toFixed(2)},jf=abs(fract(jp)-0.5)*2.0;float jn=max(smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.x),smoothstep(${(1 - 0.12 / joints).toFixed(4)},${(1 - 0.025 / joints).toFixed(4)},jf.y));float jh=fract(sin(dot(floor(jp),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb*=(${(1 - jt * 0.67).toFixed(3)}+${jt.toFixed(3)}*jh)*(1.0-jn*0.5);}` : '') + (wet ? 'diffuseColor.rgb*=mix(vec3(1.0),vec3(0.55,0.58,0.64),pW);' : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (wet ? 'roughnessFactor=mix(roughnessFactor,0.32,pW);' : '')) };
   m.customProgramCacheKey = () => 'grime_' + key;
 }
@@ -349,11 +349,11 @@ export async function buildLevel() {
 
   // lots: the SW parking lot is asphalt, the NE checkpoint a concrete slab (the corners used to be the same brown dirt)
   { const lotA = PBR('Asphalt031', [1, 1], { rough: 0.7, col: 0x6c6e74 }); grime(lotA, { wet: true, key: 'lotA', ws: true, dirt: 0.25 }); lotA.polygonOffset = true; lotA.polygonOffsetFactor = -1;
-    const lotC = PBR('Concrete046', [1, 1], { rough: 0.9, col: 0x5c5853 }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.6 });  // 0.17.0: darker, it read as a bright flat slab at night lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1;
+    const lotC = PBR('Concrete046', [1, 1], { rough: 0.85, col: 0x5c5853 }); grime(lotC, { key: 'lotC', ws: true, dirt: 0.6, joints: 4.5, wet: true, jt: 0.12 }); lotC.polygonOffset = true; lotC.polygonOffsetFactor = -1; // 0.17.0: darker, it read as a bright flat slab at night; 0.32.0: poured in 4.5 m slabs
     for (const [m, x, z] of [[lotA, -(SW + E) / 2, (SW + E) / 2], [lotC, (SW + E) / 2, -(SW + E) / 2]]) { const L = new THREE.Mesh(new THREE.PlaneGeometry(E - SW, E - SW), m); L.rotation.x = -Math.PI / 2; L.position.set(x, 0.02, z); L.receiveShadow = true; STATIC.add(L) } }
   // city frame: modular facades just outside the north, west and east edges (lit windows here and there)
   W.fronts = []; W.roofs = [];
-  if (K.apt && K.fac) { const lit = [new THREE.MeshBasicMaterial({ color: 0xd99a58 }), new THREE.MeshBasicMaterial({ color: 0x7fa8d8 })]; const fillM = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 1 }), roofM = PBR('Concrete046', [8, 8], { col: 0x8a857e, rough: 0.95 });
+  if (K.apt && K.fac) { const lit = [new THREE.MeshBasicMaterial({ color: 0xd99a58 }), new THREE.MeshBasicMaterial({ color: 0x7fa8d8 })]; const fillM = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 1 }), roofM = PBR('Gravel043', [1, 1], { col: 0x7a766f, rough: 0.95 }); grime(roofM, { key: 'froof', ws: true, wsk: 2.4, dirt: 0.5 });
     const APT = { shops: ['door_window_small_01', 'door_centered_large_01', 'door_window_small_05', 'door_offset_small_03'], win: ['window_centered_double_01', 'window_centered_small_01', 'window_centered_double_02'] };
     const FAC = { shops: ['door_recessed_large_01', 'door_window_small_01'], win: ['window_tall_large_02', 'window_centered_medium_01'] };
     const face = (kit, K2, gp, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0) => { for (let b = 0; b < bays; b++) { const x = x0 + ux * 3 * (b + 1), z = z0 + uz * 3 * (b + 1), shop = K2.shops[(b + k0) % K2.shops.length];
@@ -410,7 +410,9 @@ export async function buildLevel() {
     c.box = addBox(x, z, 2.25, 1.0, ry, 1.45, live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
   [[-3.5, -14, 1.5], [3, 15, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4, -27, 1.62], [-3.6, 25, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % carKits.length], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+  const stopM = PBR('Concrete046', [0.5, 0.1], { col: 0x9a948a, rough: 0.85 });
   for (const zr of [17, 30]) for (let i = 0; i < 6; i++) { const x = -14 - i * 4.2; const l = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5), bayM); l.rotation.x = -Math.PI / 2; l.position.set(x + 2.1, 0.02, zr); STATIC.add(l);
+    { const ws = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.16), stopM); ws.position.set(x, 0.08, zr + (zr < 20 ? -2.15 : 2.15)); ws.castShadow = true; STATIC.add(ws) }
     if ((i * 7 + zr) % 3 !== 0) carAt(farKits[(i + zr) % farKits.length], x, zr, Math.PI / 2 + rnd(-0.12, 0.12), false, (i + zr) % 4 === 0) }
 
   // concrete barrier lines (instanced, breakable in blasts)
@@ -444,7 +446,7 @@ export async function buildLevel() {
   for (const [x, z] of [[-12, 23], [-38, 13]]) boxOf(place(K.trash, x, 0, z, rnd(0, 6)), -0.15);
   stove(-22, 24);
   // SE: plaza with planters and a second wreck
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), PBR('PavingStones142', [22, 22], { rough: 0.85, col: 0xb0aaa0 })); grime(plaza.material, { wet: true, key: 'plaza', dirt: 0.5 });
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), PBR('Concrete046', [1, 1], { rough: 0.8, col: 0x7e796f })); grime(plaza.material, { wet: true, key: 'plaza', dirt: 0.5, ws: true, joints: 1.2, jt: 0.22 }); // 0.32.0: 1.2 m concrete pavers (the small setts read as gravel from this camera)
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(25, 0.03, 25); plaza.material.polygonOffset = true; plaza.material.polygonOffsetFactor = -1; STATIC.add(plaza);
   // raised concrete planters (0.45 m kerbs, soil and overgrown grass) with benches facing out: a real plaza at human scale
   const grass = PBR('Grass004', [1.5, 1.5], { rough: 1, col: 0x6f7a5c }), planterM = PBR('Concrete046', [1, 1], { col: 0xa39d94, rough: 0.9 });
@@ -484,7 +486,7 @@ export async function buildLevel() {
 
   // spawn points: the four street mouths and gaps along the edges
   W.spawns = [[0, -39], [0, 39], [-39, 0], [39, 0], [-3, -39], [3, 39], [-39, 3], [39, -3], [-25, -38.5], [25, -38.5], [-38.5, -25], [38.5, 25], [-38.5, 30], [38.5, -32], [-20, 38.5], [24, 38.5]];
-  buildBuildings(); extras(K); clutter(K); dressing();
+  buildBuildings(K); extras(K); clutter(K); dressing();
   bake(STATIC); for (const g of W.fronts) bake(g, 99);
   return K;
 }
@@ -578,6 +580,31 @@ function bx(list, x0, x1, y0, y1, z0, z1, col, rot = null) {
   const g = new THREE.BoxGeometry(Math.max(0.01, x1 - x0), Math.max(0.01, y1 - y0), Math.max(0.01, z1 - z0)); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   if (rot) { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0], rot[1], rot[2])); const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.translate(-c.x, -c.y, -c.z); g.applyMatrix4(m); g.translate(c.x, c.y, c.z) }
   const n = g.attributes.position.count, cc = new Float32Array(n * 3), c3 = new THREE.Color(col); for (let i = 0; i < n; i++) { cc[i * 3] = c3.r; cc[i * 3 + 1] = c3.g; cc[i * 3 + 2] = c3.b } g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(g) }
+// a vertex-coloured upright cylinder (vent stacks, fan shrouds)
+function cy(list, x, y0, y1, z, rad, col, seg = 10) { const g = new THREE.CylinderGeometry(rad, rad, Math.max(0.01, y1 - y0), seg); g.translate(x, (y0 + y1) / 2, z);
+  const n = g.attributes.position.count, cc = new Float32Array(n * 3), c3 = new THREE.Color(col); for (let i = 0; i < n; i++) { cc[i * 3] = c3.r; cc[i * 3 + 1] = c3.g; cc[i * 3 + 2] = c3.b } g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(g) }
+// 0.32.0 roof plant, the part of a building this camera sees most: a packaged rooftop unit on its curb with two fans and a duct
+// into the deck, an access hatch, vent stacks, skylights over the shop floor and paver walkways across the gravel
+function roofPlant(L, b, cx, cz, W2, D2, r, fz) {
+  const y = WALL_H + 0.25, body = 0x9d9c95, dk = 0x3a3c3e, curb = 0x5c5b57, pipe = 0x76787a, pad = 0x8c877f;
+  const ux = cx - W2 * 0.18 + (r() - 0.5) * 1.2, uz = cz - fz * D2 * 0.12;                      // rooftop unit, set back from the sign
+  bx(L, ux - 1.15, ux + 1.15, y, y + 0.18, uz - 0.7, uz + 0.7, curb); bx(L, ux - 1.05, ux + 1.05, y + 0.18, y + 1.15, uz - 0.6, uz + 0.6, body);
+  bx(L, ux - 1.07, ux + 1.07, y + 1.15, y + 1.2, uz - 0.62, uz + 0.62, 0x8a8984);
+  for (const k of [-0.5, 0.5]) { cy(L, ux + k, y + 1.2, y + 1.28, uz, 0.42, 0x6e6f6c, 16); cy(L, ux + k, y + 1.28, y + 1.3, uz, 0.36, dk, 16); bx(L, ux + k - 0.38, ux + k + 0.38, y + 1.3, y + 1.32, uz - 0.02, uz + 0.02, 0x55575a) }
+  for (let i = 0; i < 7; i++) { const x = ux - 0.9 + i * 0.3; bx(L, x - 0.1, x + 0.1, y + 0.35, y + 0.95, uz + fz * 0.6 - 0.01, uz + fz * 0.6 + 0.01, 0x707170) } // louvres
+  const dx = ux + 1.05; bx(L, dx, dx + 1.4, y + 0.45, y + 0.9, uz - 0.25, uz + 0.25, 0x8e9090); bx(L, dx + 1.4, dx + 1.75, y, y + 0.9, uz - 0.3, uz + 0.3, 0x8e9090);
+  const hx = b.x0 + W2 - 1.4, hz = cz - fz * (D2 / 2 - 1.3);                                     // access hatch in the back corner
+  bx(L, hx - 0.5, hx + 0.5, y, y + 0.38, hz - 0.5, hz + 0.5, 0x6a6660); bx(L, hx - 0.53, hx + 0.53, y + 0.38, y + 0.44, hz - 0.53, hz + 0.53, 0x4a4d50);
+  bx(L, hx - 0.05, hx + 0.05, y + 0.38, y + 1.25, hz + 0.45, hz + 0.53, 0xb8a040); bx(L, hx - 0.48, hx + 0.48, y + 1.2, y + 1.25, hz + 0.47, hz + 0.53, 0xb8a040); // ladder rail
+  for (let i = 0; i < 3; i++) { const vx = b.x0 + 0.9 + r() * (W2 * 0.5 - 2.3), vz = cz + fz * (D2 / 2 - 0.6) - r() * 0.3 * fz, h = 0.5 + r() * 0.5, rad = 0.07 + r() * 0.06;
+    cy(L, vx, y, y + h, vz, rad, pipe, 8); cy(L, vx, y + h, y + h + 0.06, vz, rad + 0.06, 0x5a5c5e, 8) }
+  if (b.id !== 'garage') for (const k of [-1, 1]) { const sx = cx + k * W2 * 0.2 + W2 * 0.12, sz = cz + fz * D2 * 0.2;  // skylights
+    bx(L, sx - 0.65, sx + 0.65, y, y + 0.28, sz - 0.65, sz + 0.65, 0x7c7a76); bx(L, sx - 0.55, sx + 0.55, y + 0.28, y + 0.36, sz - 0.55, sz + 0.55, 0x2e3a44); bx(L, sx - 0.03, sx + 0.03, y + 0.28, y + 0.38, sz - 0.55, sz + 0.55, 0x7c7a76) }
+  else for (let i = 0; i < 3; i++) { const sx = b.x0 + 2 + i * 3.5; const sz = cz + fz * 1.5; bx(L, sx - 0.4, sx + 0.4, y, y + 0.5, sz - 0.4, sz + 0.4, 0x888a8a); bx(L, sx - 0.45, sx + 0.45, y + 0.5, y + 0.56, sz - 0.45, sz + 0.45, 0x6a6c6e) } // exhaust hoods over the bays
+  const ex = ux + 1.1; for (let x = hx - 0.75; x > ex; x -= 0.68) bx(L, x - 0.3, x + 0.3, y, y + 0.035, hz - 0.3, hz + 0.3, pad);  // walkway pads from the hatch to the unit
+  for (let z = hz, k = Math.sign(uz - hz); (z - uz) * k < -0.9; z += k * 0.68) bx(L, ex - 0.3, ex + 0.3, y, y + 0.035, z - 0.3, z + 0.3, pad);
+  return { ux, uz, y };
+}
 // world-space box-projected UVs (1 tile per 2 m) so the texture runs continuously across pieces
 function boxUV(g, k = 0.5) { const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
@@ -641,12 +668,17 @@ function signAtlas() { const c = document.createElement('canvas'); c.width = 512
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
 function signAtlasLive() { const t = signAtlas(); try { document.fonts.load('900 44px BSS').then(() => { const n = signAtlas(); t.image = n.image; t.needsUpdate = true }) } catch (e) {} return t }
 
-export function buildBuildings() {
+export function buildBuildings(K) {
   W.blds = []; W.bldWalls = []; W.propM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, color: 0xffffff, emissive: 0x2a2018, emissiveIntensity: 1 }); // untextured: flat colours read cleaner from this camera; a faint warm lift so rooms don't sink to black at night
   const signM = new THREE.MeshBasicMaterial({ map: signAtlasLive(), toneMapped: false }), signs = [];
   BLD.forEach((b, bi) => {
     const W2 = b.w * BAY, D2 = b.d * BAY, cx = b.x0 + W2 / 2, cz = b.z0 + D2 / 2;
     const mat = PBR(b.tex, [1, 1], { rough: 0.9, col: 0xffffff }); mat.vertexColors = true; mat.normalMap = null;
+    // 0.32.0: the plaster scan is orange paint peeling off grey render; keep its grain but let each building's own paint colour show,
+    // with the bare patches a soft grey instead of a camouflage pattern
+    if (b.tex === 'PaintedPlaster013') { mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      '{vec4 t=texture2D(map,vMapUv);float l=dot(t.rgb,vec3(0.299,0.587,0.114)),mx=max(t.r,max(t.g,t.b)),sat=(mx-min(t.r,min(t.g,t.b)))/max(mx,0.001);float peel=1.0-smoothstep(0.2,0.45,sat);diffuseColor.rgb*=mix(vec3(0.6+l*0.5),vec3(0.5,0.49,0.47)*(0.7+l*0.6),peel*0.55);}') };
+      mat.customProgramCacheKey = () => 'plaster' }
     const B = { b, cx, cz, W2, D2, pieces: [], mesh: null, mat, roof: null, roofA: 1, cut: false, fallen: false };
     // pieces around the perimeter: each knows its centre, facing (outward normal) and type
     const fn = b.front === 'n' ? [0, -1] : [0, 1];
@@ -670,14 +702,24 @@ export function buildBuildings() {
     const flCol = b.id === 'diner' ? 0x2a2a2c : b.id === 'pharm' || b.id === 'laund' ? 0x8a8478 : 0x5a5650;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W2 - 0.1, D2 - 0.1), PBR(b.id === 'diner' ? 'PavingStones142' : 'Concrete046', [W2 / 2, D2 / 2], { col: flCol, rough: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.06, cz); floor.receiveShadow = true; STATIC.add(floor);
     interior(b, STATIC, cx, cz, W2, D2);
-    { const L = [], rc = new THREE.Color(0x3a3836).getHex(), pc = new THREE.Color(b.wall).multiplyScalar(0.8).getHex();
-      bx(L, b.x0, b.x0 + W2, WALL_H, WALL_H + 0.25, b.z0, b.z0 + D2, rc);
-      for (const [x0, x1, z0, z1] of [[b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 - 0.1, b.z0 + 0.2], [b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 + D2 - 0.2, b.z0 + D2 + 0.1], [b.x0 - 0.1, b.x0 + 0.2, b.z0, b.z0 + D2], [b.x0 + W2 - 0.2, b.x0 + W2 + 0.1, b.z0, b.z0 + D2]]) bx(L, x0, x1, WALL_H + 0.25, WALL_H + 0.75, z0, z1, pc);
-      bx(L, cx - 1.6, cx - 0.4, WALL_H + 0.25, WALL_H + 1.0, cz - 0.6, cz + 0.5, 0x8a8c8e); bx(L, cx + 1.0, cx + 1.8, WALL_H + 0.25, WALL_H + 0.7, cz, cz + 0.8, 0x7a7c7e);
+    // 0.32.0 roof: a gravel-ballast deck (its own material), parapets with metal coping, and the plant on top. Everything fades together in the cutaway
+    { const L = [], Dk = [], pc = new THREE.Color(b.wall).multiplyScalar(0.8).getHex(), r = mrand(bi * 97 + 3);
+      bx(Dk, b.x0 + 0.1, b.x0 + W2 - 0.1, WALL_H, WALL_H + 0.25, b.z0 + 0.1, b.z0 + D2 - 0.1, 0xffffff);
+      for (const [x0, x1, z0, z1] of [[b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 - 0.1, b.z0 + 0.2], [b.x0 - 0.1, b.x0 + W2 + 0.1, b.z0 + D2 - 0.2, b.z0 + D2 + 0.1], [b.x0 - 0.1, b.x0 + 0.2, b.z0, b.z0 + D2], [b.x0 + W2 - 0.2, b.x0 + W2 + 0.1, b.z0, b.z0 + D2]]) {
+        bx(L, x0, x1, WALL_H + 0.25, WALL_H + 0.75, z0, z1, pc); bx(L, x0 - 0.04, x1 + 0.04, WALL_H + 0.75, WALL_H + 0.81, z0 - 0.04, z1 + 0.04, 0x9a9893) }
+      const P = roofPlant(L, b, cx, cz, W2, D2, r, fn[1]);
       // the awning hangs off the roof edge: it fades with the roof in the cutaway, so it never hides the room
       if (b.awn) { const fz = fn[1], z0 = fz < 0 ? b.z0 : b.z0 + D2; for (let i = 0; i < 8; i++) { const x0 = b.x0 + 0.3 + i * (W2 - 0.6) / 8, x1 = x0 + (W2 - 0.6) / 8; bx(L, x0, x1, 2.55, 2.62, Math.min(z0, z0 + fz * 1.4), Math.max(z0, z0 + fz * 1.4), b.awn[i % 2], [fz * 0.32, 0, 0]) } }
-      const g = boxUV(mergeGeometries(L.map(x => x.toNonIndexed()), false)); const rm = PBR('Concrete046', [1, 1], { col: 0xffffff, rough: 0.95 }); rm.vertexColors = true; rm.transparent = true; rm.normalMap = null;
-      B.roof = new THREE.Mesh(g, rm); B.roof.castShadow = true; B.roof.receiveShadow = true; S.add(B.roof) }
+      const g = boxUV(mergeGeometries(L.map(x => x.toNonIndexed()), false)), gd = boxUV(mergeGeometries(Dk.map(x => x.toNonIndexed()), false), 0.7);
+      const rm = PBR('Concrete046', [1, 1], { col: 0xffffff, rough: 0.9 }); rm.vertexColors = true; rm.transparent = true; rm.normalMap = null;
+      const dm = PBR('Gravel043', [1, 1], { col: 0xc4beb4, rough: 0.95 }); dm.transparent = true; grime(dm, { key: 'roofG', dirt: 0.35 });
+      B.roof = new THREE.Mesh(gd, dm); const plant = new THREE.Mesh(g, rm); B.roof.add(plant); B.roofM = [dm, rm]; B.roofO = [B.roof, plant];
+      // a real pair of condenser units beside the rooftop unit, faded with the roof
+      const AC = K && K.ph_exterior_aircon_unit; if (AC) for (let i = 0; i < 1; i++) { const o = AC.scene.clone(true), bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3());
+        o.scale.setScalar(2.0 / Math.max(sz.x, sz.z)); o.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); m.material.transparent = true; m.material.normalMap = null; B.roofM.push(m.material); B.roofO.push(m) });
+        o.rotation.y = fn[1] < 0 ? Math.PI : 0; o.position.set(0, 0, 0); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.set(P.ux - (b2.min.x + b2.max.x) / 2, P.y - b2.min.y, P.uz - fn[1] * 1.45 - (b2.min.z + b2.max.z) / 2);
+        B.roof.add(o) }
+      for (const o of B.roofO) { o.castShadow = true; o.receiveShadow = true } S.add(B.roof) }
     // sign on the front fascia (atlas row bi), awning over the front
     { const sw = Math.min(W2 - 1, 6), sg = new THREE.PlaneGeometry(sw, 0.75), uv = sg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (bi + 1 - uv.getY(i)) / BLD.length);
       const fz = fn[1], z = (fz < 0 ? b.z0 : b.z0 + D2) + fz * 0.2; sg.rotateY(fz < 0 ? Math.PI : 0); sg.translate(cx, WALL_H + 0.45, z); B.sign = new THREE.Mesh(sg, signM); S.add(B.sign) }
@@ -737,7 +779,7 @@ export function stepBuildings(dt, px, pz) {
     const inside = px > b.x0 - 0.3 && px < x1 + 0.3 && pz > b.z0 - 0.3 && pz < z1 + 0.3, behind = !inside && px > b.x0 - 1 && px < x1 + 1 && pz > b.z0 - 3.6 && pz <= b.z0 - 0.3;
     const cut = inside ? 'in' : behind ? 'behind' : false; if (cut !== B.cut) { B.cut = cut; B.dirty = true }
     if (B.dirty) { rebuildWalls(B); W.doorsDirty = true }
-    const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { B.roof.material.opacity = B.roofA; B.roof.material.depthWrite = B.roofA > 0.95; B.roof.castShadow = B.roofA > 0.5; B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
+    const want = cut ? 0 : 1; B.roofA += (want - B.roofA) * Math.min(1, dt * 8); if (B.roof.visible) { if (B.roofSet !== B.roofA) { B.roofSet = B.roofA; for (const m of B.roofM) { m.opacity = B.roofA; m.depthWrite = B.roofA > 0.95 } for (const o of B.roofO) o.castShadow = B.roofA > 0.5 } B.roof.visible = !B.fallen && B.roofA > 0.02 } else if (!B.fallen && B.roofA > 0.02) B.roof.visible = true; B.sign.visible = B.roofA > 0.5 && !B.fallen }
 }
 
 // ---------- street extras (0.15.0): power poles and wires, newspaper boxes, scaffolding, sandbag nests, a fence, debris piles ----------

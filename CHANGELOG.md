@@ -1,5 +1,12 @@
 # Major Invasion Changelog
 
+## 0.32.0 (Dec 18, 2026) The Block
+Jacob: "Start Block Pass", the third of four visual passes. Gameplay, collision and the cutaway are unchanged.
+- **Roofs.** The roof is what this camera sees most of a building, and it was a flat dark slab with two grey cubes. Every shop roof now has a gravel ballast deck, parapets with a metal coping strip, a packaged rooftop air unit on its curb (two fans, louvres, a duct into the deck), a pair of real condenser units (the Poly Haven model), an access hatch with a ladder rail, vent stacks, paver walkways, and skylights (exhaust hoods over the garage bays). All of it fades out with the roof when you walk inside.
+- **City-frame roofs.** The buildings around the edge of the block have gravel roofs too, in world space so the stones stay the right size on every roof.
+- **Plaster walls.** The plaster scan is orange paint peeling off grey render, so the diner and laundromat both came out orange with a camouflage pattern. Each now shows its own paint colour, with the bare patches a soft grey.
+- **Lots.** The checkpoint lot is poured in 4.5 m concrete slabs with thin joints and rain puddles (its depth offset was also lost in a comment and is restored). The plaza has 1.2 m concrete pavers instead of small setts that read as gravel. The parking bays have concrete wheel stops.
+
 ## 0.31.1 — 2026-12-18 · iPad Screen Fit
 - On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
 

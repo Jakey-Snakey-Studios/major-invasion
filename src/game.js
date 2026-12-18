@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.31.1';
+export const VERSION = '0.32.0';
 export const CHANGES = [
+  ['0.32.0 The Block', 'The third graphics pass: the buildings and lots. Every shop roof has gravel, a metal-capped parapet, a rooftop air unit with fans and a duct, a pair of real condenser units, an access hatch, vent stacks and skylights. The plaster shops keep their own paint colour (they all came out orange). The checkpoint lot is poured in concrete slabs, the plaza has big concrete pavers and the parking bays have wheel stops.'],
   ['0.31.0 Streets', 'The second graphics pass: the ground. Worn road paint with a double yellow centre line, lane lines, stop lines and zebra crossings. Concrete sidewalk slabs, real curbs and gutters, and scattered puddles. The ground mist is much fainter. Every street light now hangs over the road with its glow under the lamp head.'],
   ['0.30.0 Street Lights', 'The first graphics pass: lighting. A darker night lit by the street lights, with warm pools, dark gaps and real shadows from the buildings and cars. Wet streets catch the light, a thin mist drifts along the road, the torch is brighter, and a soft light follows Brannigan. Knock a lamp down and its light goes out. Smoke is grey now, not black.'],
   ['0.29.0 Horde Night', 'A new mission, Horde Night (second in the list, open from the start): 45 seconds to get ready, then a horde of hundreds pours down one street and later flanks you from a side street. Keep moving, steer it past the fuel barrels and frag the packs', 'The horde size fits your device: it grows while the game runs smoothly and eases back if frames slow, and it remembers what your device can take', 'Horde Test on the title screen now tests the horde (60 to 220 zombies on iPad, up to 340 on a computer)', 'Fixed: a multi-kill or a big blast can only slow time once every few seconds'],
