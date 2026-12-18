@@ -1,5 +1,17 @@
 # Major Invasion Changelog
 
+## 0.29.0 (Dec 18, 2026) Horde Night
+Jacob asked how to add Days Gone-style elements, then picked "Build Horde Prototype": prove a horde of hundreds can run before building the rest (prep, traps, crafting, noise, the bike). Only the mechanics are borrowed; the street, the cast and the weapons are ours.
+- **The horde renderer (src/horde.js).** Each zombie type is one instanced mesh, so the whole horde is 3 draw calls. Its clips (run, walk, lunge, flinch, death) are baked on the loading screen into vertex animation textures (every vertex's skinned position and normal per frame, half floats), read in the vertex shader by vertex index. No skeletons or mixers at run time.
+- **Horde models.** Reduced copies of the three Meshy street zombies (weld plus meshopt simplify with borders unlocked): 1,240 to 1,380 triangles on desktop, 700 to 860 on touch (the street zombies are 3,200), skin and clips kept. Checked side by side with the full models in run, lunge and death poses.
+- **Same combat.** Horde zombies are ordinary enemies with a stub body, so the rifle, piercing rounds, frags, barrels, airstrikes and blasts hit them through the same code. 70 health (two rifle or minigun rounds, one .50 cal), 3.8 to 5.0 m/s (you run 5.4), 5 damage a lunge after the 0.4 s tell. A fifth of the usual pickup drops.
+- **Horde Night mission.** 45 s to get ready (5 frags, an arrow to the street it comes from, shrieks and rumble in the last 14 s), then the horde streams down that street at 9 a second on touch and 12 on desktop. Once 30% are down it flanks from a side street, 30% faster. No heavy weapon at the start; one drops 25 s into the fight, then every 45 s. Stars: survive, take under 70 damage, kill 40 with blasts.
+- **Horde cap.** Starts at 120 alive on touch and 200 on desktop, then adapts like the zombie cap (80 to 220 touch, 140 to 320 desktop; +20 while 95% of frames are under 18 ms, −30 past 24 ms), saved per device. The horde is twice the cap.
+- **Horde Test** (title screen) now steps through 60, 100, 140, 180 and 220 horde zombies on touch (100 to 340 on desktop).
+- **Fixes:** slow motion from multi-kills and big blasts is limited to once every 4 to 5 s (a horde triggered it constantly). The collision early-out now skips a box when the body is out of reach on either axis (it needed both, so nearly every box got the full test).
+- **Bot tests (desktop, SwiftShader):** game logic about 1 ms a tick with 200 alive. Five fair runs of 320 to 400 zombies: four wins in 50 to 80 s and one death at 313 kills. The bot kites at full speed and aims perfectly, so it shows the loop works, not the difficulty; Jacob's iPad play sets that.
+- **Memory:** the baked textures are about 6 MB on touch (only the parts of the lunge and flinch clips that play, at 20 fps). The bake adds about 2 s of loading on this test machine.
+
 ## 0.28.0 (Dec 16, 2026) Missions
 Jacob, after naming Zombiewood as a game with fun gameplay: "Do the first 3" (missions with one goal each, star ratings with unlocks and replay, the weapon-swap rhythm). Only the structure is borrowed; the street, the zombies and the weapons are ours.
 - **Missions.** Deploy opens a mission list: First Night (two waves), Hold The Crossroads (60 s in the circle, the clock runs only while you are inside), Supply Run (six crates in three minutes), Shotgun Wedding (80 kills, every drop an Auto Shotgun), Minigun Mayhem (survive two minutes, a Minigun every 25 s) and Last Block (the full night with the Marauder and extraction).

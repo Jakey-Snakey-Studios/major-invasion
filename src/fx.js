@@ -163,7 +163,7 @@ export function initFX() {
   FX.ichor = new Decals(fxTex('assets/fx2/smoke_04.webp'), 40, 0x0e5a46, 0.8, false, 0.033);
   FX.rings = new Decals(glowTex, 24, 0xff3020, 0.9, true, 0.06);
   FX.chunks = new Chunks(TOUCH ? 120 : 220);
-  FX.blobs = new Blobs(64);
+  FX.blobs = new Blobs(TOUCH ? 280 : 420);  // 0.29.0: room for the horde (was 64)
 }
 export function stepFX(dt) {
   for (const k of ['boom', 'fire', 'smoke', 'puff', 'flashS', 'glow']) FX[k].step(dt);

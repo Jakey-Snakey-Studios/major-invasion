@@ -1,4 +1,9 @@
-# Major Invasion: Rebuild Design (0.13.0, Dec 12, 2026)
+# Major Invasion: Rebuild Design
+
+## 0.29.0 Horde Night (Dec 18, 2026)
+Jacob asked how to add Days Gone-style elements. What carries over to a top-down game: the horde as one swarm of hundreds that flows through streets; a prep phase before it arrives; traps and chain explosions; crafting from scrap; noise that draws packs; special types (a Screamer); escape on a bike. Built first: the horde itself (instanced, baked vertex animation, 3 draw calls) and one mission around it. The rest is in BACKLOG.md, in that order. Only the mechanics are borrowed, never Days Gone's names, characters or look.
+
+## Rebuild (0.13.0, Dec 12, 2026)
 
 Jacob: "major invasion needs a rework, it's too bloated for how not good it is." Kept: top-down only (Helldivers 1: "top down, action, good bones"). Lean rebuild. Worst parts to fix: shooting and movement feel, enemies and waves, look.
 

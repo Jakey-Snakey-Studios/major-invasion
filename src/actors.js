@@ -350,17 +350,19 @@ const DEF = {
   stalker: { tpl: ['stalker'], hp: 55, sp: [5.6, 6.4], r: 0.5, reach: 9, tell: 0.55, dmg: 18, cool: 2.4, alien: true, score: 25 },
   trooper: { tpl: ['trooper'], hp: 110, sp: [2.4, 2.8], r: 0.45, reach: 15, tell: 0.8, dmg: 7, cool: 2.4, alien: true, score: 30 },
   drone: { tpl: ['drone'], hp: 60, sp: [4, 4.6], r: 0.55, reach: 12, tell: 0.7, dmg: 8, cool: 2.8, alien: true, score: 25, fly: 3 },
+  // 0.29.0: the horde (src/horde.js): instanced, baked-animation bodies; fast and fragile, they win by numbers
+  horde: { tpl: ['h_worker', 'h_officer', 'h_runner'], hp: 70, sp: [3.8, 5.0], r: 0.34, reach: 1.55, tell: 0.4, dmg: 5, cool: 1.2, alien: false, score: 5, horde: true },
   boss: { tpl: ['boss'], hp: 4700, sp: [2.1, 2.1], r: 1.1, reach: 16, tell: 1.1, dmg: 30, cool: 3.2, alien: true, score: 500 }
 };
 const POOL = {};
 export function newRig(key) { const c = rig(TPL[key]); if (key === 'trooper') attachGun(c); return c }
 function getRig(key) { const p = POOL[key] || (POOL[key] = []); const c = p.pop() || newRig(key); c.root.visible = true; c.m.position.y = c.t.y; S.add(c.root); return c }
-function freeRig(key, c) { S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
+function freeRig(key, c) { if (c.horde) return; S.remove(c.root); c.root.rotation.set(0, 0, 0); c.root.position.y = 0; (POOL[key] || (POOL[key] = [])).push(c) }
 export function warmPools(n) { for (const [k, cnt] of Object.entries(n)) { if (!TPL[k]) continue; for (let i = 0; i < cnt; i++) { const c = newRig(k); c.root.position.set(i * 2 - 20, 0, -12); S.add(c.root); (POOL[k] || (POOL[k] = [])).push(c) } } }
 export function unwarm() { for (const p of Object.values(POOL)) for (const c of p) S.remove(c.root) }
 export function spawn(type, x, z) {
   type = ZONLY[type] || type;
-  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = getRig(key);
+  const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true } : getRig(key);
   const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
   c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0); if (c.mx) play(c, type === 'stalker' ? 'run' : 'walk', { fade: 0 });
@@ -379,9 +381,9 @@ export function damage(e, dmg, dx, dz, kb = 1, blast = false) {
   if (e.hp <= 0) kill(e, dx, dz, blast);
 }
 function kill(e, dx, dz, blast) {
-  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.05 : 0.035); HOOK.onKill(e, blast);
+  e.alive = false; e.dead = 0; P.kills++; hitStop(blast ? 0.05 : e.D.horde ? 0.012 : 0.035); HOOK.onKill(e, blast);  // 0.29.0: a horde kill barely stops the clock (a minigun into 200 would be slow motion)
   const c = e.c; e.kx = dx * (blast ? 7 : 4); e.kz = dz * (blast ? 7 : 4); e.ky = blast ? rnd(4, 7) : 0; e.spin = blast ? rnd(-8, 8) : 0;
-  { const v = { walker: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
+  { const v = { walker: 'zdie', horde: 'zdie', runner: 'rshriek', trooper: 'adie1', boss: 'roar' }[e.type]; if (v) snd(v, { vol: e.type === 'boss' ? 1 : 0.55, x: e.x, z: e.z, gap: 0.08, max: 3, rate: e.type === 'runner' ? 0.8 : 1 }) }
   if (blast && e.type !== 'boss') gibs(e.x, 1, e.z, e.D.alien, TOUCH ? 5 : 8, 1.2);
   (e.D.alien ? FX.ichor : FX.blood).add(e.x + dx, e.z + dz, rnd(0.9, 1.4));
   if (e.type === 'drone') { explosion(e.x, e.z, 0.55, { debris: false }); HOOK.blast(e.x, e.z, 2.5, 30) }
@@ -389,6 +391,7 @@ function kill(e, dx, dz, blast) {
   // drops
   GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
   if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 45)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
+  if (e.D.horde && Math.random() < 0.8) return;  // 0.29.0: a fifth of the usual drops, or 300 kills would carpet the street
   const r = Math.random(); if (r < 0.12) drop('mag', e.x, e.z); else if (r < 0.22) drop('health', e.x, e.z); else if (r < 0.245) drop('frag', e.x, e.z);
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
@@ -433,7 +436,7 @@ export function stepEnemies(dt, sdt) {
     e.t += sdt; e.cool -= sdt; e.flinch -= sdt;
     // voices (0.17.0): each type has its own, spaced out and capped so a horde murmurs instead of droning; the boss stomps
     e.vox = (e.vox ?? Math.random() * 6) - sdt;
-    if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
+    if (e.vox <= 0 && dist < 26) { e.vox = 4 + Math.random() * 6; const v = { walker: 'zmoan', horde: Math.random() < 0.3 ? 'rshriek' : 'zmoan', runner: 'rshriek', trooper: 'agrowl', drone: 'dalert' }[e.type]; if (v) snd(v, { vol: 0.42, x: e.x, z: e.z, gap: 0.5, max: 2, rate: e.key === 'cop' ? 0.9 : 1 }) }
     if (e.type === 'boss' && Math.hypot(e.vx, e.vz) + (e.state === 'move' || e.state === 'charge' ? 1 : 0) > 0.5) { e.step = (e.step ?? 0) - sdt; if (e.step <= 0) { e.step = e.state === 'charge' ? 0.36 : 0.62; snd('bstep', { vol: 0.8, x: e.x, z: e.z, gap: 0.2 }) } }
     let mvx = 0, mvz = 0, sp = e.sp;
     const brain = BRAIN[e.type]; const r = brain(e, sdt, dist, ux, uz); if (r) { mvx = r[0]; mvz = r[1]; sp = r[2] ?? sp }
@@ -456,6 +459,7 @@ function seek(e, dist, ux, uz) { if (dist < 7 && los(e.x, e.z, P.x, P.z)) return
 const BRAIN = {
   walker(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, false) },
   runner(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
+  horde(e, dt, dist, ux, uz) { return melee(e, dt, dist, ux, uz, true) },
   stalker(e, dt, dist, ux, uz) {
     if (e.state === 'move') { const [mx, mz] = seek(e, dist, ux, uz), w = Math.sin(e.t * 3 + e.wob) * 0.6; if (e.c.mx) play(e.c, 'run', { ts: 1.6 });
       if (dist < e.D.reach && dist > 3 && e.cool <= 0 && los(e.x, e.z, P.x, P.z)) { e.state = 'wind'; e.t = 0; e.tx = P.x + P.vx * 0.4; e.tz = P.z + P.vz * 0.4; snd('radio', { vol: 0.3, x: e.x, z: e.z }) }

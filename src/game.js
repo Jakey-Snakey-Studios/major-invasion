@@ -7,10 +7,12 @@ import { W, buildLevel, lights, stepWorld, aimTorch, flow, blastProps, stepProps
 import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
+import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.28.0';
+export const VERSION = '0.29.0';
 export const CHANGES = [
+  ['0.29.0 Horde Night', 'A new mission, Horde Night (second in the list, open from the start): 45 seconds to get ready, then a horde of hundreds pours down one street and later flanks you from a side street. Keep moving, steer it past the fuel barrels and frag the packs', 'The horde size fits your device: it grows while the game runs smoothly and eases back if frames slow, and it remembers what your device can take', 'Horde Test on the title screen now tests the horde (60 to 220 zombies on iPad, up to 340 on a computer)', 'Fixed: a multi-kill or a big blast can only slow time once every few seconds'],
   ['0.28.0 Missions', 'Deploy now opens six short missions, each with one clear goal: survive two waves, hold the crossroads, grab six supply crates against the clock, a shotgun-only kill count, two minutes of minigun mayhem, and the full night (Last Block)', 'Every mission scores 1 to 3 stars (finish it, then two challenges such as a time or a damage limit). Stars unlock the next missions and your best is saved, with Retry and Next Mission on the results screen', 'Heavy weapons now drop on a timer in every mission, so you keep swapping guns, and red fuel barrels on the corners blow up when shot and set off the barrels next to them'],
   ['0.27.2 No More Stutters', 'Fixed the hard stutters: the game was building new zombies and recompiling the look of the whole street in the middle of fights. Everything is now prepared on the loading screen'],
   ['0.27.1 Home Screen Fix', 'Fills the whole iPhone screen when played from the Home Screen, with no black strip along the bottom'],
@@ -97,7 +99,7 @@ const IN = { mx: 0, mz: 0, ax: 0, az: -1, fire: false, dash: false, frag: false,
 
 // ---------- hooks from the actors ----------
 setHooks({
-  onKill(e, blast) { G.multi.push(CLOCK.t); G.multi = G.multi.filter(t => CLOCK.t - t < 0.6); if (G.multi.length >= 4) { shotCam(e.x, e.z, 0.6); G.multi.length = 0 }
+  onKill(e, blast) { if (blast && G.ms) G.ms.bk++; G.multi.push(CLOCK.t); G.multi = G.multi.filter(t => CLOCK.t - t < 0.6); if (G.multi.length >= (e.D.horde ? 7 : 4) && CLOCK.t > (G.scT || 0)) { shotCam(e.x, e.z, 0.6); G.scT = CLOCK.t + 5; G.multi.length = 0 }
     if (e.type === 'boss') { shotCam(e.x, e.z, 1.4); explosion(e.x, e.z, 1.6); later(0.3, () => explosion(e.x + 1.5, e.z - 1, 1)); G.boss = null; later(2.2, startExtract) } },
   onPlayerHit() { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on') },
   onPlayerDown() { later(2.4, lose) },  // death is death (0.16.0): no reinforcements
@@ -111,7 +113,7 @@ function blast(x, z, r, dmg, skip = null, carChain = false, enemyFire = false, s
   if (!enemyFire) for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) { const k = 1 - d / (r + e.r), dx = (e.x - x) / (d || 1), dz = (e.z - z) / (d || 1); const was = e.alive; damage(e, dmg * (0.35 + 0.65 * k), dx, dz, 3, true); if (was && !e.alive) killed++ } }
   const pd = Math.hypot(P.x - x, P.z - z); if (pd < (enemyFire ? r : r * 0.7)) hurtPlayer((enemyFire ? dmg : dmg * 0.35 * self) * (1 - pd / r * 0.6), (P.x - x) / (pd || 1), (P.z - z) / (pd || 1));
   blastProps(x, z, r, dmg, { blast }, skip);
-  if (killed >= 3) shotCam(x, z, 0.55);
+  if (killed >= 3 && CLOCK.t > (G.scT || 0)) { shotCam(x, z, 0.55); G.scT = CLOCK.t + 4 }  // 0.29.0: at most one slow-motion beat every few seconds (a horde gives one every blast)
 }
 
 // ---------- the director: pods from the street mouths, an alive cap, relax between waves ----------
@@ -141,6 +143,42 @@ function stepDirector(dt) {
   if (G.phase === 'relax') { G.relax -= dt; if (!P.dead) P.hp = Math.min(P.max, P.hp + dt * 3.5);  // field dressing: up to about +38 over the breather
     if (G.relax <= 0) { if (G.wave < G.m.waves - 1) startWave(G.wave + 1); else if (G.m.boss) startBoss(); else missionEnd(true) } }
   if (G.phase === 'extract') stepExtract(dt);
+  if (G.phase === 'prep' || G.phase === 'horde') stepHordeNight(dt);
+}
+// ---------- Horde Night (0.29.0): get ready, then a horde pours down one street and later flanks from another ----------
+// Days Gone's horde fights are won in the preparation and by running the horde through narrow streets; here the 45 s
+// before it arrives are for the weapon drop and the barrels. The horde cap adapts like CAP: it grows while 95% of frames
+// stay under 18 ms and drops fast past 24 ms; the device's last cap is saved. The total is twice the cap. No heavy weapon at the start: the first drops 25 s into the fight, then every 45 s
+// (a Minigun's piercing rounds down one street ground a 320-zombie horde in 50 s without a scratch in the bot test).
+const HC_MIN = TOUCH ? 80 : 140, HC_MAX = Math.min(HMAX - 20, TOUCH ? 220 : 320), HC_KEY = 'mi-hcap';
+let HCAP = (() => { try { const v = +localStorage.getItem(HC_KEY); return v ? clamp(v - 20, HC_MIN, HC_MAX) : TOUCH ? 120 : 200 } catch (e) { return TOUCH ? 120 : 200 } })();
+const hFT = []; let hT = 0;
+function stepHCap(raw) {
+  if (!(raw > 0 && raw < 0.25)) return; hFT.push(raw * 1000); hT += raw; if (hT < 2) return;
+  const f = hFT.sort((a, b) => a - b), p95 = f[Math.floor(f.length * 0.95)] || 0; hFT.length = 0; hT = 0; const was = HCAP;
+  if (p95 > 24) HCAP = Math.max(HC_MIN, HCAP - 30); else if (p95 <= 18 && hAlive() >= HCAP - 10 && G.hq > 0) HCAP = Math.min(HC_MAX, HCAP + 20);
+  if (HCAP !== was) try { localStorage.setItem(HC_KEY, HCAP) } catch (e) {}
+}
+export const hAlive = () => { let n = 0; for (const e of EN) if (e.alive && e.D.horde) n++; return n };
+const MOUTHS = [[0, -39, 'North'], [0, 39, 'South'], [-39, 0, 'West'], [39, 0, 'East']];
+function startHorde() {
+  const far = MOUTHS.slice().sort((a, b) => Math.hypot(b[0] - P.x, b[1] - P.z) - Math.hypot(a[0] - P.x, a[1] - P.z) + rnd(-20, 20));
+  G.hm = far[0]; G.h2 = far.find(m => (m[0] === 0) !== (G.hm[0] === 0));   // the flank comes from a side street, never straight behind you
+  G.flank = false; G.phase = 'prep'; G.prep = G.m.prep; G.htot = G.hq = Math.round(HCAP * 2); G.hs = 0; G.wave = 0;
+  P.frags = Math.max(P.frags, 5); G.ms.dropT = G.prep + 25; banner('Horde Night', 'It Is Coming From The ' + G.hm[2] + ' · Get Ready'); hud();
+}
+function hordeMouth() { let m = G.flank && Math.random() < 0.6 ? G.h2 : G.hm; if (Math.hypot(m[0] - P.x, m[1] - P.z) < 12) m = m === G.hm ? (G.h2 || G.hm) : G.hm; return m }
+function stepHordeNight(dt) {
+  if (G.phase === 'prep') { G.prep -= dt; const [mx, mz] = G.hm;
+    if (G.prep < 14) { snd('rshriek', { vol: 0.35 + (14 - G.prep) * 0.04, x: mx * 0.6 + P.x * 0.4, z: mz * 0.6 + P.z * 0.4, gap: 0.9, max: 3, rate: rnd(0.75, 1.05) }); snd('zmoan', { vol: 0.4, x: mx, z: mz, gap: 0.7, max: 2, rate: 0.85 }); shake(dt * 0.05) }
+    if (G.prep <= 0) { G.phase = 'horde'; banner('Here They Come', 'From The ' + G.hm[2]); shake(0.35); hud() } return }
+  // a river, not a wall: 9 to 12 a second down the street while there's room under the cap; the flank (from a side street)
+  // opens once 30% of the horde is down, and comes 30% faster
+  G.hs = Math.min(4, G.hs + dt * (TOUCH ? 9 : 12) * (G.flank ? 1.3 : 1));
+  if (G.htot - G.hq - hAlive() >= G.htot * 0.3 && G.hq > 0 && G.h2 && !G.flank) { G.flank = true; banner('They Are Flanking', 'From The ' + G.h2[2]) }
+  while (G.hs >= 1 && G.hq > 0 && hAlive() < HCAP) { G.hs--; G.hq--; const [mx, mz] = hordeMouth(), sx = mz ? 1 : 0, sz = mx ? 1 : 0, l = rnd(-4.2, 4.2), b = rnd(0, 4);
+    spawn('horde', mx + sx * l - Math.sign(mx) * b, mz + sz * l - Math.sign(mz) * b) }
+  if (G.hq <= 0 && hAlive() === 0) missionEnd(true);
 }
 // endless missions keep the street full: walkers with runners mixed in, more runners as the clock runs
 function refill() { const k = Math.min(0.45, 0.2 + (CLOCK.t - G.t0) / 600); for (let i = 0; i < 10; i++) queue(Math.random() < k ? 'runner' : 'walker', 1) }
@@ -212,19 +250,20 @@ function stepExtract(dt) {
 // ---------- states ----------
 function banner(t, s) { $('msgT').textContent = t; $('msgS').textContent = s; const m = $('msg'); m.classList.remove('on'); void m.offsetWidth; m.classList.add('on') }
 export function start(m = G.m) {
-  G.m = m && m.id ? m : MBY.last; m = G.m; G.ms = { dropT: m.drop, hold: 0, got: 0, inside: false }; G.endless = m.type !== 'waves';
+  G.m = m && m.id ? m : MBY.last; m = G.m; G.ms = { dropT: m.drop, hold: 0, got: 0, inside: false, bk: 0 }; G.endless = m.type !== 'waves' && m.type !== 'horde';
   unlock(); clearEnemies(); clearPickups(); clearFX(); clearLater(); clearCrates(); resetBarrels(); BEAC.length = 0; DROPS.length = 0; if (SHIP) { S.remove(SHIP); SHIP = null }
   resetPlayer(0, 4); G.state = 'play'; G.t0 = CLOCK.t; G.strat = { air: 4, sup: 10 }; G.boss = null; G.lz = null;
   for (const id of ['title', 'end', 'mis']) $(id).classList.remove('on'); $('hud').classList.add('on'); document.body.classList.add('play'); $('boss').classList.remove('on');
   music('fight');
-  if (G.endless) { G.wave = 0; G.phase = 'wave'; G.queue = []; refill(); G.podT = 2; if (m.type === 'crates') placeCrates(m.crates); banner(m.name, m.type === 'hold' ? 'Get To The Circle' : m.type === 'crates' ? 'Find The Crates' : m.type === 'kills' ? 'Kill ' + m.kills : 'Survive ' + mmss(m.time)); hud() }
+  if (m.type === 'horde') startHorde();
+  else if (G.endless) { G.wave = 0; G.phase = 'wave'; G.queue = []; refill(); G.podT = 2; if (m.type === 'crates') placeCrates(m.crates); banner(m.name, m.type === 'hold' ? 'Get To The Circle' : m.type === 'crates' ? 'Find The Crates' : m.type === 'kills' ? 'Kill ' + m.kills : 'Survive ' + mmss(m.time)); hud() }
   else startWave(0);
   P.inv = 1.2; // you start on the street, rifle up (0.16.0: the drop pod is gone)
 }
 function lose() { missionEnd(false) }
 function win() { if (SHIP) SHIP.position.y += 0.1; snd('ship', { vol: 0.8 }); missionEnd(true) }
 function missionEnd(ok, why) { if (G.state !== 'play') return; G.state = 'end'; music(null); clearCrates();
-  const m = G.m, r = { won: ok, secs: CLOCK.t - G.t0, kills: P.kills, taken: P.taken }, sc = G.showcase ? { n: 0, pass: m.stars.map(() => false), newBest: false } : score(m, r); G.last = sc;
+  const m = G.m, r = { won: ok, secs: CLOCK.t - G.t0, kills: P.kills, taken: P.taken, blast: G.ms ? G.ms.bk : 0 }, sc = G.showcase ? { n: 0, pass: m.stars.map(() => false), newBest: false } : score(m, r); G.last = sc;
   endScreen(ok ? (m.id === 'last' ? 'Extracted' : 'Mission Complete') : (why || 'Mission Failed'), m.name, sc) }
 function endScreen(k, t, sc) {
   const secs = CLOCK.t - G.t0; $('eK').textContent = k; $('eT').textContent = t;
@@ -321,7 +360,7 @@ function hud() {
   $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
   const ms = G.ms || {}, m = G.m || MBY.last, left = s => mmss(s);
-  const obj = m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves;
+  const obj = m.type === 'horde' ? (G.phase === 'prep' ? 'Horde In ' + Math.ceil(G.prep) + ' · Get Ready' : 'Horde · ' + (G.hq + hAlive()) + ' Left') : m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves;
   $('obj').textContent = obj; $('kN').textContent = P.kills;
   for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%'; b.dataset.cd = Math.ceil(G.strat[k]) + 's' }
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
@@ -330,7 +369,7 @@ function hud() {
 const ARW = []; for (let i = 0; i < 8; i++) { const a = document.createElement('i'); a.className = 'arrow'; $('arrows').appendChild(a); ARW.push(a) }
 const _p = new THREE.Vector3();
 function arrows() {
-  let n = 0; const list = EN.filter(e => e.alive && (e.type === 'trooper' || e.type === 'boss' || e.type === 'drone')); if (G.lz) list.push({ x: G.lz.x, z: G.lz.z, lz: true });
+  let n = 0; const list = EN.filter(e => e.alive && (e.type === 'trooper' || e.type === 'boss' || e.type === 'drone')); if (G.lz) list.push({ x: G.lz.x, z: G.lz.z, lz: true }); if (G.phase === 'prep' && G.hm) list.push({ x: G.hm[0], z: G.hm[1], boss: true, type: 'boss' });
   for (const e of list) { if (n >= ARW.length) break; _p.set(e.x, 1, e.z).project(cam); if (Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.92 && _p.z < 1) continue;
     const a = ARW[n++], ang = Math.atan2(_p.y, _p.x), x = clamp(_p.x, -0.92, 0.92), y = clamp(_p.y, -0.88, 0.88);
     a.style.display = 'block'; a.className = 'arrow' + (e.lz ? ' lz' : e.type === 'boss' ? ' boss' : ''); a.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${-ang + Math.PI / 2}rad)` }
@@ -396,6 +435,7 @@ function tick(rdt, doDraw = true) {
     if (P.c.mx) { P.c.mx.update(sdt); aimTwist(); if (P.dead) groundBody(P.c, sdt) }  // 0.19.0: Brannigan's death lands on the street
     if (++hudN % 4 === 0) hud(); arrows();
   } else if (P.c && P.c.mx) P.c.mx.update(sdt);
+  drawHorde(sdt);
   stepProps(sdt); stepWorld(sdt, P.x, P.z); stepFX(sdt); if (G.state === 'play') stepAmbience(sdt, W.fires, [-25, -25]);
   FX.blobs.begin(); FX.blobs.put(P.x, P.z, 1.3); for (const e of EN) if (e.alive || e.dead < 3) FX.blobs.put(e.x, e.z, e.type === 'boss' ? 3.4 : e.fly ? 0.9 : 1.2); FX.blobs.end();
   stepCam(rdt, P.x, P.z, G.state === 'play' ? P.ax : 0, G.state === 'play' ? P.az : -0.3);
@@ -405,14 +445,14 @@ function tick(rdt, doDraw = true) {
 // gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame
 function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
-  if (G.state === 'play' && !BENCH.on) stepCap(raw);
+  if (G.state === 'play' && !BENCH.on) { stepCap(raw); if (G.phase === 'horde') stepHCap(raw) }
   if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
 
 // ---------- boot ----------
 (async () => {
   W.R = R; LOAD.onProg = k => $('ld').textContent = 'Loading ' + Math.round(k * 100) + '%';
   initFX(); lights();
-  await Promise.all([buildLevel(), loadCast(), loadSfx()]);
+  await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
   console.log('unified materials', unifyWorld(S));
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
@@ -493,7 +533,7 @@ $('bBench').onclick = runBench;
 
 // ---------- horde test (0.24.0): how many zombies this device holds at 60 fps ----------
 // Steps the alive count up (12, 20, 30, 40, 50), topping the horde back up as the bot kills them, and times every frame at each step.
-const HORDE = [12, 20, 30, 40, 50], H_WARM = 3000, H_LEN = 9000;
+const HORDE = TOUCH ? [60, 100, 140, 180, 220] : [100, 160, 220, 280, 340], H_WARM = 3000, H_LEN = 9000;  // 0.29.0: the instanced horde (was 12 to 50 full rigs)
 function runHorde() {
   if (BENCH.on || G.state === 'load') return; BENCH.on = true;
   G.bot = true; $('bench').classList.remove('on'); start();
@@ -505,7 +545,7 @@ function runHorde() {
     if (G.state === 'play') { P.hp = Math.max(P.hp, 60); P.lives = Math.max(P.lives, 2) }
     G.queue.length = 0; G.phase = 'wave';   // the director stays out of it: the test owns the horde
     const N = HORDE[si], el = now - t0;
-    for (let k = 0; k < 6 && alive() < N; k++) { const a = Math.random() * 6.283, r = 11 + Math.random() * 6; try { spawn(Math.random() < 0.25 ? 'runner' : 'walker', P.x + Math.cos(a) * r, P.z + Math.sin(a) * r) } catch (e) {} }
+    for (let k = 0; k < 14 && alive() < N; k++) { const a = Math.random() * 6.283, r = 11 + Math.random() * 6; try { spawn('horde', P.x + Math.cos(a) * r, P.z + Math.sin(a) * r) } catch (e) {} }
     if (el > H_WARM) { if (last) ft.push(now - last); const i = R.info.render; calls = Math.max(calls, i.calls); tris = Math.max(tris, i.triangles); live += alive() }
     last = now;
     tag.textContent = 'Horde Test · ' + N + ' Zombies · ' + Math.max(0, Math.ceil((H_WARM + H_LEN - el) / 1000)) + 's';
@@ -521,7 +561,7 @@ function runHorde() {
     BENCH.on = false; G.bot = false; tag.classList.remove('on');
     const ok = res.filter(r => r.p95 <= 18 && r.hitch <= 2), best = ok.length ? ok[ok.length - 1].n : 0;
     const tier = PHONE ? 'Phone' : TOUCH ? 'Tablet' : 'Desktop';
-    const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under 12 Zombies'], ['Game Cap Now', CAP_MIN + ' to ' + CAP_MAX + ' adaptive, ' + CAP + ' now (' + tier + ')'],
+    const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under ' + HORDE[0] + ' Zombies'], ['Horde Cap Now', HC_MIN + ' to ' + HC_MAX + ' adaptive, ' + HCAP + ' now (' + tier + ')'],
       ...res.map(r => [r.n + ' Zombies', r.fps.toFixed(0) + ' fps · 95% under ' + r.p95.toFixed(1) + ' ms · ' + r.hitch + ' hitches · ' + r.calls + ' calls · ' + (r.tris / 1000).toFixed(0) + 'k tris']),
       ['Screen', innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + 'x'], ['Version', 'v' + VERSION]];
     $('bTab').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');

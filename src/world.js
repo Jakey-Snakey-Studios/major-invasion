@@ -16,7 +16,7 @@ function boxOf(o, pad = 0.05, h = null, obj = null) { o.updateMatrixWorld(true);
 // push a circle out of every box it overlaps
 export function collide(p, r) {
   for (const b of W.boxes) { if (!b.on) continue;
-    const dx = p.x - b.cx, dz = p.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + r + 1 && Math.abs(dz) > b.hx + b.hz + r + 1) continue;
+    const dx = p.x - b.cx, dz = p.z - b.cz; if (Math.abs(dx) > b.hx + b.hz + r + 1 || Math.abs(dz) > b.hx + b.hz + r + 1) continue;  // 0.29.0: out of reach on either axis is enough (was both: every box got the full test)
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     const qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz); let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
     if (d >= r) continue;

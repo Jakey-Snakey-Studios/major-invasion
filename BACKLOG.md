@@ -1,6 +1,6 @@
 # Major Invasion Backlog
 
-Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.25.1 (Last Block plan, Phase 0). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
+Stage: Rebuild (0.13.0, Dec 12, 2026); current 0.29.0 (Horde Night prototype). One top-down game, Helldivers 1 bones. See DESIGN.md for feel targets and precedents.
 
 ## Last Block Plan (Jacob approved Phase 0, Dec 15, 2026)
 Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and asked for a plan to make it solid. The game becomes **Last Block**: Brannigan with heavy weapons against zombie hordes on one city block at night. Survive the waves, then get extracted. Everything below that isn't in a phase waits or is cut.
@@ -15,6 +15,18 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
   - rifle, shotgun, M249, RPG and grenades, with reload and weapon-swap animations;
   - recorded footsteps and zombie sounds.
 - **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates, gamepad grenades. Close the P2 and P3 items below that depend on them.
+
+## Horde Plan (Jacob, Dec 18, 2026: Days Gone-style elements; picked "Build Horde Prototype")
+- [x] Horde prototype: instanced baked-animation horde, Horde Night mission, adaptive horde cap, Horde Test (0.29.0)
+- [ ] **Waiting on Jacob:** play Horde Night on the iPad mini (difficulty, does it feel like a horde) and run Horde Test from the title screen; its Smooth Up To sets the touch horde cap (now 80 to 220, starting at 120)
+- [ ] Recorded horde sound: a crowd-of-zombies bed that swells with the horde's size and distance (Game Assets Audio: Creatures, Horror); now only the single moans and shrieks
+- [ ] Prep phase with traps: scrap from crates and kills, placeable fuel spills, proximity mines and noise bombs that pull the horde onto them
+- [ ] Craft on the move: molotovs and pipe bombs from scrap, rags and kerosene (quick-pick wheel)
+- [ ] Noise: wandering or sleeping packs that wake to gunshots; nests to burn as objectives
+- [ ] New types: a Screamer that calls the horde, small rooftop ambushers; the Marauder as the brute
+- [ ] Escape on a motorbike to end Horde Night
+- [ ] A bigger block with alleys and fences, so you can run the horde through narrow streets
+- [ ] Horde zombies cast only blob shadows (the full zombies cast real ones); check the look on the iPad
 
 ## P1 (Fix Now)
 - **New heavy weapon models (waiting on Jacob's OK to download).** 0.27.0 made the pickups heavy weapons, but they still use the Remington 870, M249 and RPG-7 models. Candidates from Sketchfab (CC BY): an AA-12 auto shotgun, an M2 .50 cal, and an M134 minigun (the minigun borrows the M249 for now).

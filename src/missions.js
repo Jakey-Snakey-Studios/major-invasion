@@ -9,6 +9,10 @@ const won = r => r.won;
 export const MISSIONS = [
   { id: 'first', name: 'First Night', brief: 'Survive two waves at Hollis & 9th.', type: 'waves', waves: 2, need: 0, drop: 35,
     stars: [['Survive both waves', won], ['Take under 60 damage', r => r.won && r.taken < 60], ['Finish in under 3:00', r => r.won && r.secs < 180]] },
+  // 0.29.0 (Jacob, Dec 18: Days Gone-style hordes): 45 seconds to get ready, then a horde of 160 to 640 pours down one street
+  // and later flanks from a second. The size follows what this device can hold (the horde cap, src/game.js).
+  { id: 'horde', name: 'Horde Night', brief: 'A horde is coming down the street. You have 45 seconds to get ready: find the fuel barrels and plan where to run. Then survive until the last one drops.', type: 'horde', prep: 45, need: 0, drop: 45,
+    stars: [['Survive the horde', won], ['Take under 70 damage', r => r.won && r.taken < 70], ['Kill 40 with blasts', r => r.won && r.blast >= 40]] },
   { id: 'hold', name: 'Hold The Crossroads', brief: 'Stand in the circle at the crossroads for 60 seconds. The clock only runs while you are inside.', type: 'hold', hold: 60, zone: { x: 0, z: 0, r: 4.5 }, need: 1, drop: 30,
     stars: [['Hold for 60 seconds', won], ['Finish in under 1:45', r => r.won && r.secs < 105], ['Kill 60 zombies', r => r.won && r.kills >= 60]] },
   { id: 'supply', name: 'Supply Run', brief: 'Six supply crates are scattered around the block. Grab them all before three minutes run out.', type: 'crates', crates: 6, limit: 180, need: 3, drop: 35,
