@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+## 0.31.1 — 2026-12-18 · iPad Screen Fit
+- On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
+
 ## 0.31.0 (Dec 18, 2026) Streets
 Jacob: "Start Ground Pass", the second of four visual passes. Gameplay is unchanged.
 - **Road markings.** US-style: a double yellow centre line, dashed white lane lines, stop lines across the incoming lanes and zebra crossings. All the paint is worn and chipped in world space, so no two stripes wear alike (the old markings were flat beige slabs).

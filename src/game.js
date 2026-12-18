@@ -10,7 +10,7 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.31.0';
+export const VERSION = '0.31.1';
 export const CHANGES = [
   ['0.31.0 Streets', 'The second graphics pass: the ground. Worn road paint with a double yellow centre line, lane lines, stop lines and zebra crossings. Concrete sidewalk slabs, real curbs and gutters, and scattered puddles. The ground mist is much fainter. Every street light now hangs over the road with its glow under the lamp head.'],
   ['0.30.0 Street Lights', 'The first graphics pass: lighting. A darker night lit by the street lights, with warm pools, dark gaps and real shadows from the buildings and cars. Wet streets catch the light, a thin mist drifts along the road, the torch is brighter, and a soft light follows Brannigan. Knock a lamp down and its light goes out. Smoke is grey now, not black.'],
