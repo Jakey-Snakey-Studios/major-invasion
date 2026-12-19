@@ -1,7 +1,7 @@
 // Major Invasion: the mission loop (Helldivers 1 bones). Drop in, hold Hollis & 9th through four waves and the
 // Marauder, call stratagems, then hold the landing zone until the dropship takes you out.
 import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK, CAM, LOAD, draw, stepCam, stepLater, clearLater, later, shake, shotCam, timeScale, lowerRes, glowTex } from './core.js';
-import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
+import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, sleepAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, bakeLamps, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked, resetBarrels } from './world.js';
 import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.33.1';
+export const VERSION = '0.33.2';
 export const CHANGES = [
+  ['0.33.2 Quiet Exit', 'Fixed: the game now goes silent when you leave it or switch apps on iPhone and iPad (the burning-car sound kept playing). It also stays silent while the game is paused. Fixed: the minigun sound. Every round now cracks (it was capped at a few sounds a second), and the other guns no longer lose shots in a long fight.'],
   ['0.33.1 Smoother', 'Fixed: pickups no longer flicker (their glow is steady now). Fixed: small stutters in fights. The last few shaders that compiled mid-fight (shadows and blood splats) now compile on the loading screen, and a street light knocked down by a blast only relights its own patch of street instead of the whole block.'],
   ['0.33.0 Props', 'The last graphics pass: props. Real dumpsters behind the shops, a chain-link fence around the crash lot, brick piles and spilled concrete slabs where things came down, and weeds through the dirt. The concrete barriers are weathered grey instead of glowing white, the pale lumps of rock are gone, and the hydrants no longer sit on a white square.'],
   ['0.32.0 The Block', 'The third graphics pass: the buildings and lots. Every shop roof has gravel, a metal-capped parapet, a rooftop air unit with fans and a duct, a pair of real condenser units, an access hatch, vent stacks and skylights. The plaster shops keep their own paint colour (they all came out orange). The checkpoint lot is poured in concrete slabs, the plaza has big concrete pavers and the parking bays have wheel stops.'],
@@ -403,8 +404,9 @@ function quitToTitle() { ambience(false); G.paused = false; document.documentEle
 $('bPause').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause() });
 $('pResume').onclick = resume; $('pRestart').onclick = () => { G.paused = false; document.documentElement.classList.remove('paused'); $('pause').classList.remove('on', 'set'); pauseAudio(false); start() };
 $('pSet').onclick = () => setPanel(true); $('pBack').onclick = () => setPanel(false); $('pQuit').onclick = quitToTitle;
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause() });
-addEventListener('blur', () => pause()); addEventListener('pagehide', () => pause());
+// 0.33.2: hiding the page silences everything in any state (title, end screen, pause menu), not only a running mission
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sleepAudio(true) } else sleepAudio(false) });
+addEventListener('blur', () => pause()); addEventListener('pagehide', () => { pause(); sleepAudio(true) }); addEventListener('pageshow', () => { if (!document.hidden) sleepAudio(false) });
 // settings: motion, sound level, music; saved on the device
 const SET = { sfx: 1, mus: true }; try { Object.assign(SET, JSON.parse(localStorage.getItem('mi_set') || '{}')) } catch (e) {}
 function applySet() { setSfxVol(SET.sfx); setMusicOn(SET.mus); $('pSfx').textContent = 'Sound: ' + (SET.sfx ? Math.round(SET.sfx * 100) + '%' : 'Off'); $('pMus').textContent = 'Music: ' + (SET.mus ? 'On' : 'Off');
@@ -525,7 +527,7 @@ function runBench() {
   };
   requestAnimationFrame(step);
   function finish() {
-    BENCH.on = false; G.bot = false; tag.classList.remove('on');
+    BENCH.on = false; G.bot = false; tag.classList.remove('on'); ambience(false);
     const f = ft.slice().sort((a, b) => a - b), n = f.length || 1, sum = f.reduce((a, b) => a + b, 0), avg = sum / n;
     const q = p => f[Math.min(n - 1, Math.floor(n * p))] || 0, low1 = f.slice(Math.floor(n * 0.99)), low1fps = low1.length ? 1000 / (low1.reduce((a, b) => a + b, 0) / low1.length) : 0;
     const over20 = f.filter(x => x > 20).length, hitch = f.filter(x => x > 33.4).length;
@@ -570,7 +572,7 @@ function runHorde() {
   };
   requestAnimationFrame(step);
   function finish() {
-    BENCH.on = false; G.bot = false; tag.classList.remove('on');
+    BENCH.on = false; G.bot = false; tag.classList.remove('on'); ambience(false);
     const ok = res.filter(r => r.p95 <= 18 && r.hitch <= 2), best = ok.length ? ok[ok.length - 1].n : 0;
     const tier = PHONE ? 'Phone' : TOUCH ? 'Tablet' : 'Desktop';
     const rows = [['Smooth Up To', best ? best + ' Zombies' : 'Under ' + HORDE[0] + ' Zombies'], ['Horde Cap Now', HC_MIN + ' to ' + HC_MAX + ' adaptive, ' + HCAP + ' now (' + tier + ')'],
@@ -586,5 +588,5 @@ function runHorde() {
 }
 $('bHorde').onclick = runHorde;
 $('bCopy').onclick = () => { try { navigator.clipboard.writeText(BENCH.text || ''); $('bCopy').textContent = 'Copied' } catch (e) {} };
-$('bBack').onclick = () => { $('bench').classList.remove('on'); $('bench').querySelector('h3').textContent = 'Benchmark Results'; G.state = 'title'; clearEnemies(); clearPickups(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null); $('bCopy').textContent = 'Copy Results' };
+$('bBack').onclick = () => { ambience(false); $('bench').classList.remove('on'); $('bench').querySelector('h3').textContent = 'Benchmark Results'; G.state = 'title'; clearEnemies(); clearPickups(); $('hud').classList.remove('on'); document.body.classList.remove('play'); $('end').classList.remove('on'); $('title').classList.add('on'); music(null); $('bCopy').textContent = 'Copy Results' };
 window.__mi.bench = runBench; window.__mi.horde = runHorde;

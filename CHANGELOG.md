@@ -1,5 +1,10 @@
 # Major Invasion Changelog
 
+## 0.33.2 (Dec 19, 2026) Quiet Exit
+Jacob: "I closed the game and the sounds keep playing from the game on my iPhone. It's a burning sound. Also the gun sounds were not working properly."
+- **Sound after leaving.** The game only went quiet when it could pause, so on the title or end screen, in Horde Test, or when it was already paused, switching apps left the sound running. That included the looping fire of the burning cars. The game now shuts all sound off whenever the page is hidden or closed, whatever screen it is on, and turns it back on when you come back. Tapping a pause-menu button no longer wakes the sound up while paused. Ending the benchmark or Horde Test now stops the street sounds too.
+- **Gun sounds.** The minigun fires 25 rounds a second but was allowed only 3 overlapping sounds of a 0.6 s recording, so you heard about 4 shots a second, unevenly. Each minigun round now plays a short clipped crack plus a low body layer (every round is heard). The sound limit now counts by each sound's end time instead of waiting for the browser's "ended" signal, which Safari sometimes skips (that left guns stuck silent or thinned out late in a fight).
+
 ## 0.33.1 (Dec 19, 2026) Smoother
 Jacob: "The pickups flicker. Small stutters during game play."
 - **Pickup flicker.** Each pickup's glow was a new 34 ms particle spawned every frame, so two or three overlapped depending on frame timing (the brightness pulsed). In a busy fight the shared 200-particle pool also dropped them (the glow blinked out). Each pickup now owns one steady glow sprite. The blink in its last 5 seconds is unchanged.
