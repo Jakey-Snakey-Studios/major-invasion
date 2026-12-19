@@ -106,15 +106,20 @@ float lwet=pow(1.0-roughnessFactor,6.0);reflectedLight.indirectSpecular+=lf*lwet
 }
 ` }
 const SODIUM = [1.0, 0.62, 0.3];
-// the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head)
-export function bakeLamps() { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
+// the bake: a heightfield of every solid box, then each texel adds the lamps it can see (a short march toward each head).
+// 0.33.1: given a spot (a lamp that just fell), only the texels its light reached are rebaked: the whole map cost 50-70 ms on
+// a desktop, a visible hitch on an iPad. The window carries a margin so the spread and blur at its edge match the full bake
+export function bakeLamps(at = null) { if (!W.lampHeads) return; const { N, X0, S: SZ, K } = LF, cs = SZ / N, hf = new Float32Array(N * N), D = new Float32Array(N * N * 3), heads = W.lampHeads;
+  const R = 11.5, I = 80, M = 7, full = !at, wi = v => Math.floor((v - X0) / cs);
+  const o0 = full ? 0 : Math.max(0, wi(at[0] - R) - 1), o1 = full ? N - 1 : Math.min(N - 1, wi(at[0] + R) + 1), p0 = full ? 0 : Math.max(0, wi(at[1] - R) - 1), p1 = full ? N - 1 : Math.min(N - 1, wi(at[1] + R) + 1); // texels written
+  const a0 = Math.max(0, o0 - M), a1 = Math.min(N - 1, o1 + M), b0 = Math.max(0, p0 - M), b1 = Math.min(N - 1, p1 + M);                                       // texels computed
+  const RT = Math.ceil(R / cs) + 1, h0 = Math.max(0, a0 - RT), h1 = Math.min(N - 1, a1 + RT), g0 = Math.max(0, b0 - RT), g1 = Math.min(N - 1, b1 + RT); // heightfield the marches read
   for (const b of W.boxes) { if (!b.on || b.h < 0.4 || (b.hx < 0.3 && b.hz < 0.3)) continue; const r = Math.hypot(b.hx, b.hz);
-    const i0 = Math.max(0, Math.floor((b.cx - r - X0) / cs)), i1 = Math.min(N - 1, Math.ceil((b.cx + r - X0) / cs)), j0 = Math.max(0, Math.floor((b.cz - r - X0) / cs)), j1 = Math.min(N - 1, Math.ceil((b.cz + r - X0) / cs));
+    const i0 = Math.max(h0, Math.floor((b.cx - r - X0) / cs)), i1 = Math.min(h1, Math.ceil((b.cx + r - X0) / cs)), j0 = Math.max(g0, Math.floor((b.cz - r - X0) / cs)), j1 = Math.min(g1, Math.ceil((b.cz + r - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * cs - b.cx, dz = X0 + (j + 0.5) * cs - b.cz, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
       if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.h > hf[j * N + i]) hf[j * N + i] = b.h } }
-  const R = 11.5, I = 80;
   for (let l = 0; l < heads.length / 3; l++) { if (LF.on[l] === false) continue; const hx = heads[l * 3], hy = heads[l * 3 + 1], hz = heads[l * 3 + 2];
-    const i0 = Math.max(0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(N - 1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(N - 1, Math.ceil((hz + R - X0) / cs));
+    const i0 = Math.max(a0, Math.floor((hx - R - X0) / cs)), i1 = Math.min(a1, Math.ceil((hx + R - X0) / cs)), j0 = Math.max(b0, Math.floor((hz - R - X0) / cs)), j1 = Math.min(b1, Math.ceil((hz + R - X0) / cs)); if (i0 > i1 || j0 > j1) continue;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (hf[q] > 0) continue;
       const x = X0 + (i + 0.5) * cs, z = X0 + (j + 0.5) * cs, dx = hx - x, dz = hz - z, h2 = dx * dx + dz * dz; if (h2 > R * R) continue;
       const dy = hy - 0.3, d2 = h2 + dy * dy, w = 1 - (h2 / (R * R)) ** 2, cos = dy / Math.sqrt(d2); let e = I * cos * cos * cos * w * w / d2;
@@ -122,12 +127,13 @@ export function bakeLamps() { if (!W.lampHeads) return; const { N, X0, S: SZ, K 
         if (hf[jj * N + ii] > y) { e = 0; break } }
       if (e > 0) { D[q * 3] += e * SODIUM[0]; D[q * 3 + 1] += e * SODIUM[1]; D[q * 3 + 2] += e * SODIUM[2] } } }
   // solid texels take the light of the open ground beside them (so a wall facing a lamp is lit at its foot)
-  for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const q = j * N + i; if (!hf[q]) continue;
+  const c0 = Math.max(1, a0), c1 = Math.min(N - 2, a1), d0 = Math.max(1, b0), d1 = Math.min(N - 2, b1);
+  for (let pass = 0; pass < 3; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) { const q = j * N + i; if (!hf[q]) continue;
     for (const o of [q - 1, q + 1, q - N, q + N]) for (let c = 0; c < 3; c++) if (src[o * 3 + c] > D[q * 3 + c]) D[q * 3 + c] = src[o * 3 + c] } }
   // soften the shadow edges (two box-blur passes)
-  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } }
-  const px = LF.tex.image.data; for (let q = 0; q < N * N; q++) { for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
-  LF.tex.needsUpdate = true; W.lampTex = LF.tex }
+  for (let pass = 0; pass < 2; pass++) { const src = D.slice(); for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (let c = 0; c < 3; c++) { let s = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) s += src[((j + v) * N + i + u) * 3 + c]; D[(j * N + i) * 3 + c] = s / 9 } }
+  const px = LF.tex.image.data; for (let j = p0; j <= p1; j++) for (let i = o0; i <= o1; i++) { const q = j * N + i; for (let c = 0; c < 3; c++) px[q * 4 + c] = Math.round(Math.sqrt(Math.min(1, D[q * 3 + c] / K)) * 255); px[q * 4 + 3] = 255 }
+  LF.tex.needsUpdate = true; W.lampTex = LF.tex; W.LF = LF }
 // 0.30.0: a thin ground mist drifting through the block, lit by the same street-light map (one transparent plane)
 function mist() {
   const m = new THREE.ShaderMaterial({ uniforms: { tN: { value: NOISE }, tL: { value: LF.tex }, uT: W.mistT = { value: 0 } }, transparent: true, depthWrite: false, fog: false,
@@ -275,7 +281,7 @@ function barrier(b) { b.hp = 220; b.max = 220; b.state = 0;
 // street lamps topple in a blast (the light pool and head glow go out); one hit is enough
 function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 1, max: 1, state: 0, i, ry, blastOnly: true, fall: 0, dir: 0 };
   p.onState = () => { p.state = 2; p.fall = 0.001; p.dir = Math.atan2(p.x - (p.bx ?? p.x - 1), p.z - (p.bz ?? p.z)); p.box.on = false; W.dirty = true;
-    LF.on[i] = false; later(0.05, bakeLamps); const hp = W.heads.geometry.attributes.position; hp.setY(i, -50); hp.needsUpdate = true;
+    LF.on[i] = false; later(0.05, () => bakeLamps([W.lampHeads[i * 3], W.lampHeads[i * 3 + 2]])); const hp = W.heads.geometry.attributes.position; hp.setY(i, -50); hp.needsUpdate = true;
     sparksAt(hx, top, hz); snd('crumble', { vol: 0.5, x, z }) };
   p.box = addBox(px, pz, 0.18, 0.18, 0, 4, p); W.props.push(p); W.lampP.push(p); return p } // 0.30.0: the box sits on the pole itself (it stands 0.75 m off the model's origin)
 function sparksAt(x, y, z) { for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * rnd(1, 5), rnd(0, 4), Math.sin(a) * rnd(1, 5)], len: 0.2, grav: 14, life: rnd(0.4, 0.9), w: 0.05, c: [1, 0.8, 0.45] }) } }

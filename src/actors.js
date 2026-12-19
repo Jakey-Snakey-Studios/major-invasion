@@ -1,6 +1,6 @@
 // The player (Brannigan, the leather-jacket brawler from Knuckle Row, on his Mixamo rig with a rifle on the hand bone) and the invaders.
 // Every enemy has a readable tell before it hurts you: rings, laser lines, glows.
-import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v } from './core.js';
+import { THREE, S, cam, TOUCH, PHONE, rnd, clamp, angDiff, CLOCK, CAM, shake, hitStop, kick, shotCam, later, load, opt, _v, glowTex } from './core.js';
 import { TPL, template, rig, play, clipLen, bone, strideTs } from './cast.js';
 import { W, collide, rayCover, los, flowDir, hurtProp } from './world.js';
 import { FX, muzzle, tracer, sparks, hitFX, dust, gibs, brass, explosion, ring, laser, flash } from './fx.js';
@@ -519,16 +519,18 @@ export const PICK = [];
 // heavy weapons so they read through a horde, and a blink in the last 5 s before they go
 const PCOL = { health: 0x4dff7a, mag: 0xffc04a, frag: 0xff5a3c, gun: 0xffd24a }, PLIFE = { gun: 40 };
 const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(0.09, 0.32, 7, 12, 1, true).translate(0, 3.5, 0);
+// 0.33.1: each pickup owns one steady glow sprite. It used to re-spawn a 34 ms glow particle every frame, so two or three overlapped
+// depending on frame timing (the glow pulsed) and, in a busy fight, the shared particle pool dropped them (the glow blinked out)
+const GMAT = {}; const gmat = k => GMAT[k] || (GMAT[k] = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(PCOL[k]).multiplyScalar(k === 'gun' ? 0.75 : 0.55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
 const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
 function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m);
-  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, pmat(kind, 0.16))); S.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, pmat(kind, 0.16))); const gl = new THREE.Sprite(gmat(kind)); gl.position.y = 0.15; gl.scale.setScalar(kind === 'gun' ? 2 : 1.4); gl.renderOrder = 2; g.add(gl); S.add(g);
   PICK.push({ kind, x, z, m, t: 0, w, g, ring, life: PLIFE[kind] || 25 }) }
 export function dropGun(x, z, w) { if (w && PKG[w]) return drop('gun', x, z, w); const gk = Object.keys(PKG).filter(k => k !== P.wpn); if (gk.length) drop('gun', x, z, gk[(Math.random() * gk.length) | 0]) }
 const unpick = (p, i) => { S.remove(p.m); S.remove(p.g); PICK.splice(i, 1) };
 export function stepPickups(dt) {
   for (let i = PICK.length - 1; i >= 0; i--) { const p = PICK[i]; p.t += dt; p.m.position.y = (p.kind === 'gun' ? 0.55 : 0.15) + Math.sin(p.t * 3) * 0.08; p.m.rotation.y += dt * 1.2;
     const pulse = 1 + Math.sin(p.t * 5) * 0.08, left = p.life - p.t; p.ring.scale.setScalar(pulse); p.g.visible = p.m.visible = left > 5 || Math.sin(p.t * 18) > -0.3;
-    const c = PCOL[p.kind]; FX.glow.add({ x: p.x, y: 0.2, z: p.z, life: 0.034, s0: p.kind === 'gun' ? 2 : 1.4, c: [(c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255], a0: p.kind === 'gun' ? 0.6 : 0.4, a1: p.kind === 'gun' ? 0.6 : 0.4 });
     const near = Math.hypot(P.x - p.x, P.z - p.z) < 1.5;
     if (near && !P.dead && (p.kind !== 'health' || P.hp < P.max) && (p.kind !== 'mag' || P.spare < P.maxSpare) && (p.kind !== 'frag' || P.frags < 5)) {
       if (p.kind === 'gun') giveGun(p.w); else if (p.kind === 'mag') { P.spare = Math.min(P.maxSpare, P.spare + 1); if (P.side) { P.side = false; P.reload = 0.01; P.spare++ } } else if (p.kind === 'health') P.hp = Math.min(P.max, P.hp + 30); else P.frags++;

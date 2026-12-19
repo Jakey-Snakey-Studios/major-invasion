@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.33.1 (Dec 19, 2026) Smoother
+Jacob: "The pickups flicker. Small stutters during game play."
+- **Pickup flicker.** Each pickup's glow was a new 34 ms particle spawned every frame, so two or three overlapped depending on frame timing (the brightness pulsed). In a busy fight the shared 200-particle pool also dropped them (the glow blinked out). Each pickup now owns one steady glow sprite. The blink in its last 5 seconds is unchanged.
+- **Shaders compiling mid-fight.** A log of every shader compiled during four missions found four that compiled on the fly: three shadow shaders (the warm-up never rendered the shadow pass) and the blood and ichor splats (their per-splat colour made a new variant on the first kill). The loading screen now renders one real frame with the moon's shadow over the whole block, and the splat layers have their colour buffer from the start. The same log now shows none, on desktop and touch settings.
+- **Falling street lights.** A lamp knocked down by a blast used to rebake the whole 256 x 256 light map (25 to 100 ms here, more on an iPad). It now rebakes only the patch its light reached, plus a margin for the blur (2.5 to 8 ms). Checked against a full bake: a handful of texels differ by 1 or 2 out of 255.
+
 ## 0.33.0 (Dec 19, 2026) Props
 Jacob: "Yes" to the props pass, the last of the four visual passes. Gameplay is unchanged apart from a few new solid props (listed below).
 - **New real props (Sketchfab, CC BY, credited in CREDITS.md).** A dumpster (TheMadraver), a chain-link fence (Kain Hunter), a red-brick rubble pile (3DWALKABOUT) and a concrete debris field with rebar (pranavy94). All are slimmed to colour textures only (512 px; 1024 for the fence wire, which vanished at 512).

@@ -84,6 +84,9 @@ class Decals {
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.im = new THREE.InstancedMesh(g, m, cap); this.im.count = 0; this.im.frustumCulled = false; this.im.renderOrder = 1; this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // 0.33.1: the per-decal colour buffer exists from the start, so its shader variant compiles on the loading screen (the first
+    // coloured splat compiled it mid-fight: a hitch)
+    { const w = new THREE.Color(1, 1, 1); for (let k = 0; k < cap; k++) this.im.setColorAt(k, w) }
     this.cap = cap; this.i = 0; this.y = y; S.add(this.im); this.o = new THREE.Object3D();
   }
   add(x, z, s, r = rnd(0, 6.28), sx = 1, color = null) {

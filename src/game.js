@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.33.0';
+export const VERSION = '0.33.1';
 export const CHANGES = [
+  ['0.33.1 Smoother', 'Fixed: pickups no longer flicker (their glow is steady now). Fixed: small stutters in fights. The last few shaders that compiled mid-fight (shadows and blood splats) now compile on the loading screen, and a street light knocked down by a blast only relights its own patch of street instead of the whole block.'],
   ['0.33.0 Props', 'The last graphics pass: props. Real dumpsters behind the shops, a chain-link fence around the crash lot, brick piles and spilled concrete slabs where things came down, and weeds through the dirt. The concrete barriers are weathered grey instead of glowing white, the pale lumps of rock are gone, and the hydrants no longer sit on a white square.'],
   ['0.32.0 The Block', 'The third graphics pass: the buildings and lots. Every shop roof has gravel, a metal-capped parapet, a rooftop air unit with fans and a duct, a pair of real condenser units, an access hatch, vent stacks and skylights. The plaster shops keep their own paint colour (they all came out orange). The checkpoint lot is poured in concrete slabs, the plaza has big concrete pavers and the parking bays have wheel stops.'],
   ['0.31.0 Streets', 'The second graphics pass: the ground. Worn road paint with a double yellow centre line, lane lines, stop lines and zebra crossings. Concrete sidewalk slabs, real curbs and gutters, and scattered puddles. The ground mist is much fainter. Every street light now hangs over the road with its glow under the lamp head.'],
@@ -458,7 +459,7 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   initFX(); lights();
   await Promise.all([buildLevel(), loadCast(), loadSfx(), loadHorde()]);
   console.log('unified materials', unifyWorld(S));
-  bakeLamps(); // 0.30.0: street light map, once every box is placed
+  bakeLamps(); bakeLamps([0, 0]); // 0.30.0: street light map, once every box is placed; 0.33.1: the second (local, same result) warms the path a falling lamp takes
   makePlayer(); W.P = P; W.EN = EN; P.x = 0; P.z = 4; P.c.root.position.set(0, 0, 4); P.c.root.rotation.y = Math.PI;
   try { portrait() } catch (e) { console.warn('portrait', e) }
   // warm the shaders on the loading screen so the first fight doesn't stutter
@@ -467,6 +468,12 @@ function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) ret
   explosion(0, -60, 0.1, { loud: false });
   const craft = [CRAFT.jet, CRAFT.ship].filter(Boolean); for (const c of craft) { if (!c.parent) { c.userData.warm = 1; c.position.set(0, -40, -60); S.add(c) } } // 0.27.1: the strike jet and the drop ship compile here too
   R.compile(S, cam);
+  // 0.33.1: compile() skips the shadow pass, so the shadow shaders of the zombies and props compiled mid-fight the first time they
+  // cast a shadow (a hitch). Render one real frame from high above with the moon's shadow stretched over the whole block and the warm pools
+  { const m = W.moon, sc = m.shadow.camera, keep = [sc.left, sc.right, sc.top, sc.bottom, sc.far], cp = cam.position.clone(), cq = cam.quaternion.clone(), cf = cam.far;
+    Object.assign(sc, { left: -90, right: 90, top: 90, bottom: -90, far: 400 }); sc.updateProjectionMatrix(); m.position.set(-14, 120, -20); m.target.position.set(0, -40, -30); m.target.updateMatrixWorld(); m.updateMatrixWorld();
+    cam.position.set(0, 200, -30); cam.lookAt(0, 0, -30); cam.far = 600; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); draw();
+    [sc.left, sc.right, sc.top, sc.bottom, sc.far] = keep; sc.updateProjectionMatrix(); cam.position.copy(cp); cam.quaternion.copy(cq); cam.far = cf; cam.updateProjectionMatrix() }
   // upload every texture now (a new enemy type showing up mid-fight used to upload its maps on that frame: a hitch)
   { const seen = new Set(); S.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { R.initTexture(v) } catch (e) {} } } }) }
   unwarm(); clearFX(); clearPickups(); for (const c of craft) if (c.userData.warm) { S.remove(c); delete c.userData.warm }
