@@ -1,5 +1,9 @@
 # Major Invasion Changelog
 
+## 0.33.3 (Dec 19, 2026) Turn Card Fix
+Jacob: "Stuck on the turn phone screen and breaking that screen" (Home Screen icon; the card looks wrong).
+- **Turn card on the Home Screen.** The Home Screen fit stretches every full-screen layer to the real screen height, including the turn card. iOS can report the old size in the middle of a turn, which left the card at the wrong height (cut off, with the game showing under it). The card is now left out of that stretch and runs 160 px past the bottom of the screen, so it covers everything whatever size is read. Its text stays centred in the visible part.
+
 ## 0.33.2 (Dec 19, 2026) Quiet Exit
 Jacob: "I closed the game and the sounds keep playing from the game on my iPhone. It's a burning sound. Also the gun sounds were not working properly."
 - **Sound after leaving.** The game only went quiet when it could pause, so on the title or end screen, in Horde Test, or when it was already paused, switching apps left the sound running. That included the looping fire of the burning cars. The game now shuts all sound off whenever the page is hidden or closed, whatever screen it is on, and turns it back on when you come back. Tapping a pause-menu button no longer wakes the sound up while paused. Ending the benchmark or Horde Test now stops the street sounds too.

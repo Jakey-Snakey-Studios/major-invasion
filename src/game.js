@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.33.2';
+export const VERSION = '0.33.3';
 export const CHANGES = [
+  ['0.33.3 Turn Card Fix', 'Fixed: on an iPhone Home Screen icon, the Turn Your Phone Sideways card could come up the wrong height after turning the phone (cut off, with the game showing under it). It now always covers the whole screen.'],
   ['0.33.2 Quiet Exit', 'Fixed: the game now goes silent when you leave it or switch apps on iPhone and iPad (the burning-car sound kept playing). It also stays silent while the game is paused. Fixed: the minigun sound. Every round now cracks (it was capped at a few sounds a second), and the other guns no longer lose shots in a long fight.'],
   ['0.33.1 Smoother', 'Fixed: pickups no longer flicker (their glow is steady now). Fixed: small stutters in fights. The last few shaders that compiled mid-fight (shadows and blood splats) now compile on the loading screen, and a street light knocked down by a blast only relights its own patch of street instead of the whole block.'],
   ['0.33.0 Props', 'The last graphics pass: props. Real dumpsters behind the shops, a chain-link fence around the crash lot, brick piles and spilled concrete slabs where things came down, and weeds through the dirt. The concrete barriers are weathered grey instead of glowing white, the pale lumps of rock are gone, and the hydrants no longer sit on a white square.'],

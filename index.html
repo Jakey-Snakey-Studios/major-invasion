@@ -46,7 +46,7 @@
 <title>Major Invasion</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.33.2","./src/audio.js":"./src/audio.js?v=0.33.2","./src/cast.js":"./src/cast.js?v=0.33.2","./src/core.js":"./src/core.js?v=0.33.2","./src/fx.js":"./src/fx.js?v=0.33.2","./src/game.js":"./src/game.js?v=0.33.2","./src/horde.js":"./src/horde.js?v=0.33.2","./src/lineup.js":"./src/lineup.js?v=0.33.2","./src/missions.js":"./src/missions.js?v=0.33.2","./src/world.js":"./src/world.js?v=0.33.2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.33.3","./src/audio.js":"./src/audio.js?v=0.33.3","./src/cast.js":"./src/cast.js?v=0.33.3","./src/core.js":"./src/core.js?v=0.33.3","./src/fx.js":"./src/fx.js?v=0.33.3","./src/game.js":"./src/game.js?v=0.33.3","./src/horde.js":"./src/horde.js?v=0.33.3","./src/lineup.js":"./src/lineup.js?v=0.33.3","./src/missions.js":"./src/missions.js?v=0.33.3","./src/world.js":"./src/world.js?v=0.33.3"}}</script>
 <style>
 /* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
    Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
@@ -173,14 +173,16 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
   <div class="sub"><button class="btn g" id="pMotion">Motion: Full</button><button class="btn g" id="pSfx">Sound: 100%</button><button class="btn g" id="pMus">Music: On</button><button class="btn" id="pBack">Back</button></div>
   <div class="hint">Esc Or P To Resume</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
-<script type="module" src="src/game.js?v=0.33.2"></script>
+<script type="module" src="src/game.js?v=0.33.3"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
      2) Turn card: shows the instant the phone is the wrong way round, stays up until the screen has finished
         resizing (Safari's toolbars settle a moment after the turn), then fades. The game resizes under the card,
         so the flicker from the bottom of the screen and the jumpy hand-off to the first menu are hidden.
-     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens. -->
+     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens.
+     (Dec 19) the turn card runs 160 px past the bottom and is left out of the Home Screen fit: a size read mid-turn
+     left it the old height on an iPhone Home Screen icon (cut off, the game showing under it). -->
 <script>
 (function () {
   var C = window.JSS_CFG || {}, SC = /showcase/.test(location.hash), onSite = /github\.io$|^localhost$|^127\./.test(location.hostname);
@@ -189,7 +191,7 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
   st.textContent =
     '#jssBack{position:fixed;z-index:2147483001;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 13px 0 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}' +
     '#jssBack:active{background:rgba(63,208,255,.25)}' +
-    '#jssRot{position:fixed;inset:0;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
+    '#jssRot{position:fixed;top:0;left:0;right:0;bottom:-160px;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px 24px 184px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
     '#jssRot.on{display:grid}#jssRot.fade{opacity:0;pointer-events:none}' +
     '#jssRot .ph{width:70px;height:116px;border:4px solid #fff;border-radius:14px;margin:0 auto 26px;position:relative;box-shadow:0 0 24px ' + col + ';animation:jssTurnL 1.8s ease-in-out infinite}' +
     '#jssRot.p .ph{animation-name:jssTurnP}' +
