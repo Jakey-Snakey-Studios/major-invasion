@@ -71,6 +71,27 @@ export function flowDir(x, z) {
 export const blocked = (x, z) => BLOCK[cell(x, z)] === 1;
 
 // ---------- helpers ----------
+// 0.34.0: split the car pack into cars. Each body node takes the four wheels nearest it, and the group is moved into the body's
+// long axis along x (found from its wheels), keeping the pack's real size and upright turn. The sports car is left out (it reads as a toy on this street).
+// The pack's bright showroom paint is pulled toward grey and darkened a touch so the cars sit in the night street.
+const CARNAMES = ['Sedan_Body', 'Hatchback_Body', 'Compact_Body', 'SUV_Body', 'Wagon_Body', 'Pickup_Body', 'minivan_body', 'Offroad_Body', 'Coupe_Body'];
+let carGrade = null;
+function splitCars(g) {
+  const sc = g.scene; sc.updateMatrixWorld(true); const bodies = [], wheels = [], cv = o => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  sc.traverse(o => { if (CARNAMES.includes(o.name)) bodies.push(o); else if (/^Wheel_[A-H]\d*(_1)?$/.test(o.name)) wheels.push(o) });
+  const bc = bodies.map(cv), own = bodies.map(() => []);
+  for (const w of wheels) { const c = cv(w); let bi = -1, bd = 3.6; bc.forEach((b, i) => { const d = Math.hypot(b.x - c.x, b.z - c.z); if (d < bd) { bd = d; bi = i } }); if (bi >= 0) own[bi].push(w) }
+  return bodies.map((b, i) => { const p = bc[i], wc = own[i].map(cv);
+    // the car's long axis from its wheels (principal axis of the four wheel centres); turn it onto x and centre it
+    let sxx = 0, szz = 0, sxz = 0; const mx = wc.reduce((a, c) => a + c.x, 0) / (wc.length || 1), mz = wc.reduce((a, c) => a + c.z, 0) / (wc.length || 1);
+    for (const c of wc) { sxx += (c.x - mx) ** 2; szz += (c.z - mz) ** 2; sxz += (c.x - mx) * (c.z - mz) }
+    const yaw = 0.5 * Math.atan2(2 * sxz, sxx - szz), inv = new THREE.Matrix4().makeRotationY(yaw).multiply(new THREE.Matrix4().makeTranslation(-p.x, 0, -p.z)), grp = new THREE.Group();
+    for (const n of [b, ...own[i]]) { const k = n.clone(true); new THREE.Matrix4().multiplyMatrices(inv, n.matrixWorld).decompose(k.position, k.quaternion, k.scale); grp.add(k) }
+    grp.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); if (/_Body_0$/i.test(m.name)) {
+      m.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,0.38)*0.62;}') };
+      m.material.customProgramCacheKey = () => 'cargrade' } });
+    return { scene: grp } });
+}
 function prep(o, cast = true) { o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = true } }); return o }
 function place(g, x, y, z, ry = 0, s = 1, parent = STATIC) { const o = prep(g.scene.clone(true), false); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o }
 function piece(g, name, x, y, z, ry, parent) { const src = g.scene.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(src.rotation.x, src.rotation.y + ry, src.rotation.z); prep(o, false); parent.add(o); return o }
@@ -324,7 +345,9 @@ export async function buildLevel() {
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
     // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)
     ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate', 'dumpster', 'chainlink_fence', 'brick_pile', 'debris_pack'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
-    ...['sedan', 'hatch', 'suv', 'wagon', 'pickup'].flatMap(n => [load('assets/kit/car_' + n + '.glb').then(g => K['car_' + n] = g), load('assets/kit/car_' + n + '_far.glb').then(g => K['far_' + n] = g)])]);
+    // 0.34.0 (Jacob: "some cars look not great"): the Meshy cars are gone; "Generic passenger car pack" by comrade1280
+    // (Sketchfab, CC BY 4.0): nine real low-poly cars in one file, split into cars below
+    load('assets/kit/carpack.glb').then(g => K.carpack = g)]);
   K.lamp = K.streetlight;
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
@@ -365,7 +388,8 @@ export async function buildLevel() {
   W.fronts = []; W.roofs = [];
   if (K.apt && K.fac) { const lit = [new THREE.MeshBasicMaterial({ color: 0xd99a58 }), new THREE.MeshBasicMaterial({ color: 0x7fa8d8 })]; const fillM = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 1 }), roofM = PBR('Gravel043', [1, 1], { col: 0x7a766f, rough: 0.95 }); grime(roofM, { key: 'froof', ws: true, wsk: 2.4, dirt: 0.5 });
     const APT = { shops: ['door_window_small_01', 'door_centered_large_01', 'door_window_small_05', 'door_offset_small_03'], win: ['window_centered_double_01', 'window_centered_small_01', 'window_centered_double_02'] };
-    const FAC = { shops: ['door_recessed_large_01', 'door_window_small_01'], win: ['window_tall_large_02', 'window_centered_medium_01'] };
+    // 0.34.0 (Jacob: "Saw a building texture that was broken"): the tall glass bay left black wedges cut into the brick beside it
+    const FAC = { shops: ['door_recessed_large_01', 'door_window_small_01'], win: ['window_centered_medium_01'] };
     const face = (kit, K2, gp, x0, z0, ux, uz, ry, nx, nz, bays, floors, k0) => { for (let b = 0; b < bays; b++) { const x = x0 + ux * 3 * (b + 1), z = z0 + uz * 3 * (b + 1), shop = K2.shops[(b + k0) % K2.shops.length];
       // every third ground-floor bay is a storefront that can be blown open (its own small merged group)
       const breakable = (b + k0) % 3 === 1, g0 = breakable ? new THREE.Group() : gp; if (breakable) { S.add(g0); W.fronts.push(g0) }
@@ -406,18 +430,13 @@ export async function buildLevel() {
   // the rooms behind storefronts (shown when one is blown open): one instanced draw
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
-  const CARS = ['sedan', 'hatch', 'suv', 'wagon', 'pickup'], PAINT = [0x6e1a17, 0x1d2a3e, 0x8c8f93, 0x1a1b1d, 0xb8b4aa, 0x2f3b2c, 0x7a5a24, 0x40464e];
-  const carKits = CARS.map(n => K['car_' + n]), farKits = CARS.map(n => K['far_' + n]); let paintN = 0;
-  // white Meshy bodies take a paint colour: bright, low-saturation texels are tinted (glass, lights, tyres keep theirs)
-  const paint = (o, hex) => { const pc = new THREE.Color(hex); o.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); m.material.normalMap = null;
-    m.material.onBeforeCompile = sh => { sh.uniforms.paintC = { value: pc }; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 paintC;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float k=smoothstep(0.32,0.6,mx)*(1.0-smoothstep(0.06,0.16,mx-mn));diffuseColor.rgb=mix(c,paintC*(0.55+mx*0.6)*diffuse,k);}') };
-    m.material.customProgramCacheKey = () => 'paint' }) };
-  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); paint(o, PAINT[paintN++ % PAINT.length]); let b = new THREE.Box3().setFromObject(o);
+  const carKits = splitCars(K.carpack), farKits = carKits; let paintN = 0;
+  const carAt = (g, x, z, ry, live, burnt = false) => { const o = prep(g.scene.clone(true), true); paintN++; let b = new THREE.Box3().setFromObject(o);
     if (b.max.z - b.min.z > b.max.x - b.min.x) { o.rotation.y = Math.PI / 2; o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o) }
-    o.scale.setScalar(4.6 / (b.max.x - b.min.x)); o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-    const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.2); W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
+    o.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(o); // real size (the pack is in metres) o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    const w = new THREE.Group(); w.add(o); w.position.set(x, 0, z); w.rotation.y = ry; (live ? S : STATIC).add(w); if (burnt) { burn(o, 0.07); o.traverse(m => { if (m.isMesh && /Glass|Optics/.test(m.name)) { m.material.transparent = false; m.material.opacity = 1; m.material.color.setRGB(0.02, 0.02, 0.02); m.material.metalness = 0; m.material.map = null } }); /* 0.34.0: sooted glass (the pack glass glowed lime under the fire) */ W.fires.push({ x, z, y: 1.4, t: rnd(0, 9), acc: 0, s: 1.1 }) }
     const c = { o: w, x, z, hp: 260, max: 260, dead: burnt, car: true };
-    c.box = addBox(x, z, 2.25, 1.0, ry, 1.45, live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
+    c.box = addBox(x, z, (b.max.x - b.min.x) / 2 - 0.05, (b.max.z - b.min.z) / 2 - 0.05, ry, Math.min(1.6, b.max.y - b.min.y), live ? c : null); if (live) { bake(w, 99); W.cars.push(c); W.props.push(c) } return c };
   [[-3.5, -14, 1.5], [3, 15, 1.6], [-15, 2.5, 0.1], [17, -3, 0.05], [-26, 4, 0.12], [28, -4.2, 3.1], [4, -27, 1.62], [-3.6, 25, 1.5]].forEach(([x, z, ry], i) => carAt(carKits[i % carKits.length], x, z, ry, true));
   const bayM = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
   const stopM = PBR('Concrete046', [0.5, 0.1], { col: 0x9a948a, rough: 0.85 });

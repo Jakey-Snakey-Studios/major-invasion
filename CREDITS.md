@@ -6,6 +6,7 @@
 - Animations: Universal Animation Library by Quaternius, CC0. Pistol: Ultimate Gun Pack by Quaternius, CC0.
 - Cars: low-poly models by Daniel Zhabotinsky, CC BY 4.0 (via Crumple Zone).
 - Props (0.33.0), all CC BY 4.0 on Sketchfab: "Dumpster" by TheMadraver; "Chain Link Fence Low Poly Version" by Kain Hunter (Polygons_Oh_My); "Red Brick Pile Rubble Debris" by 3DWALKABOUT; "Debris Pack Concrete and Props" by pranavy94. Textures reduced for the web.
+- Cars (0.34.0): "Generic passenger car pack" by comrade1280 (Sketchfab, CC BY 4.0): https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5. Slimmed to 512 px colour textures; the paint is toned down in the game. Replaces the Meshy street cars.
 - Street textures and decals: ambientCG, CC0. Night sky lighting: pmndrs/assets, CC0. Muzzle flash, crosshair and bullet icons: Kenney, CC0.
 - Fonts: Big Shoulders Stencil Display and IBM Plex Sans Condensed, SIL Open Font License 1.1.
 - three.js, MIT licence (lib/THREE-LICENSE.txt).

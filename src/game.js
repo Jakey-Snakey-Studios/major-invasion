@@ -4,14 +4,19 @@ import { THREE, $, S, R, cam, TOUCH, PHONE, SHOWCASE, rnd, clamp, angDiff, CLOCK
 import { AUDIO, loadSfx, snd, music, unlock, pauseAudio, sleepAudio, setSfxVol, setMusicOn, ambience, stepAmbience } from './audio.js';
 import { initFX, stepFX, beginFX, clearFX, FX, explosion, ring, flash } from './fx.js';
 import { W, buildLevel, lights, bakeLamps, stepWorld, aimTorch, flow, blastProps, stepProps, collide, blocked, resetBarrels } from './world.js';
-import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, cancelNade, previewNade, nadeTarget } from './actors.js';
+import { loadCast, heavyHud, giveGun, dropGun, holdIK, groundBody, makePlayer, resetPlayer, P, stepPlayer, EN, spawn, alive, stepEnemies, damage, clearEnemies, hurtPlayer, setHooks, warmPools, unwarm, stepPickups, clearPickups, PK, CRAFT, IN_AIMDIST, muzzlePos, aimTwist, NADE, pullPin, throwNade, fragNow, cancelNade, previewNade, nadeTarget } from './actors.js';
 import { TPL, rig, play as playClip, unifyWorld } from './cast.js';
 import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.33.3';
+export const VERSION = '0.34.0';
 export const CHANGES = [
+  ['0.34.0 Cleaner Fights', 'Fewer pickups: no more ammo drops (the rifle never runs out now), and health and frags are rarer, with at most two on the street at once. Heavy weapons drop a bit more often.',
+    'Strike and Supply are gone.', 'Frags aim themselves at the biggest bunch of zombies in range and go off the moment they hit something. Tap Frag to throw.',
+    'Arrows on the edge of the screen point to supply crates, the hold circle, heavy weapons on the ground and zombies coming from off screen.',
+    'Horde Night: 10 seconds to get ready instead of 45.', 'Fixed: some zombies slid along without walking.',
+    'New street cars (real models, in place of the blobby ones), and a broken factory wall on the east side is fixed.'],
   ['0.33.3 Turn Card Fix', 'Fixed: on an iPhone Home Screen icon, the Turn Your Phone Sideways card could come up the wrong height after turning the phone (cut off, with the game showing under it). It now always covers the whole screen.'],
   ['0.33.2 Quiet Exit', 'Fixed: the game now goes silent when you leave it or switch apps on iPhone and iPad (the burning-car sound kept playing). It also stays silent while the game is paused. Fixed: the minigun sound. Every round now cracks (it was capped at a few sounds a second), and the other guns no longer lose shots in a long fight.'],
   ['0.33.1 Smoother', 'Fixed: pickups no longer flicker (their glow is steady now). Fixed: small stutters in fights. The last few shaders that compiled mid-fight (shadows and blood splats) now compile on the loading screen, and a street light knocked down by a blast only relights its own patch of street instead of the whole block.'],
@@ -145,7 +150,7 @@ function stepDirector(dt) {
     if (G.podT <= 0 && G.queue.length && alive() < CAP) { const [x, z] = spawnPoint(); const n = Math.min(G.queue.length, CAP - alive(), 3 + ((Math.random() * 3) | 0));
       for (let i = 0; i < n; i++) { const t = G.queue.shift(); spawn(t, x + rnd(-2, 2), z + rnd(-2, 2)) } G.podT = rnd(1.6, 3.4) * (G.phase === 'extract' ? 0.7 : 1) }
     if (G.endless && G.queue.length < 8) refill();
-    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < G.m.waves - 1 ? 'Patch Up · Resupply Ready' : G.m.boss ? 'Something Big Is Coming' : 'Last One Down'); hud() }
+    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < G.m.waves - 1 ? 'Patch Up' : G.m.boss ? 'Something Big Is Coming' : 'Last One Down'); hud() }
   }
   if (G.phase === 'relax') { G.relax -= dt; if (!P.dead) P.hp = Math.min(P.max, P.hp + dt * 3.5);  // field dressing: up to about +38 over the breather
     if (G.relax <= 0) { if (G.wave < G.m.waves - 1) startWave(G.wave + 1); else if (G.m.boss) startBoss(); else missionEnd(true) } }
@@ -285,14 +290,13 @@ function endScreen(k, t, sc) {
 const KEY = {};
 addEventListener('keydown', e => { KEY[e.code] = true; unlock(); if (G.state !== 'play') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return G.paused ? (document.getElementById('pause').classList.contains('set') ? setPanel(false) : resume()) : pause() } if (G.paused) return;
-  if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if ((e.code === 'KeyG' || e.code === 'KeyQ') && !e.repeat) pullPin();
-  if (e.code === 'Digit1') callStrat('air'); if (e.code === 'Digit2') callStrat('sup') });
-addEventListener('keyup', e => { KEY[e.code] = false; if ((e.code === 'KeyG' || e.code === 'KeyQ') && NADE.hold && G.state === 'play') throwNade(...nadeAim()) });
+  if (e.code === 'Space') { IN.dash = true; e.preventDefault() } if (e.code === 'KeyR') IN.reload = true; if ((e.code === 'KeyG' || e.code === 'KeyQ') && !e.repeat) fragNow() });
+addEventListener('keyup', e => { KEY[e.code] = false });
 let mouse = { x: 0, y: 0, down: false, on: false };
 const cv = $('c');
 cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true });
-cv.addEventListener('mousedown', e => { unlock(); if (e.button === 0) mouse.down = true; if (e.button === 2 && G.state === 'play' && !G.paused) pullPin() });
-addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2 && NADE.hold && G.state === 'play') throwNade(...nadeAim()) });
+cv.addEventListener('mousedown', e => { unlock(); if (e.button === 0) mouse.down = true; if (e.button === 2 && G.state === 'play' && !G.paused) { if (mouse.on && IN.px !== undefined) { mouseAim(); const dx = IN.px - P.x, dz = IN.pz - P.z, l = Math.hypot(dx, dz) || 1, d = clamp(l, 3, 16); fragNow(P.x + dx / l * d, P.z + dz / l * d) } else fragNow() } });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1), hit = new THREE.Vector3();
 function mouseAim() {
@@ -323,10 +327,11 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest && e.
 btn('bDash', () => IN.dash = true);
 // Frag on touch: press to pull the pin, drag out from the button to aim (direction and distance), let go to throw; a tap throws at the auto-aim target
 const FD = { on: false, id: 0, x0: 0, y0: 0, dx: 0, dy: 0, drag: false };
-$('bFrag').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); if (G.state !== 'play' || G.paused || !pullPin()) return; Object.assign(FD, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, drag: false }); $('bFrag').classList.add('aim'); $('bFrag').lastChild.textContent = 'Drag' });
+// 0.34.0: a tap throws at the auto target (the biggest bunch of zombies in range); no drag aiming
+$('bFrag').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); if (G.state !== 'play' || G.paused) return; fragNow() });
 addEventListener('pointermove', e => { if (!FD.on || e.pointerId !== FD.id) return; FD.dx = e.clientX - FD.x0; FD.dy = e.clientY - FD.y0; FD.drag = Math.hypot(FD.dx, FD.dy) > 14 });
 const fragUp = e => { if (!FD.on || e.pointerId !== FD.id) return; if (NADE.hold && G.state === 'play') throwNade(...nadeAim()); FD.on = false; FD.drag = false; $('bFrag').classList.remove('aim'); $('bFrag').lastChild.textContent = 'Frag' };
-addEventListener('pointerup', fragUp); addEventListener('pointercancel', fragUp); btn('bRel', () => IN.reload = true); btn('sAir', () => callStrat('air')); btn('sSup', () => callStrat('sup'));
+addEventListener('pointerup', fragUp); addEventListener('pointercancel', fragUp); btn('bRel', () => IN.reload = true);
 // screen-space stick -> world direction (the camera looks north, screen up is -z)
 const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
 function readInput() {
@@ -352,8 +357,6 @@ function botInput() {
   if (tgt) { _p.set(tgt.x, 1, tgt.z).project(cam); const on = Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.95; IN.ax = tgt.x - P.x; IN.az = tgt.z - P.z; IN_AIMDIST.v = td; IN.fire = on } else IN.fire = false;
   if (threat >= 4 && P.frags > 0 && Math.random() < 0.02) IN.frag = true;
   if (threat >= 3 && P.dashN > 0 && Math.random() < 0.03) IN.dash = true;
-  if (tgt && td > 8 && td < 16 && G.strat.air <= 0 && alive() >= 6) callStrat('air');
-  if (P.spare < 2 && G.strat.sup <= 0) callStrat('sup');
 }
 import { PICK } from './actors.js';
 const PICKUPS_NEAR = () => { let b = null, bd = 12; for (const p of PICK) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; b = p } } return b };
@@ -363,23 +366,36 @@ let hudN = 0;
 function hud() {
   $('hpI').style.width = (P.hp / P.max * 100) + '%'; $('hpw').classList.toggle('low', P.hp < 35);
   const hv = heavyHud(); if (hv) { $('aN').textContent = hv[0]; $('aL').textContent = hv[1] } else { $('aN').textContent = P.side ? '∞' : P.reload > 0 ? '—' : P.mag; $('aL').textContent = P.side ? 'Sidearm' : P.reload > 0 ? 'Reloading' : 'Rifle'; }
-  $('mags').innerHTML = Array.from({ length: P.maxSpare }, (_, i) => `<i class="${i < P.spare ? '' : 'x'}"></i>`).join('');
   $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
   const ms = G.ms || {}, m = G.m || MBY.last, left = s => mmss(s);
   const obj = m.type === 'horde' ? (G.phase === 'prep' ? 'Horde In ' + Math.ceil(G.prep) + ' · Get Ready' : 'Horde · ' + (G.hq + hAlive()) + ' Left') : m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves;
   $('obj').textContent = obj; $('kN').textContent = P.kills;
-  for (const [id, k, T] of [['sAir', 'air', 32], ['sSup', 'sup', 45]]) { const b = $(id); b.classList.toggle('rdy', G.strat[k] <= 0); b.querySelector('u').style.height = (G.strat[k] / T * 100) + '%'; b.dataset.cd = Math.ceil(G.strat[k]) + 's' }
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
 }
-// off-screen arrows for ranged threats, the boss and the landing zone
-const ARW = []; for (let i = 0; i < 8; i++) { const a = document.createElement('i'); a.className = 'arrow'; $('arrows').appendChild(a); ARW.push(a) }
-const _p = new THREE.Vector3();
+// off-screen arrows (0.34.0, Jacob: "need arrows on the screen to show where they are and enemies off screen"): amber for
+// supply crates, the hold circle and heavy weapons on the ground, cyan for the landing zone, green for the Marauder, ranged
+// aliens and where the horde comes from, and red for zombies off screen: one arrow per direction (16 slices round the
+// screen) for the nearest zombie that way within 34 m, smaller and fainter the further off it is
+const ARW = []; for (let i = 0; i < 26; i++) { const a = document.createElement('i'); a.className = 'arrow'; $('arrows').appendChild(a); ARW.push(a) }
+const _p = new THREE.Vector3(), SLICE = new Array(16);
 function arrows() {
-  let n = 0; const list = EN.filter(e => e.alive && (e.type === 'trooper' || e.type === 'boss' || e.type === 'drone')); if (G.lz) list.push({ x: G.lz.x, z: G.lz.z, lz: true }); if (G.phase === 'prep' && G.hm) list.push({ x: G.hm[0], z: G.hm[1], boss: true, type: 'boss' });
-  for (const e of list) { if (n >= ARW.length) break; _p.set(e.x, 1, e.z).project(cam); if (Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.92 && _p.z < 1) continue;
-    const a = ARW[n++], ang = Math.atan2(_p.y, _p.x), x = clamp(_p.x, -0.92, 0.92), y = clamp(_p.y, -0.88, 0.88);
-    a.style.display = 'block'; a.className = 'arrow' + (e.lz ? ' lz' : e.type === 'boss' ? ' boss' : ''); a.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${-ang + Math.PI / 2}rad)` }
+  let n = 0; const list = [];
+  for (const c of CRATES) list.push({ x: c.x, z: c.z, k: 'obj' });
+  if (G.state === 'play' && G.m && G.m.type === 'hold' && G.m.zone) list.push({ x: G.m.zone.x, z: G.m.zone.z, k: 'obj' });
+  if (G.lz) list.push({ x: G.lz.x, z: G.lz.z, k: 'lz' });
+  if (G.phase === 'prep' && G.hm) list.push({ x: G.hm[0], z: G.hm[1], k: 'boss' });
+  for (const p of PICK) if (p.kind === 'gun') list.push({ x: p.x, z: p.z, k: 'obj' });
+  for (const e of EN) if (e.alive && (e.type === 'trooper' || e.type === 'boss' || e.type === 'drone')) list.push({ x: e.x, z: e.z, k: 'boss' });
+  const show = (x0, z0, k, sc) => { if (n >= ARW.length) return; _p.set(x0, 1, z0).project(cam); if (Math.abs(_p.x) < 0.95 && Math.abs(_p.y) < 0.92 && _p.z < 1) return;
+    const a = ARW[n++], ang = Math.atan2(_p.y, _p.x), ex = 1 - 34 / innerWidth, ey = 1 - 70 / innerHeight, kk = Math.min(ex / Math.abs(_p.x || 1e-6), ey / Math.abs(_p.y || 1e-6), 1), x = _p.x * kk, y = _p.y * kk; // along the line to it, to an inset edge
+    a.style.display = 'block'; a.className = 'arrow ' + k; a.style.opacity = k === 'zed' ? (0.35 + sc * 0.6).toFixed(2) : '';
+    a.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${-ang + Math.PI / 2}rad) scale(${k === 'zed' ? (0.55 + sc * 0.35).toFixed(2) : 1})` };
+  for (const o of list) show(o.x, o.z, o.k, 1);
+  if (G.state === 'play') { SLICE.fill(null);
+    for (const e of EN) { if (!e.alive || e.type === 'boss' || e.type === 'trooper' || e.type === 'drone') continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 34 || d < 7) continue;
+      const k = ((Math.round(Math.atan2(dx, dz) / (Math.PI / 8)) % 16) + 16) % 16; if (!SLICE[k] || SLICE[k].d > d) SLICE[k] = { e, d } }
+    for (const sl of SLICE) if (sl) show(sl.e.x, sl.e.z, 'zed', clamp(1 - (sl.d - 7) / 27, 0, 1)) }
   for (; n < ARW.length; n++) ARW[n].style.display = 'none';
 }
 // dossier portrait: rendered from the hero model once, like Dead Man's Hand's wanted posters

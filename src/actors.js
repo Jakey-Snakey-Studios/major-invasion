@@ -165,7 +165,7 @@ export function giveGun(w) { if (P.wpn === w) P.wAmmo = Math.min(WPN[w].ammo * 2
 export const heavyHud = () => P.wpn && P.wpn !== 'rifle' ? [P.wAmmo, WPN[P.wpn].name] : null;
 const GUNDROP = { n: 14 };
 // ---------- the player ----------
-export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: 4, maxSpare: 6, frags: 3, side: false,
+export const P = { x: 0, z: 2, vx: 0, vz: 0, face: Math.PI, ax: 0, az: -1, hp: 100, max: 100, mag: 30, spare: Infinity, maxSpare: 6, frags: 3, side: false,
   reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 0, dead: false, hurtT: 0, c: null, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0 };
 export function makePlayer() { P.c = rig(TPL.hero); S.add(P.c.root); holdSetup(P.c); play(P.c, 'R Idle Aiming'); P.c.spine = [/(^|rig)Spine0?2$/, /(^|rig)Spine0?1$/, /(^|rig)Spine$/].map(re => bone(P.c, re)).filter(Boolean); return P }
 // twin-stick body: the legs run the eight-way rifle clips, then the chest turns so the barrel itself points at the aim
@@ -179,7 +179,7 @@ function twist() { const c = P.c; if (!c || !c.spine || !c.spine.length || P.dea
   // reload: tip the rifle down and in while the mag is swapped
   c.gun.quaternion.copy(c.gunQ) }
 const _Y = new THREE.Vector3(0, 1, 0);
-export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: 4, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0, wpn: 'rifle', wAmmo: 0 }); setWeapon('rifle'); GUNDROP.n = 14;
+export function resetPlayer(x = 0, z = 2) { Object.assign(P, { x, z, vx: 0, vz: 0, hp: 100, mag: 30, spare: Infinity, frags: 3, reload: 0, fireCd: 0, bloom: 0, dash: 0, dashN: 2, dashCd: 0, inv: 1.2, dead: false, side: false, kills: 0, shots: 0, hits: 0, taken: 0, lives: 2, roll: 0, wpn: 'rifle', wAmmo: 0 }); setWeapon('rifle'); GUNDROP.n = 14;
   P.c.root.visible = true; P.c.root.rotation.set(0, 0, 0); P.c.root.position.y = 0; P.c.m.position.y = P.c.t.y; play(P.c, 'R Idle Aiming', { fade: 0 }) }
 const ACC = 48, DEC = 38, SPEED = 5.4, DASH_V = 15;
 export function stepPlayer(dt, IN) {
@@ -203,7 +203,7 @@ export function stepPlayer(dt, IN) {
   if (P.wpn === 'rifle' && (IN.reload || (P.mag === 0 && !P.side)) && P.reload <= 0 && P.mag < 30) { IN.reload = false; if (P.spare > 0) { P.reload = 1.4; P.mag = 0; snd('reload', { vol: 0.7 }) } else if (!P.side) { P.side = true } }
   IN.reload = false;
   if (IN.fire && !NADE.hold && P.fireCd <= 0 && P.reload <= 0 && P.dash <= 0) fire();
-  if (IN.frag) { IN.frag = false; if (pullPin()) { const [tx, tz] = nadeTarget(Math.max(6, IN_AIMDIST.v)); throwNade(tx, tz) } } // quick throw (tap, bot)
+  if (IN.frag) { IN.frag = false; fragNow() } // quick throw (bot): auto target (0.34.0)
   animPlayer(dt, ml);
 }
 // eight-way rifle locomotion (Pro Rifle Pack): the body faces the aim, the clip follows the move direction relative to it
@@ -297,7 +297,7 @@ const NADES = [], FUSE = 2.4, NG = 22, NR = 5;
 export const IN_AIMDIST = { v: 11 };
 export const NADE = { hold: false, t: 0, tx: 0, tz: 0 };  // the grenade in your hand while you aim it
 // launch velocity: first ground contact short of the mark, so the bounce and roll carry it on to about where you aimed
-function launch(x, z, tx, tz) { const dx = (tx - x) * 0.82, dz = (tz - z) * 0.82,d = Math.hypot(dx, dz), T = 0.42 + d * 0.033, y0 = 1.5; return [dx / T, (0.5 * NG * T * T - y0) / T, dz / T, y0] }
+function launch(x, z, tx, tz) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz), T = 0.3 + d * 0.028, y0 = 1.5; return [dx / T, (0.5 * NG * T * T - y0) / T, dz / T, y0] }
 // one physics step shared by the live grenade and the preview: gravity, bounces off the ground and low cover, rolling friction
 const _np = { x: 0, z: 0 };
 function nadeStep(n, dt) {
@@ -308,6 +308,22 @@ function nadeStep(n, dt) {
   return hit;
 }
 export function nadeTarget(dist) { const d = clamp(dist, 3, 16); return [P.x + P.ax * d, P.z + P.az * d] }
+// 0.34.0 (Jacob: "Frag grenade doesn't aim right make it auto aim and detonate on impact"): the frag picks its own target,
+// the zombie (3 to 16 m away) with the most others inside the blast radius, favouring the way you face; no zombie in range
+// throws it 10 m ahead. It flies straight there and bursts on the first thing it touches: the ground, a wall or a zombie.
+export function autoNadeTarget() {
+  let best = null, bs = -1; const fa = Math.atan2(P.ax, P.az);
+  for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d < 3 || d > 16) continue;
+    let n = 0; for (const o of EN) if (o.alive && Math.hypot(o.x - e.x, o.z - e.z) < NR * 0.8) n++;
+    const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - fa), Math.cos(Math.atan2(dx, dz) - fa)));
+    const sc = n * (1.4 - da / Math.PI) - d * 0.02; if (sc > bs) { bs = sc; best = e } }
+  if (!best) return nadeTarget(10);
+  const T = 0.3 + Math.hypot(best.x - P.x, best.z - P.z) * 0.028; return [best.x + (best.vx || 0) * T, best.z + (best.vz || 0) * T];
+}
+// throw a frag now, at (tx, tz), or at the auto target
+export function fragNow(tx, tz) {
+  if (P.frags <= 0 || P.dead) return false; if (tx === undefined) [tx, tz] = autoNadeTarget();
+  NADE.hold = true; NADE.t = 0; snd('pin', { vol: 0.6, gap: 0.2 }); throwNade(tx, tz); return true }
 // start cooking: pin pulled, fuse running
 export function pullPin() { if (P.frags <= 0 || P.dead || NADE.hold) return false; NADE.hold = true; NADE.t = 0; snd('pin', { vol: 0.6, gap: 0.2 }); return true }
 export function throwNade(tx, tz) {
@@ -331,7 +347,8 @@ export function previewNade(tx, tz) {
 function stepNades(dt) {
   if (NADE.hold) { NADE.t += dt; if (NADE.t >= FUSE) { NADE.hold = false; P.frags--; explosion(P.x, P.z, 1.1); fragBlast(P.x, P.z) } } // cooked too long
   for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.fuse -= dt; const h = nadeStep(n, dt);
-    if (h) snd('hitmetal', { vol: h === 2 ? 0.4 : 0.28, rate: 1.6, x: n.x, z: n.z, gap: 0.08 });
+    if (h || n.y <= 0.11) n.fuse = 0; // 0.34.0: impact
+    else if (n.y < 2.2) for (const e of EN) if (e.alive && Math.hypot(e.x - n.x, e.z - n.z) < 0.7) { n.fuse = 0; break }
     const sp = Math.hypot(n.vx, n.vz); n.spin = n.y > 0.12 ? 14 : sp * 6; n.m.position.set(n.x, n.y, n.z); n.m.rotation.x += dt * n.spin;
     if (n.fuse < 0.8) FX.glow.add({ x: n.x, y: n.y + 0.1, z: n.z, life: 0.034, s0: 0.5 + (Math.sin(n.fuse * 40) > 0 ? 0.3 : 0), c: [1, 0.3, 0.15], a0: 0.8, a1: 0.8 });
     if (n.fuse <= 0) { S.remove(n.m); NADES.splice(i, 1); explosion(n.x, n.z, 1.1); fragBlast(n.x, n.z) } }
@@ -365,7 +382,11 @@ export function spawn(type, x, z) {
   const D = DEF[type], key = D.tpl[(Math.random() * D.tpl.length) | 0], c = D.horde ? { root: new THREE.Object3D(), m: null, mx: null, acts: {}, cur: null, horde: true } : getRig(key);
   const e = { type, D, key, c, x, z, vx: 0, vz: 0, face: Math.atan2(-x, -z), hp: D.hp, max: D.hp, r: D.r, sp: rnd(...D.sp), state: 'move', t: 0, cool: rnd(0.5, 1.5), alive: true, dead: 0, wob: rnd(0, 6), fly: D.fly || 0, flinch: 0, sx: 0, sz: 0, burst: 0, phase: 0 };
   if (key === 'cop' && type === 'walker') e.sp *= 0.95;
-  c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0); if (c.mx) play(c, type === 'stalker' ? 'run' : 'walk', { fade: 0 });
+  c.root.position.set(x, e.fly, z); c.root.rotation.set(0, e.face, 0);
+  // 0.34.0 (Jacob: "Some zombies weren't animating while walking"): a reused rig still held its clamped death clip, so the walk
+  // cross-faded in from it, and the setTime below rewound the mixer clock to before that fade began: the walk sat at weight 0
+  // (the zombie slid along in its last pose) until the clock caught up again. Clear the rig first; no fade to rewind.
+  if (c.mx) { c.mx.stopAllAction(); c.cur = null; play(c, type === 'stalker' ? 'run' : 'walk', { fade: 0 }) }
   if (c.mx) c.mx.setTime(rnd(0, 1));
   EN.push(e); return e;
 }
@@ -390,9 +411,12 @@ function kill(e, dx, dz, blast) {
   if (c.acts.die) play(c, 'die', { once: true, fade: 0.08, ts: 1.3 });
   // drops
   GUNDROP.n++; const gk = Object.keys(PKG).filter(k => k !== P.wpn);
-  if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 45)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
+  if (gk.length && (Math.random() < (e.type === 'boss' ? 1 : 0.02) || GUNDROP.n >= 28)) { GUNDROP.n = 0; drop('gun', e.x, e.z, gk[(Math.random() * gk.length) | 0]); return }
   if (e.D.horde && Math.random() < 0.8) return;  // 0.29.0: a fifth of the usual drops, or 300 kills would carpet the street
-  const r = Math.random(); if (r < 0.12) drop('mag', e.x, e.z); else if (r < 0.22) drop('health', e.x, e.z); else if (r < 0.245) drop('frag', e.x, e.z);
+  // 0.34.0 (Jacob: "Too many powerups at once. We don't need the ammo drops"): the rifle never runs dry, so no ammo drops;
+  // health and frags are rarer and at most two lie on the street at once (heavy weapons are not counted)
+  if (PICK.filter(p => p.kind !== 'gun').length >= 2) return;
+  const r = Math.random(); if (r < 0.06) drop('health', e.x, e.z); else if (r < 0.085) drop('frag', e.x, e.z);
 }
 // keep a falling or lying body on the street: the lowest joint rests 6 cm up (0.17.0; some death clips end in mid-air)
 const _gb = new THREE.Vector3();

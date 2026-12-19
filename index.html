@@ -46,7 +46,7 @@
 <title>Major Invasion</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.33.3","./src/audio.js":"./src/audio.js?v=0.33.3","./src/cast.js":"./src/cast.js?v=0.33.3","./src/core.js":"./src/core.js?v=0.33.3","./src/fx.js":"./src/fx.js?v=0.33.3","./src/game.js":"./src/game.js?v=0.33.3","./src/horde.js":"./src/horde.js?v=0.33.3","./src/lineup.js":"./src/lineup.js?v=0.33.3","./src/missions.js":"./src/missions.js?v=0.33.3","./src/world.js":"./src/world.js?v=0.33.3"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.34.0","./src/audio.js":"./src/audio.js?v=0.34.0","./src/cast.js":"./src/cast.js?v=0.34.0","./src/core.js":"./src/core.js?v=0.34.0","./src/fx.js":"./src/fx.js?v=0.34.0","./src/game.js":"./src/game.js?v=0.34.0","./src/horde.js":"./src/horde.js?v=0.34.0","./src/lineup.js":"./src/lineup.js?v=0.34.0","./src/missions.js":"./src/missions.js?v=0.34.0","./src/world.js":"./src/world.js?v=0.34.0"}}</script>
 <style>
 /* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
    Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
@@ -85,7 +85,7 @@ html.shot #vig{background:radial-gradient(ellipse at center,transparent 35%,rgba
 #boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 4px);width:min(420px,46vw);display:none;text-align:center;font:800 16px BSS;letter-spacing:.06em;color:var(--alien);padding:6px 12px 8px}
 #boss.on{display:block}#boss div{height:7px;background:#0b1512;margin-top:4px;border:1px solid #234a36}#boss i{display:block;height:100%;width:100%;background:var(--alien)}
 .arrow{position:absolute;left:0;top:0;width:0;height:0;margin:-9px 0 0 -9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:17px solid var(--alien);filter:drop-shadow(0 0 5px rgba(93,255,154,.7));display:none}
-.arrow.lz{border-bottom-color:var(--cy)}.arrow.boss{border-bottom-color:var(--alien);transform-origin:center}
+.arrow.lz{border-bottom-color:var(--cy);filter:drop-shadow(0 0 5px rgba(80,220,255,.7))}.arrow.boss{border-bottom-color:var(--alien)}.arrow.obj{border-bottom-color:#ffc04a;filter:drop-shadow(0 0 6px rgba(255,192,74,.8))}.arrow.zed{border-bottom-color:#ff4a3a;filter:drop-shadow(0 0 4px rgba(255,60,40,.6))}
 /* stratagem plates: left edge, under the card */
 .sb{position:fixed;z-index:4;left:max(12px,env(safe-area-inset-left));width:64px;height:60px;color:var(--khaki);font:800 13px BSS;letter-spacing:.05em;display:none;overflow:hidden;cursor:pointer;padding-top:4px}
 body.play .sb{display:block}.sb u{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.55);pointer-events:none;z-index:-1}.sb:not(.rdy){color:var(--dim)}.sb[data-cd]:not(.rdy)::after{content:attr(data-cd);position:absolute;left:6px;top:3px;font:600 12px Plex;color:var(--khaki)}html.touch .sb{width:72px;height:66px;padding-top:8px}html.touch #sSup{top:calc(max(10px,env(safe-area-inset-top)) + 212px)}
@@ -148,21 +148,21 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
 <div id="hud">
   <div id="card" class="plate"><div id="por"></div><div id="hpw"><div class="nm">Brannigan<em>Resistance</em></div><div id="hpb"><i id="hpI"></i></div>
-    <div id="ammo"><span id="aN">30</span><span id="aL">Rifle</span><span id="mags"></span></div></div></div>
+    <div id="ammo"><span id="aN">30</span><span id="aL">Rifle</span></div></div></div>
   <div id="gear"><div class="plate">Frag <b id="gN">3</b></div><div class="plate">Dash <span id="dsh"></span></div></div>
   <div id="objw" class="plate"><div id="obj">Wave 1 Of 4</div><small><span id="kN">0</span> Kills</small></div>
   <div id="boss" class="plate">The Marauder<div><i id="bossI"></i></div></div>
   <div id="msg"><b id="msgT"></b><span id="msgS"></span></div>
   <div id="arrows"></div>
 </div>
-<button id="sAir" class="sb plate"><b></b>Strike<em>1</em><u></u></button><button id="sSup" class="sb plate"><b></b>Supply<em>2</em><u></u></button>
+
 <button id="bRel" class="tb plate"><b></b>Reload</button><button id="bFrag" class="tb plate"><i id="bFragN">3</i><b></b>Frag</button><button id="bDash" class="tb plate"><s id="bDashN"></s><b></b>Dash</button>
 <div id="kL" class="stk"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="58" fill="rgba(12,18,24,.35)" stroke="rgba(216,207,178,.45)" stroke-width="2" stroke-dasharray="6 7"/><path d="M64 2v14M64 112v14M2 64h14M112 64h14" stroke="rgba(216,207,178,.6)" stroke-width="2"/></svg><i></i></div>
 <div id="kR" class="stk"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="58" fill="rgba(12,18,24,.35)" stroke="rgba(255,176,102,.5)" stroke-width="2"/><circle cx="64" cy="64" r="44" fill="none" stroke="rgba(255,176,102,.25)" stroke-width="1"/><path d="M64 2v18M64 108v18M2 64h18M108 64h18" stroke="rgba(255,176,102,.75)" stroke-width="2"/></svg><i></i></div>
 <div id="title" class="scr on"><div class="panel"><div class="logo">Major<br>Invasion</div>
   <div class="tag" id="ld">Loading 0%</div><button id="bPlay" class="btn" style="display:none">Deploy</button>
   <div class="row"><button id="bNew" class="btn g">What's New</button><button id="bMotion" class="btn g">Motion: Full</button><button id="bBench" class="btn g">Benchmark</button><button id="bHorde" class="btn g">Horde Test</button></div>
-  <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Hold Right Click (Aim, Cook, Release) · Reload R · Airstrike 1 · Resupply 2 · Pause Esc</div></div></div>
+  <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Right Click (At The Cursor) Or G (Auto Aim) · Reload R · Pause Esc</div></div></div>
 <div id="benchTag"></div><div id="bench"><div class="panel"><h3>Benchmark Results</h3><div class="sub" id="bSub"></div><table id="bTab"></table><div class="row"><button class="btn" id="bCopy">Copy Results</button><button class="btn g" id="bBack">Back To Title</button></div></div></div>
 <div id="end" class="scr"><div class="panel"><div id="eK">Extracted</div><div class="logo" style="font-size:clamp(46px,8vw,76px)" id="eT">Hollis &amp; 9th Held</div>
   <div id="eStar"></div><div id="eS"></div><button id="bAgain" class="btn">Retry</button><button id="bNext" class="btn g">Next Mission</button><button id="bMenu" class="btn g">Missions</button></div></div>
@@ -173,7 +173,7 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
   <div class="sub"><button class="btn g" id="pMotion">Motion: Full</button><button class="btn g" id="pSfx">Sound: 100%</button><button class="btn g" id="pMus">Music: On</button><button class="btn" id="pBack">Back</button></div>
   <div class="hint">Esc Or P To Resume</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
-<script type="module" src="src/game.js?v=0.33.3"></script>
+<script type="module" src="src/game.js?v=0.34.0"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
