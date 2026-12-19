@@ -10,13 +10,14 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.34.0';
+export const VERSION = '0.34.1';
 export const CHANGES = [
   ['0.34.0 Cleaner Fights', 'Fewer pickups: no more ammo drops (the rifle never runs out now), and health and frags are rarer, with at most two on the street at once. Heavy weapons drop a bit more often.',
     'Strike and Supply are gone.', 'Frags aim themselves at the biggest bunch of zombies in range and go off the moment they hit something. Tap Frag to throw.',
     'Arrows on the edge of the screen point to supply crates, the hold circle, heavy weapons on the ground and zombies coming from off screen.',
     'Horde Night: 10 seconds to get ready instead of 45.', 'Fixed: some zombies slid along without walking.',
     'New street cars (real models, in place of the blobby ones), and a broken factory wall on the east side is fixed.'],
+  ['0.34.1 Clean Sweep', 'Fixed: a wave now ends only when every zombie is down (the last two used to stay alive, so a mission could end with zombies still on the street). The objective shows how many are left in the wave, and the last few walk back in from just off screen if they get stuck on a corner or wander off. Fixed: the tops of the shop walls flickered where the wall met its trim cap, and so did the window sills.'],
   ['0.33.3 Turn Card Fix', 'Fixed: on an iPhone Home Screen icon, the Turn Your Phone Sideways card could come up the wrong height after turning the phone (cut off, with the game showing under it). It now always covers the whole screen.'],
   ['0.33.2 Quiet Exit', 'Fixed: the game now goes silent when you leave it or switch apps on iPhone and iPad (the burning-car sound kept playing). It also stays silent while the game is paused. Fixed: the minigun sound. Every round now cracks (it was capped at a few sounds a second), and the other guns no longer lose shots in a long fight.'],
   ['0.33.1 Smoother', 'Fixed: pickups no longer flicker (their glow is steady now). Fixed: small stutters in fights. The last few shaders that compiled mid-fight (shadows and blood splats) now compile on the loading screen, and a street light knocked down by a blast only relights its own patch of street instead of the whole block.'],
@@ -150,12 +151,21 @@ function stepDirector(dt) {
     if (G.podT <= 0 && G.queue.length && alive() < CAP) { const [x, z] = spawnPoint(); const n = Math.min(G.queue.length, CAP - alive(), 3 + ((Math.random() * 3) | 0));
       for (let i = 0; i < n; i++) { const t = G.queue.shift(); spawn(t, x + rnd(-2, 2), z + rnd(-2, 2)) } G.podT = rnd(1.6, 3.4) * (G.phase === 'extract' ? 0.7 : 1) }
     if (G.endless && G.queue.length < 8) refill();
-    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() <= 2) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < G.m.waves - 1 ? 'Patch Up' : G.m.boss ? 'Something Big Is Coming' : 'Last One Down'); hud() }
+    // 0.34.1 (Jacob: "the round ends with some left alive sometimes"): a wave clears only when every zombie is down (it was 2 or
+    // fewer, so the last two walked through the breather and stayed alive when the mission ended). The last few are rounded up:
+    // one that is far off, or has not closed in on you for 8 seconds (stuck on a corner), walks back in from just off screen
+    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() <= 4) stragglers(dt);
+    if (G.phase === 'wave' && !G.endless && !G.queue.length && alive() === 0) { G.phase = 'relax'; G.relax = RELAX; G.strat.sup = 0; banner('Wave Cleared', G.wave < G.m.waves - 1 ? 'Patch Up' : G.m.boss ? 'Something Big Is Coming' : 'Last One Down'); hud() }
   }
   if (G.phase === 'relax') { G.relax -= dt; if (!P.dead) P.hp = Math.min(P.max, P.hp + dt * 3.5);  // field dressing: up to about +38 over the breather
     if (G.relax <= 0) { if (G.wave < G.m.waves - 1) startWave(G.wave + 1); else if (G.m.boss) startBoss(); else missionEnd(true) } }
   if (G.phase === 'extract') stepExtract(dt);
   if (G.phase === 'prep' || G.phase === 'horde') stepHordeNight(dt);
+}
+function stragglers(dt) {
+  for (const e of EN) { if (!e.alive || e.type === 'boss' || e.fly) continue; const d = Math.hypot(e.x - P.x, e.z - P.z);
+    if (e.sd === undefined || d < e.sd - 1.5) { e.sd = d; e.st = 0 } else e.st += dt;
+    if (d > 30 || e.st > 8) { const [x, z] = spawnPoint(); e.x = x; e.z = z; e.vx = e.vz = 0; e.c.root.position.set(x, 0, z); e.sd = undefined } }
 }
 // ---------- Horde Night (0.29.0): get ready, then a horde pours down one street and later flanks from another ----------
 // Days Gone's horde fights are won in the preparation and by running the horde through narrow streets; here the 45 s
@@ -369,7 +379,7 @@ function hud() {
   $('gN').textContent = P.frags; $('bFragN').textContent = P.frags; $('bFrag').classList.toggle('off', P.frags <= 0);
   $('dsh').innerHTML = `<i class="${P.dashN > 0 ? '' : 'x'}"></i><i class="${P.dashN > 1 ? '' : 'x'}"></i>`; $('bDashN').innerHTML = $('dsh').innerHTML;
   const ms = G.ms || {}, m = G.m || MBY.last, left = s => mmss(s);
-  const obj = m.type === 'horde' ? (G.phase === 'prep' ? 'Horde In ' + Math.ceil(G.prep) + ' · Get Ready' : 'Horde · ' + (G.hq + hAlive()) + ' Left') : m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves;
+  const obj = m.type === 'horde' ? (G.phase === 'prep' ? 'Horde In ' + Math.ceil(G.prep) + ' · Get Ready' : 'Horde · ' + (G.hq + hAlive()) + ' Left') : m.type === 'hold' ? 'Hold The Circle · ' + Math.ceil(m.hold - ms.hold) + (ms.inside ? '' : ' · Get Inside') : m.type === 'crates' ? 'Crates ' + ms.got + ' Of ' + m.crates + ' · ' + left(m.limit - (CLOCK.t - G.t0)) : m.type === 'kills' ? 'Kills ' + P.kills + ' Of ' + m.kills : m.type === 'timer' ? 'Survive · ' + left(m.time - (CLOCK.t - G.t0)) : G.phase === 'boss' ? 'Kill The Marauder' : G.phase === 'extract' ? (G.hold > 0 ? 'Hold The LZ · ' + Math.ceil(G.hold) : 'Get To The Dropship') : G.phase === 'relax' ? 'Next Wave · ' + Math.ceil(G.relax) : 'Wave ' + (G.wave + 1) + ' Of ' + m.waves + ' · ' + (G.queue.length + alive()) + ' Left';
   $('obj').textContent = obj; $('kN').textContent = P.kills;
   if (G.boss) $('bossI').style.width = (Math.max(0, G.boss.hp) / G.boss.max * 100) + '%';
 }

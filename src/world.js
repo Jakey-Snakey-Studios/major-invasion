@@ -661,8 +661,8 @@ function wallGeo(type, state, seed, wall, trim, capH) {
     else bx(L, x0, x1, 0, h, -hz, hz, wall) }
   if (state === 0) {
     bx(L, -1.5, 1.5, 0, 0.32, -hz - 0.04, hz + 0.04, dark);                      // plinth
-    if (capH >= WALL_H) bx(L, -1.52, 1.52, WALL_H - 0.18, WALL_H, -hz - 0.06, hz + 0.06, trim); // coping
-    if (type === 'window') { bx(L, o[0], o[1], o[2] - 0.08, o[2], -hz - 0.08, hz + 0.02, trim); if (capH >= o[3]) { bx(L, o[0] + 0.03, o[1] - 0.03, o[2], o[3], -0.02, 0.02, glass); bx(L, o[0], o[1], o[3], o[3] + 0.08, -hz - 0.02, hz + 0.02, trim); bx(L, -0.03, 0.03, o[2], o[3], -0.05, 0.05, trim) } }
+    if (capH >= WALL_H) bx(L, -1.52, 1.52, WALL_H - 0.18, WALL_H + 0.03, -hz - 0.06, hz + 0.06, trim); // coping (0.34.1: its top sits 3 cm over the wall's, they shared a plane and flickered)
+    if (type === 'window') { bx(L, o[0], o[1], o[2] - 0.08, o[2] + 0.02, -hz - 0.08, hz + 0.02, trim); if (capH >= o[3]) { bx(L, o[0] + 0.03, o[1] - 0.03, o[2], o[3], -0.02, 0.02, glass); bx(L, o[0], o[1], o[3], o[3] + 0.08, -hz - 0.02, hz + 0.02, trim); bx(L, -0.03, 0.03, o[2], o[3], -0.05, 0.05, trim) } }
     if (type === 'door' && capH >= o[3]) bx(L, o[0], o[1], o[3], o[3] + 0.1, -hz - 0.03, hz + 0.03, trim);
     if (type === 'wide' && capH >= o[3]) { bx(L, o[0], o[1], o[3] - 0.9, o[3], -0.06, 0.06, shutter); bx(L, o[0], o[1], o[3], o[3] + 0.12, -hz - 0.03, hz + 0.03, trim) }
   } else {
