@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.34.0';
+export const VERSION = '0.34.1';
 export const CHANGES = [
+  ['0.34.1 Clean Pickups', 'Heavy weapons on the ground no longer clip into walls, cars, barriers or bodies: a drop is pushed clear of anything solid, and the gun spins inside its ring', 'The light column over a heavy weapon is now a short soft glow that fades upward, instead of a tall bright cone', 'Concrete barriers block where they stand: their collision was turned sideways, so you could walk through their ends'],
   ['0.34.0 Cleaner Fights', 'Fewer pickups: no more ammo drops (the rifle never runs out now), and health and frags are rarer, with at most two on the street at once. Heavy weapons drop a bit more often.',
     'Strike and Supply are gone.', 'Frags aim themselves at the biggest bunch of zombies in range and go off the moment they hit something. Tap Frag to throw.',
     'Arrows on the edge of the screen point to supply crates, the hold circle, heavy weapons on the ground and zombies coming from off screen.',

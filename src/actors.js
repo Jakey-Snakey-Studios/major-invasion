@@ -542,13 +542,22 @@ export const PICK = [];
 // 0.27.0 pickup look: a ground ring in the pickup's colour (green health, amber ammo, red frag, gold heavy weapon), a light column over
 // heavy weapons so they read through a horde, and a blink in the last 5 s before they go
 const PCOL = { health: 0x4dff7a, mag: 0xffc04a, frag: 0xff5a3c, gun: 0xffd24a }, PLIFE = { gun: 40 };
-const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(0.09, 0.32, 7, 12, 1, true).translate(0, 3.5, 0);
+const RING = new THREE.RingGeometry(0.62, 0.78, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(0.11, 0.16, 3.4, 12, 1, true).translate(0, 1.7, 0);
+// 0.34.1 (Jacob: "the lighting cone is not good"): the beam was a 7 m open cone, flat bright with a hard rim, which read as a white wedge
+// from this camera. It is now a slim 3.4 m column that fades out towards the top (alpha map), so it reads as soft light, not a solid shape
+const BEAM_FADE = (() => { const c = document.createElement('canvas'); c.width = 1; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, '#000'); gr.addColorStop(0.55, '#3a3a3a'); gr.addColorStop(0.9, '#fff'); gr.addColorStop(1, '#999'); x.fillStyle = gr; x.fillRect(0, 0, 1, 64); return new THREE.CanvasTexture(c) })();
+const BMAT = new THREE.MeshBasicMaterial({ color: PCOL.gun, alphaMap: BEAM_FADE, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
 // 0.33.1: each pickup owns one steady glow sprite. It used to re-spawn a 34 ms glow particle every frame, so two or three overlapped
 // depending on frame timing (the glow pulsed) and, in a busy fight, the shared particle pool dropped them (the glow blinked out)
 const GMAT = {}; const gmat = k => GMAT[k] || (GMAT[k] = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(PCOL[k]).multiplyScalar(k === 'gun' ? 0.75 : 0.55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
 const PMAT = {}; const pmat = (k, o) => PMAT[k + o] || (PMAT[k + o] = new THREE.MeshBasicMaterial({ color: PCOL[k], transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
-function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return; m.position.set(x, 0.1, z); S.add(m);
-  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, pmat(kind, 0.16))); const gl = new THREE.Sprite(gmat(kind)); gl.position.y = 0.15; gl.scale.setScalar(kind === 'gun' ? 2 : 1.4); gl.renderOrder = 2; g.add(gl); S.add(g);
+function drop(kind, x, z, w) { const src = kind === 'gun' ? PKG[w] : PK[kind], m = src ? src.clone(true) : null; if (!m) return;
+  /* 0.34.1 (Jacob: "powerup assets are clipping"): a kill beside a wall, car or barrier dropped its pickup inside it. Push the spot clear first,
+     and spin the heavy weapon at 1.1 m (was 1.6 m) so it turns inside its ring instead of sweeping through bodies and poles */
+  const q = { x, z }; collide(q, kind === 'gun' ? 1.05 : 0.6); x = q.x; z = q.z; if (kind === 'gun') m.scale.setScalar(1.1 / 1.6);
+  m.position.set(x, 0.1, z); S.add(m);
+  const g = new THREE.Group(); g.position.set(x, 0.05, z); const ring = new THREE.Mesh(RING, pmat(kind, 0.75)); g.add(ring); if (kind === 'gun') g.add(new THREE.Mesh(BEAM, BMAT)); const gl = new THREE.Sprite(gmat(kind)); gl.position.y = 0.15; gl.scale.setScalar(kind === 'gun' ? 2 : 1.4); gl.renderOrder = 2; g.add(gl); S.add(g);
   PICK.push({ kind, x, z, m, t: 0, w, g, ring, life: PLIFE[kind] || 25 }) }
 export function dropGun(x, z, w) { if (w && PKG[w]) return drop('gun', x, z, w); const gk = Object.keys(PKG).filter(k => k !== P.wpn); if (gk.length) drop('gun', x, z, gk[(Math.random() * gk.length) | 0]) }
 const unpick = (p, i) => { S.remove(p.m); S.remove(p.g); PICK.splice(i, 1) };

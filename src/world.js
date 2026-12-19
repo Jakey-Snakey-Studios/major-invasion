@@ -288,7 +288,10 @@ export function hurtProp(p, dmg, big, hooks) {
   p.state = st; p.onState(st);
 }
 function sandbag(K, x, z, r, sc, y0) { const p = { x, z, hp: 140, max: 140, state: 0, i: W.sand.count++, r, sc, y0 };
-  p.box = addBox(x, z, 1.3, 0.55, r, 1.05, p);
+  /* 0.34.1: the box was a fixed 2.6 x 1.1 m along the model's x, left from the sandbag pile. The Poly Haven Jersey barrier is long along its z,
+     so every cover post's collision sat at 90 degrees to it (you walked through its ends; invisible wings blocked bullets and pickups). Size it from the model */
+  const kb = W.sand.kit.box, cx = (kb.min.x + kb.max.x) / 2 * sc, cz = (kb.min.z + kb.max.z) / 2 * sc, co = Math.cos(r), si = Math.sin(r);
+  p.box = addBox(x + cx * co + cz * si, z - cx * si + cz * co, (kb.max.x - kb.min.x) / 2 * sc + 0.05, (kb.max.z - kb.min.z) / 2 * sc + 0.05, r, 1.05, p);
   p.onState = st => { const q = new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), p.r);
     if (st === 1) { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.6, p.z), q, new THREE.Vector3(p.sc * 1.06, p.sc * 0.6, p.sc))); W.sand.kit.color(p.i, DAMAGED); p.box.h = 0.62; burst(p.x, p.z, 4, CONC, 0.25, 0.7); dustCloud(p.x, p.z, 3, 0.8, [0.6, 0.58, 0.55]) }
     else { W.sand.kit.set(p.i, _m4.compose(_v.set(p.x, p.y0 * 0.22, p.z), q, new THREE.Vector3(p.sc * 1.15, p.sc * 0.22, p.sc * 1.1))); W.sand.kit.color(p.i, RUBBLE); p.box.on = false; W.dirty = true; burst(p.x, p.z, 7, CONC, 0.3, 1); dustCloud(p.x, p.z, 5, 1, [0.6, 0.58, 0.55]); snd('crumble', { vol: 0.5, x: p.x, z: p.z }) } };

@@ -39,6 +39,7 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
 - [x] Touch buttons and HUD (Jacob, Dec 13: "fix the buttons and UI"): arc layout, counts on buttons, readable cooldowns (0.18.1)
 - [ ] Jacob runs Benchmark (title screen) on the iPad mini and sends the results card: the only valid iPad numbers
 - [ ] Jacob runs Horde Test (title screen, 0.24.0) on the iPad mini and sends the card; set the touch CAP (now 12) from its Smooth Up To (laptop estimate 20 to 25)
+- [ ] Watch for "GL_INVALID_OPERATION: vertex buffer is not big enough for the draw call": logged 257 times in one RTX run of 0.34.0 (bot fight, benchmark, horde test), not seen again in four runs with every draw checked (Dec 19, 2026)
 - [ ] Touch triangles: the street alone is about 95 to 125k triangles with its shadow pass (budget 100k); fights peak at 104 calls and 160k (desktop-measured, SwiftShader). Cap cut to 12 on touch in 0.17.0; next, fewer shadow casters in the static street or merged LODs
 - [ ] Footsteps for zombies and the hero, sirens, a real fire crackle: none in the library (need a recorded source)
 - [ ] Jacob's device pass on the iPad mini: feel of the twin sticks and auto-aim, roll, shot cam, readability at night
