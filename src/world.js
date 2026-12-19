@@ -245,7 +245,7 @@ function kit(g, n, cast = false) {
     color(i, c) { for (const im of parts) { im.setColorAt(i, c); im.instanceColor.needsUpdate = true } } };
   const b = new THREE.Box3().setFromObject(g.scene); k.box = b; return k;
 }
-const WHITE = new THREE.Color(1, 1, 1), DAMAGED = new THREE.Color(0.62, 0.6, 0.58), RUBBLE = new THREE.Color(0.42, 0.4, 0.38);
+const WHITE = new THREE.Color(1, 1, 1), BARC = new THREE.Color(0.9, 0.88, 0.85), DAMAGED = new THREE.Color(0.62, 0.6, 0.58), RUBBLE = new THREE.Color(0.42, 0.4, 0.38);
 const CONC = new THREE.Color(0x6a6660), SANDC = new THREE.Color(0x5a503c), METAL = new THREE.Color(0x3a3c40), GLASS = new THREE.Color(0x7d8a92);
 function burst(x, z, n, col, size, power = 1, y = 0.6) {
   for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), sp = rnd(2, 6) * power;
@@ -279,6 +279,10 @@ function lamp(i, x, z, ry, hx, hz, top, px = x, pz = z) { const p = { x, z, hp: 
     sparksAt(hx, top, hz); snd('crumble', { vol: 0.5, x, z }) };
   p.box = addBox(px, pz, 0.18, 0.18, 0, 4, p); W.props.push(p); W.lampP.push(p); return p } // 0.30.0: the box sits on the pole itself (it stands 0.75 m off the model's origin)
 function sparksAt(x, y, z) { for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28); FX.lines.add({ p: [x, y, z], v: [Math.cos(a) * rnd(1, 5), rnd(0, 4), Math.sin(a) * rnd(1, 5)], len: 0.2, grav: 14, life: rnd(0.4, 0.9), w: 0.05, c: [1, 0.8, 0.45] }) } }
+// 0.33.0: the white-painted barrier scans read as glowing blotches at night; squash their contrast toward weathered concrete
+function weather(m0) { const m = m0.clone(); m.normalMap = null; m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+  '#ifdef USE_MAP\n{vec4 t=texture2D(map,vMapUv);float l=dot(t.rgb,vec3(0.333));diffuseColor.rgb*=mix(vec3(l),t.rgb,0.5)*0.22+0.12;}\n#endif') };
+  m.customProgramCacheKey = () => 'weather'; return m }
 // hydrants burst and spray water for a while
 function hydrant(i, x, z) { const p = { x, z, hp: 1, max: 1, state: 0, i, blastOnly: false, spray: 0 };
   p.onState = () => { p.state = 2; p.spray = 9; _m4.makeScale(0, 0, 0); W.hyd.set(i, _m4); p.box.on = false; W.dirty = true; burst(x, z, 4, new THREE.Color(0x8a1c14), 0.16, 0.8, 0.4); snd('crumble', { vol: 0.4, x, z }) };
@@ -313,15 +317,15 @@ export async function buildLevel() {
     // the shared Meshy street kit (real-world size, base on the ground): lights, furniture, parked cars (0.14.0)
     ...['streetlight', 'bench', 'busshelter', 'trashbin', 'cone', 'barrel'].map(n => load('assets/kit/' + n + '.glb').then(g => K[n] = g)),
     // 0.18.0: Poly Haven street clutter (CC0), slimmed to a few hundred triangles and 256 px textures (assets/ph)
-    ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
+    ...['trashbag', 'cardboard_box_01', 'metal_jerrycan', 'utility_box_02', 'planter_box_02', 'exterior_aircon_unit', 'wooden_military_crate', 'dumpster', 'chainlink_fence', 'brick_pile', 'debris_pack'].map(n => opt('assets/ph/' + n + '.glb').then(g => K['ph_' + n] = g)),
     ...['sedan', 'hatch', 'suv', 'wagon', 'pickup'].flatMap(n => [load('assets/kit/car_' + n + '.glb').then(g => K['car_' + n] = g), load('assets/kit/car_' + n + '_far.glb').then(g => K['far_' + n] = g)])]);
   K.lamp = K.streetlight;
 
   // ground: dirt and gravel blended in world space, roads, lane paint, sidewalks and curbs
-  const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true);
-  gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tNoise = { value: NOISE };
+  const gm = PBR('Ground037', [1, 1], { rough: 0.95, col: 0x6f6a62 }); const tB = tex('Gravel043_c', [1, 1], true), tG = tex('Grass004_c', [1, 1], true);
+  gm.onBeforeCompile = sh => { sh.uniforms.tB = { value: tB }; sh.uniforms.tG = { value: tG }; sh.uniforms.tNoise = { value: NOISE };
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWP;\nvoid main() {').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);`) };
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWP;uniform sampler2D tB,tG;' + GN + '\nvoid main() {').replace('#include <map_fragment>', `vec2 wuv=vWP.xz;vec4 ca=texture2D(map,wuv*0.2);vec4 cb=texture2D(tB,wuv*0.33);diffuseColor*=mix(ca,cb,smoothstep(0.45,0.65,gf(wuv*0.07))*0.85);float wd=smoothstep(0.56,0.74,gf(wuv*0.09+7.0)*0.55+gf(wuv*0.7+3.0)*0.45);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(tG,wuv*0.45).rgb*vec3(0.62,0.66,0.5),wd*0.55);`) };
   gm.customProgramCacheKey = () => 'ground'; if (gm.normalMap) gm.normalMap.repeat.set(40, 40);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.dyn = true; ground.renderOrder = 2; S.add(ground); // drawn after the roads and walks on top of it, so the depth test skips the hidden ground (overdraw)
   const roadM = PBR('Asphalt031', [1, 1], { rough: 0.62, col: 0x7c8088 }); grime(roadM, { cracks: tex('AsphaltDamage001_c', [1, 1], true), wet: true, key: 'road', ws: true, dirt: 0.16 });
@@ -392,7 +396,7 @@ export async function buildLevel() {
     const c = Math.cos(ry), sn = Math.sin(ry), lx = hx - c * 1.42, lz = hz + sn * 1.42; W.lampHeads.push(lx, 6.15, lz); lamp(i, x, z, ry, lx, lz, top, x + c * 0.75, z - sn * 0.75) });
   // hydrants on the corners
   if (K.hyd) { const HP = [[7.6, -12], [-7.6, 12], [12, 7.6], [-12, -7.6], [7.6, 26], [-26, -7.6]]; W.hyd = kit(K.hyd, HP.length); const hb = W.hyd.box, hs = 1;
-    HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + 0.14, z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
+    HP.forEach(([x, z], i) => { W.hyd.set(i, _m4.compose(new THREE.Vector3(x, -hb.min.y * hs + 0.1, z), new THREE.Quaternion(), new THREE.Vector3(hs, hs, hs))); hydrant(i, x, z) }) }
   // the rooms behind storefronts (shown when one is blown open): one instanced draw
   { const rm = PBR('PaintedPlaster013', [2, 1], { col: 0x5a4a3c, rough: 0.95 }); rm.side = THREE.BackSide; W.rooms = { im: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rm, 12), n: 0 }; W.rooms.im.count = 0; S.add(W.rooms.im) }
   // cars: the ones in the streets can be blown up, the parking lot rows are scenery
@@ -420,9 +424,9 @@ export async function buildLevel() {
     const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox(); const bb = geo.boundingBox;
     const lines = [[0, -22, 0, 2], [0, 22, 0, 2], [-22, 0, Math.PI / 2, 2], [22, 0, Math.PI / 2, 2], [16, -16, 0, 3], [24, -31, 0, 3], [31, -20, Math.PI / 2, 2], [-8, -33, 0, 2], [-30, 11, 0, 2]];
     for (const [x, z, r, n] of lines) for (let k = 0; k < n; k++) { const ox = Math.cos(r) * k * 2.05 - (n - 1) * Math.cos(r), oz = -Math.sin(r) * k * 2.05 + (n - 1) * Math.sin(r); W.bars.push({ x: x + ox, z: z + oz, r: r + rnd(-.08, .08) }) }
-    const im = new THREE.InstancedMesh(geo, mesh.material, W.bars.length); im.castShadow = true; im.receiveShadow = true; const Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    const bm = weather(mesh.material), im = new THREE.InstancedMesh(geo, bm, W.bars.length); im.castShadow = true; im.receiveShadow = true; const Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     W.bars.forEach((b, i) => { b.i = i; _m4.compose(_v.set(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(Y, b.r), one); im.setMatrixAt(i, _m4);
-      b.box = addBox(b.x + (bb.min.x + bb.max.x) / 2 * Math.cos(b.r), b.z - (bb.min.x + bb.max.x) / 2 * Math.sin(b.r), (bb.max.x - bb.min.x) / 2 + 0.05, (bb.max.z - bb.min.z) / 2 + 0.05, b.r, bb.max.y, b); im.setColorAt(i, WHITE); barrier(b) });
+      b.box = addBox(b.x + (bb.min.x + bb.max.x) / 2 * Math.cos(b.r), b.z - (bb.min.x + bb.max.x) / 2 * Math.sin(b.r), (bb.max.x - bb.min.x) / 2 + 0.05, (bb.max.z - bb.min.z) / 2 + 0.05, b.r, bb.max.y, b); im.setColorAt(i, BARC); barrier(b) }); // 0.33.0: weathered grey (the white paint scan read as glowing blotches at night)
     S.add(im); W.barIM = im }
 
   // NW: the bus crash (ruined foundations, scorch, fires)
@@ -464,17 +468,12 @@ export async function buildLevel() {
   stove(23.5, 21);
   // cover posts: Poly Haven Jersey barriers (the Meshy sandbag pile read as a wrecked car from above)
   if (K.sand) { const SP = [[-3.2, -4.2, 0], [3.2, 4.2, Math.PI], [20, -22, 0.3], [27, -20, -0.2], [24, -26, 1.5], [-20, -18, 2.4], [-30, -30, 0.6], [20, 30, 0], [-16, 36, 0], [-6, -18, 0.1], [6, 18, 3.1]];
-    W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; const b = W.sand.kit.box, sc = 3.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
-    for (const [x, z, r] of SP) { const y0 = -b.min.y * sc; const p = sandbag(K, x, z, r, sc, y0); W.sand.kit.set(p.i, _m4.compose(new THREE.Vector3(x, y0, z), new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), r), new THREE.Vector3(sc, sc, sc))); W.sand.kit.color(p.i, WHITE) } }
+    W.sand = { kit: kit(K.sand, SP.length, true), count: 0 }; for (const im of W.sand.kit.parts) im.material = weather(im.material); const b = W.sand.kit.box, sc = 3.0 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    for (const [x, z, r] of SP) { const y0 = -b.min.y * sc; const p = sandbag(K, x, z, r, sc, y0); W.sand.kit.set(p.i, _m4.compose(new THREE.Vector3(x, y0, z), new THREE.Quaternion().setFromAxisAngle(_v.set(0, 1, 0), r), new THREE.Vector3(sc, sc, sc))); W.sand.kit.color(p.i, BARC) } }
   // manholes, oil stains, rubble
   { const mh = new THREE.MeshStandardMaterial({ map: tex('ManholeCover001_c', [1, 1], true), roughness: 0.5, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: -3 });
     for (const [x, z] of [[2.5, -14], [-2.5, 13], [-13, -2.5], [14, 2.5], [2.5, -31], [-2.5, 30], [30, 2.5], [-31, -2.5]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20).rotateX(-Math.PI / 2), mh); m.position.set(x, 0.022, z); STATIC.add(m) } }
-  { const n = TOUCH ? 120 : 260, g = new THREE.DodecahedronGeometry(0.5, 0), m = PBR('Concrete046', [0.4, 0.4], { col: 0x8f8a82, rough: 0.95 }), im = new THREE.InstancedMesh(g, m, n); im.castShadow = false; im.receiveShadow = true;
-    const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let k = 0;
-    while (k < n) { let x, z; const r = Math.random(); if (r < 0.5) { const al = rnd(-E, E), side = (Math.random() < 0.5 ? -1 : 1) * rnd(SW - 0.4, SW + 1.6); if (Math.abs(al) < SW + 0.5) continue; if (Math.random() < 0.5) { x = al; z = side } else { x = side; z = al } } else if (r < 0.8) { x = rnd(-38, -12); z = rnd(-38, -12) } else { x = rnd(-E, E); z = rnd(E - 3, E) }
-      if (!freeOfBld(x, z, 0.4)) continue;
-      const s0 = rnd(0.08, 0.36); e.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); q.setFromEuler(e); v.set(x, s0 * 0.3, z); sc.set(s0 * rnd(0.8, 1.6), s0 * rnd(0.5, 1), s0 * rnd(0.8, 1.4)); _m4.compose(v, q, sc); im.setMatrixAt(k++, _m4) }
-    S.add(im) }
+  // 0.33.0: the scattered code-made rocks are gone (they read as pale boulders); real debris piles are placed in clutter()
   for (const [x, z] of [[-2, -30], [2, 33], [-31, 1], [29, -1], [7, -9]]) FX.scorch.add(x, z, rnd(2.6, 4));
   // outer walls
   addBox(0, -E - 5, 60, 5, 0, 9); addBox(0, E + 5, 60, 5, 0, 9); addBox(-E - 5, 0, 5, 60, 0, 9); addBox(E + 5, 0, 5, 60, 0, 9);
@@ -518,6 +517,17 @@ function clutter(K) {
   fuel(K, ok);
   // planters either side of the laundromat door
   for (const x of [11.4, 17.6]) if (ok(x, 20.2, 0.4)) { const o = put(K.ph_planter_box_02, x, 20.2, 1.7, 0); if (o) boxOf(o, 0.05, 0.5) }
+  // 0.33.0 (Sketchfab, CC BY): dumpsters behind the shops and in the crash lot, a chain-link fence closing the lot off from the
+  // city frame (gaps left at the spawn mouths), and red-brick debris piles where the walls came down
+  if (K.ph_dumpster) for (const [x, z, ry] of [[-19.4, -17.4, 0], [33.6, 19.5, Math.PI], [16.4, 28.5, Math.PI], [-33, -37.6, 0], [-37.4, -14.5, Math.PI / 2]]) if (ok(x, z, 1.3)) { const o = put(K.ph_dumpster, x, z, 2.1, ry); if (o) boxOf(o, 0.05, 1.3) }
+  if (K.ph_chainlink_fence) { K.ph_chainlink_fence.scene.traverse(m => { if (m.isMesh) { const wire = m.material.transparent; m.material.alphaTest = wire ? 0.02 : 0; m.material.depthWrite = !wire; m.material.side = THREE.DoubleSide; m.material.normalMap = null } });
+    const L = 5.7, run = (fixed, axis) => { for (let a = -ARENA + 1.5 + L / 2; a < -SW - 1.5 - L / 2 + 0.01; a += L) { if (Math.abs(a + 25) < 3.6) continue;
+      const [x, z] = axis === 'x' ? [a, fixed] : [fixed, a]; const o = put(K.ph_chainlink_fence, x, z, L, axis === 'x' ? 0 : Math.PI / 2); if (o) o.traverse(m => { if (m.isMesh && m.material.transparent) m.castShadow = false }) } };
+    run(-ARENA + 0.3, 'x'); run(-ARENA + 0.3, 'z') }
+  if (K.ph_brick_pile) for (const [x, z, ry, l] of [[-29.5, -24, 0.4, 2.6], [-16.5, -28.5, 2.1, 2.2], [-35, -29, 1.2, 2.4], [-21, -19.2, 0.2, 1.8], [-13.5, -36, 2.8, 2.0], [-36.5, -17.5, 0.9, 1.9]]) if (ok(x, z, 1.1)) { put(K.ph_brick_pile, x, z, l, ry); addBox(x, z, l * 0.32, l * 0.32, ry, 0.5) }
+  // concrete slabs and rebar spilled across the crash lot (walk-over: no collision)
+  if (K.ph_debris_pack) K.ph_debris_pack.scene.traverse(m => { if (m.isMesh && !m.userData.dim) { m.userData.dim = true; m.material.color.multiplyScalar(0.6); m.material.normalMap = null } });
+  if (K.ph_debris_pack) for (const [x, z, ry] of [[-25, -33.5, 0.3], [-33.5, -22, 1.9]]) if (ok(x, z, 0.3)) { const o = put(K.ph_debris_pack, x, z, 6.5, ry); if (o) o.traverse(m => { if (m.isMesh) m.castShadow = false }) }
   // AC units on the city-frame roofs, set back from the street edge
   if (K.ph_exterior_aircon_unit) for (const R of W.roofs) { const per = TOUCH ? 1 : 5; for (let i = 0; i < per; i++) { const al = (i + 0.5) / per - 0.5 + (r() - 0.5) * 0.15, off = (r() - 0.3) * R.D * 0.4;
       const x = R.x + (R.nz ? al * R.len : off * -R.nx), z = R.z + (R.nx ? al * R.len : off * -R.nz); put(K.ph_exterior_aircon_unit, x, z, 1.9 + r() * 0.6, Math.atan2(R.nx, R.nz) + (r() < 0.5 ? 0 : Math.PI / 2), R.y) } }

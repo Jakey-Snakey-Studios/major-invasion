@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.32.0';
+export const VERSION = '0.33.0';
 export const CHANGES = [
+  ['0.33.0 Props', 'The last graphics pass: props. Real dumpsters behind the shops, a chain-link fence around the crash lot, brick piles and spilled concrete slabs where things came down, and weeds through the dirt. The concrete barriers are weathered grey instead of glowing white, the pale lumps of rock are gone, and the hydrants no longer sit on a white square.'],
   ['0.32.0 The Block', 'The third graphics pass: the buildings and lots. Every shop roof has gravel, a metal-capped parapet, a rooftop air unit with fans and a duct, a pair of real condenser units, an access hatch, vent stacks and skylights. The plaster shops keep their own paint colour (they all came out orange). The checkpoint lot is poured in concrete slabs, the plaza has big concrete pavers and the parking bays have wheel stops.'],
   ['0.31.0 Streets', 'The second graphics pass: the ground. Worn road paint with a double yellow centre line, lane lines, stop lines and zebra crossings. Concrete sidewalk slabs, real curbs and gutters, and scattered puddles. The ground mist is much fainter. Every street light now hangs over the road with its glow under the lamp head.'],
   ['0.30.0 Street Lights', 'The first graphics pass: lighting. A darker night lit by the street lights, with warm pools, dark gaps and real shadows from the buildings and cars. Wet streets catch the light, a thin mist drifts along the road, the torch is brighter, and a soft light follows Brannigan. Knock a lamp down and its light goes out. Smoke is grey now, not black.'],

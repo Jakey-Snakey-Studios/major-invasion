@@ -1,5 +1,15 @@
 # Major Invasion Changelog
 
+## 0.33.0 (Dec 19, 2026) Props
+Jacob: "Yes" to the props pass, the last of the four visual passes. Gameplay is unchanged apart from a few new solid props (listed below).
+- **New real props (Sketchfab, CC BY, credited in CREDITS.md).** A dumpster (TheMadraver), a chain-link fence (Kain Hunter), a red-brick rubble pile (3DWALKABOUT) and a concrete debris field with rebar (pranavy94). All are slimmed to colour textures only (512 px; 1024 for the fence wire, which vanished at 512).
+- **The crash lot.** The bare dirt lot in the northwest corner is fenced off from the city frame (gaps left where the zombies come in). It has six brick piles, two spilled concrete-and-rebar debris fields, and weeds growing through the dirt in ragged patches.
+- **Dumpsters.** Behind the hardware store, the diner and the laundromat, and two in the crash lot.
+- **Solid props.** The dumpsters and brick piles block walking (low boxes, like the trash heaps); the fence and debris fields don't.
+- **Rubble.** The 260 pale code-made rocks scattered evenly over the walks and lots are gone. They read as white boulders from this camera.
+- **Barriers.** The white-painted concrete barrier scans read as glowing, blotchy slabs at night. Their contrast is pressed down to weathered grey concrete (both barrier kinds).
+- **Hydrants.** Sunk 4 cm so the model's pale base pad sits inside the sidewalk instead of showing as a white square.
+
 ## 0.32.0 (Dec 18, 2026) The Block
 Jacob: "Start Block Pass", the third of four visual passes. Gameplay, collision and the cutaway are unchanged.
 - **Roofs.** The roof is what this camera sees most of a building, and it was a flat dark slab with two grey cubes. Every shop roof now has a gravel ballast deck, parapets with a metal coping strip, a packaged rooftop air unit on its curb (two fans, louvres, a duct into the deck), a pair of real condenser units (the Poly Haven model), an access hatch with a ladder rail, vent stacks, paver walkways, and skylights (exhaust hoods over the garage bays). All of it fades out with the roof when you walk inside.
