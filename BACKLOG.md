@@ -18,6 +18,9 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
   - recorded footsteps and zombie sounds.
 - **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates. (Gamepad grenades came back Dec 20 with full controller support: RB or LB.) Close the P2 and P3 items below that depend on them.
 
+## Direction (Jacob, Dec 20, 2026)
+"I don't like some of the mechanics but I like the horde idea. I like this better in the FPS format." He picked moving the horde into Nobody Leaves Hollis Street (dead-aim, first person on the same block) rather than rebuilding this game as a free-roam FPS. Major Invasion top-down stays live at 0.36.0 and is on hold; the Horde Plan below carries over to Hollis Street. Still to ask: which of this game's mechanics he dislikes.
+
 ## Horde Plan (Jacob, Dec 18, 2026: Days Gone-style elements; picked "Build Horde Prototype")
 - [x] Horde prototype: instanced baked-animation horde, Horde Night mission, adaptive horde cap, Horde Test (0.29.0)
 - [ ] **Waiting on Jacob:** play Horde Night on the PC (mouse and keyboard or controller): difficulty, does it feel like a horde at the new desktop cap (0.36.0: 180 to 440, starting at 280). The touch cap stays 80 to 220 without an iPad gate
