@@ -14,7 +14,7 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
   - a 10-minute run of 5 waves, a big zombie boss, then extraction;
   - rifle, shotgun, M249, RPG and grenades, with reload and weapon-swap animations;
   - recorded footsteps and zombie sounds.
-- **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates, gamepad grenades. Close the P2 and P3 items below that depend on them.
+- **Cut for good:** aliens (troopers, drones, the drop ship), interiors and second storeys, squadmates. (Gamepad grenades came back Dec 20 with full controller support: RB or LB.) Close the P2 and P3 items below that depend on them.
 
 ## Horde Plan (Jacob, Dec 18, 2026: Days Gone-style elements; picked "Build Horde Prototype")
 - [x] Horde prototype: instanced baked-animation horde, Horde Night mission, adaptive horde cap, Horde Test (0.29.0)
@@ -59,7 +59,7 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
 - [ ] Street upgrade, part 2: a third new building in the NE checkpoint block, fire escapes and roller shutters on the city-frame facades (Poly Haven, already in Game Assets), varied frame heights, a parapet on the frame roofs
 - [ ] Uncommitted lighting and camera work (brighter night, per-side rim colours, higher narrower camera, `aimTorch`) is sitting in the main checkout from the Dec 13 "Major invasion cleanup" session, labelled 0.18.0. It was never shipped; review it with Jacob and ship it as 0.18.2 on top of the street upgrade and the 0.18.1 touch controls (it also edits src/world.js)
 - [ ] Interiors next: a second storey on the diner with stairs and a floor that drops (XCOM 2), and the upper floor fading when you're under it
-- [ ] Grenade on a controller (the game has no gamepad gameplay yet; only the pause menu reads a controller)
+- [x] Grenade on a controller, and full controller play: twin sticks, RT fire, A/LT roll, X reload, RB/LB frag, every menu on the pad (0.35.0). Still to do: a real-pad check by Jacob
 - [ ] Pacing check with Jacob on the iPad: does wave 3 still spike? (The bot never dodges, so its deaths overstate it)
 - [x] Buildings and XCOM 2 style destruction that doesn't look bad; more street elements (0.15.0)
 - [ ] A city bus and bus-route props (no bus model in the repo or kit; Meshy job when signed in)
@@ -81,6 +81,7 @@ Jacob shelved the game on Dec 14 ("needs too much work to get it up to par") and
 - [ ] Stalker model is still 13k triangles with four 1024 px maps on desktop
 
 ## Done
+- [x] Controller support: twin-stick gameplay and every screen on the pad (studio pad kit) — 0.35.0
 - [x] Gun hold: stock in the shoulder, hands solved onto every gun, no rifle in the face — 0.21.0
 - [x] Brannigan's weapons: shotgun, machine gun and rocket launcher drops — 0.20.0
 - [x] Movement and mechanics pass: running slide fixed, rifle hits harder — 0.20.0

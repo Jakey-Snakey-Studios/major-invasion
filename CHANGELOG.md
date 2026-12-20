@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.35.0 (Dec 20, 2026) Controller Support
+Jacob: "Confirm that all games have controller support and are fully mapped." Before this, a controller could only pause and work the pause menu; now a whole mission plays on an Xbox or PlayStation pad.
+- **Twin-stick play.** Left stick moves, right stick aims with the same auto-aim as the touch stick (let go and the aim follows the way you run). Right trigger fires, A or the left trigger rolls, X reloads, RB or LB throws a frag at the auto-aim target, Start pauses and resumes.
+- **Every screen on the pad.** The studio pad kit drives the title, the mission list, the results screen, pause and settings, What's New and the benchmark results: the D-pad or left stick moves a glowing frame, A presses, B goes back (closes What's New, backs out of settings, resumes from pause, goes to the mission list from the results). Start on the title opens the missions. The old pause-menu-only controller code is folded into this, so two menu drivers never fight.
+- **Controls on screen.** Once you pick up the pad, the title shows the controller map and the pause menu says "Start To Resume". Clicking, touching or pressing a key hands control straight back to the mouse, keyboard or touch sticks.
+
 ## 0.34.1 (Dec 19, 2026) Clean Pickups
 Jacob: "Powerup assets are clipping and the lighting cone is not good." First pass checked on the RTX 4060 (the 0.34.0 cloud build was only checked on a software renderer).
 - **Clipping.** A kill beside a wall, car or barrier dropped its pickup inside it. Every drop is now pushed clear of solid boxes first (1.05 m for a heavy weapon, 0.6 m for health and frags). The heavy weapon spins at 1.1 m long (was 1.6 m), so it turns inside its ring instead of sweeping through bodies and lamp posts.

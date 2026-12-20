@@ -10,8 +10,11 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.34.1';
+export const VERSION = '0.35.0';
 export const CHANGES = [
+  ['0.35.0 Controller Support', 'Play a whole mission on an Xbox or PlayStation controller: left stick moves, right stick aims (with the same auto-aim as the touch stick), the right trigger fires, A or the left trigger rolls, X reloads, RB or LB throws a frag and Start pauses',
+    'Every screen works on the pad: the D-pad or left stick moves a glowing frame, A presses, B goes back. Start on the title opens the missions, and B on the results screen goes to the mission list',
+    'The title screen and the pause menu show the controller buttons once you pick up the pad'],
   ['0.34.1 Clean Pickups', 'Heavy weapons on the ground no longer clip into walls, cars, barriers or bodies: a drop is pushed clear of anything solid, and the gun spins inside its ring', 'The light column over a heavy weapon is now a short soft glow that fades upward, instead of a tall bright cone', 'Concrete barriers block where they stand: their collision was turned sideways, so you could walk through their ends'],
   ['0.34.0 Cleaner Fights', 'Fewer pickups: no more ammo drops (the rifle never runs out now), and health and frags are rarer, with at most two on the street at once. Heavy weapons drop a bit more often.',
     'Strike and Supply are gone.', 'Frags aim themselves at the biggest bunch of zombies in range and go off the moment they hit something. Tap Frag to throw.',
@@ -335,16 +338,26 @@ const fragUp = e => { if (!FD.on || e.pointerId !== FD.id) return; if (NADE.hold
 addEventListener('pointerup', fragUp); addEventListener('pointercancel', fragUp); btn('bRel', () => IN.reload = true);
 // screen-space stick -> world direction (the camera looks north, screen up is -z)
 const stickVec = st => { if (!st) return [0, 0, 0]; const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy) / 58; if (l < 0.18) return [0, 0, 0]; const k = Math.min(1, (l - 0.18) / 0.82) / (Math.hypot(dx, dy) || 1); return [dx * k, dy * k, Math.min(1, l)] };
+// right stick (touch or controller) -> aim, with auto-aim; at rest the aim drifts toward the way you move
+function stickAim(ax, az, al) {
+  if (al > 0.05) { // auto-aim: the nearest enemy inside a 24 degree cone (input projected onto the target) wins
+    const a0 = Math.atan2(ax, az); let best = null, bs = 1e9; for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 24) continue; const da = Math.abs(angDiff(a0, Math.atan2(dx, dz))); if (da > 0.42) continue; const s = da * 8 + d * 0.15; if (s < bs) { bs = s; best = e } }
+    let tx = ax, tz = az; if (best) { tx = best.x - P.x; tz = best.z - P.z; IN_AIMDIST.v = Math.hypot(tx, tz) } else IN_AIMDIST.v = 11;
+    const cur = Math.atan2(IN.ax, IN.az), want = Math.atan2(tx, tz), turn = clamp(angDiff(cur, want), -14 / 60, 14 / 60) + (best ? 0 : angDiff(cur, want) * 0.7); const na = cur + (best ? turn : angDiff(cur, want)); IN.ax = Math.sin(na); IN.az = Math.cos(na) }
+  else if (Math.hypot(IN.mx, IN.mz) > 0.3) { IN.ax += (IN.mx - IN.ax) * 0.2; IN.az += (IN.mz - IN.az) * 0.2 }
+}
 function readInput() {
   if (G.testIn) return; // tests drive IN directly
   if (G.bot) return botInput();
+  if (padOn && padGp) { // controller (0.35.0): twin sticks like touch; the pad wins while it was the last thing used
+    const gp = padGp, dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+    let mx = dz(gp.axes[0] || 0), mz = dz(gp.axes[1] || 0); const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
+    if (!mx && !mz) { mx = (KEY.KeyD || KEY.ArrowRight ? 1 : 0) - (KEY.KeyA || KEY.ArrowLeft ? 1 : 0); mz = (KEY.KeyS || KEY.ArrowDown ? 1 : 0) - (KEY.KeyW || KEY.ArrowUp ? 1 : 0) }
+    IN.mx = mx; IN.mz = mz;
+    const ax = dz(gp.axes[2] || 0), az = dz(gp.axes[3] || 0), al = Math.min(1, Math.hypot(ax, az)), rt = gp.buttons[7] ? gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0) : 0;
+    IN.fire = rt > 0.25; stickAim(ax, az, al); return }
   if (TOUCH) { const [mx, mz] = stickVec(ST.L); IN.mx = mx; IN.mz = mz;
-    const [ax, az, al] = stickVec(ST.R); IN.fire = al > 0.4;
-    if (al > 0.05) { // auto-aim: the nearest enemy inside a 24 degree cone (input projected onto the target) wins
-      const a0 = Math.atan2(ax, az); let best = null, bs = 1e9; for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 24) continue; const da = Math.abs(angDiff(a0, Math.atan2(dx, dz))); if (da > 0.42) continue; const s = da * 8 + d * 0.15; if (s < bs) { bs = s; best = e } }
-      let tx = ax, tz = az; if (best) { tx = best.x - P.x; tz = best.z - P.z; IN_AIMDIST.v = Math.hypot(tx, tz) } else IN_AIMDIST.v = 11;
-      const cur = Math.atan2(IN.ax, IN.az), want = Math.atan2(tx, tz), turn = clamp(angDiff(cur, want), -14 / 60, 14 / 60) + (best ? 0 : angDiff(cur, want) * 0.7); const na = cur + (best ? turn : angDiff(cur, want)); IN.ax = Math.sin(na); IN.az = Math.cos(na) }
-    else if (Math.hypot(IN.mx, IN.mz) > 0.3) { IN.ax += (IN.mx - IN.ax) * 0.2; IN.az += (IN.mz - IN.az) * 0.2 } }
+    const [ax, az, al] = stickVec(ST.R); IN.fire = al > 0.4; stickAim(ax, az, al) }
   else { IN.mx = (KEY.KeyD || KEY.ArrowRight ? 1 : 0) - (KEY.KeyA || KEY.ArrowLeft ? 1 : 0); IN.mz = (KEY.KeyS || KEY.ArrowDown ? 1 : 0) - (KEY.KeyW || KEY.ArrowUp ? 1 : 0); if (mouse.on) mouseAim(); IN.fire = mouse.down }
 }
 // the bot: plays the Showcase and the automated playtests (kites, picks the nearest seen threat, frags clusters, calls stratagems)
@@ -431,20 +444,39 @@ function applySet() { setSfxVol(SET.sfx); setMusicOn(SET.mus); $('pSfx').textCon
   $('pMotion').textContent = $('bMotion').textContent; try { localStorage.setItem('mi_set', JSON.stringify(SET)) } catch (e) {} }
 $('pSfx').onclick = () => { SET.sfx = SET.sfx >= 1 ? 0.5 : SET.sfx > 0 ? 0 : 1; applySet() }; $('pMus').onclick = () => { SET.mus = !SET.mus; applySet() };
 $('pMotion').onclick = () => { $('bMotion').click(); applySet() };
-// controller: Menu (9) toggles, B (1) backs out, the D-pad or left stick moves between buttons, A (0) presses
-let padPrev = [], padI = 0, padT = 0;
-function padButtons() { return [...$('pause').querySelectorAll('.btn')].filter(b => b.offsetParent) }
-function padFocus(i) { const b = padButtons(); if (!b.length) return; padI = (i + b.length) % b.length; if (navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) b[padI].focus({ preventScroll: true }) }
+// controller (0.35.0): Start pauses and resumes (also from Settings), Start on the title opens the missions. In a mission the pad
+// plays twin-stick: left stick moves, right stick aims (same auto-aim as the touch stick), RT fires, A or LT rolls, X reloads,
+// RB or LB throws a frag (auto aim). Every menu (title, missions, results, pause, settings, What's New, benchmark) is driven by
+// the studio pad kit (jss-pad.js): D-pad or left stick moves the frame, A presses, B backs out.
+let padPrev = [], padOn = false, padGp = null, padGrace = 0;
+function padFocus() { if (window.JSSPAD) JSSPAD.refresh() } // the kit picks the first button of the new panel
+const benchUp = () => $('bench').classList.contains('on');
 function pollPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (const p of pads) if (p) { gp = p; break } if (!gp) return;
-  const pr = i => gp.buttons[i] && gp.buttons[i].pressed, edge = i => pr(i) && !padPrev[i];
-  if (edge(9) && G.state === 'play') G.paused ? resume() : pause();
-  else if (G.paused) { const ay = gp.axes[1] || 0, t = performance.now();
-    if (edge(1)) $('pause').classList.contains('set') ? setPanel(false) : resume();
-    else if (edge(0)) { const b = padButtons()[padI]; if (b) b.click() }
-    else if (edge(12) || (ay < -0.6 && t - padT > 220)) { padT = t; padFocus(padI - 1) } else if (edge(13) || (ay > 0.6 && t - padT > 220)) { padT = t; padFocus(padI + 1) } }
+  const J = window.JSSPAD, gp = J && !G.showcase ? J.pad() : null;
+  const on = !!gp && (J.active || gp.buttons.some(b => b.pressed) || gp.axes.some(v => Math.abs(v) > 0.5)) && !G.bot; // a press counts even before the kit sees it
+  padGp = gp;
+  if (on !== padOn) { padOn = on; document.documentElement.classList.toggle('pad', on); if (!on) { IN.fire = false; IN.mx = IN.mz = 0 } }
+  if (!gp) { padPrev = []; return }
+  const pr = i => !!(gp.buttons[i] && gp.buttons[i].pressed), edge = i => pr(i) && !padPrev[i];
+  if (on && edge(9)) {
+    if (G.state === 'play' && !benchUp()) { if (G.paused) resume(); else { pause(); padGrace = performance.now() + 250 } }
+    else if (G.state === 'title' && $('title').classList.contains('on') && !$('changes').classList.contains('on') && $('bPlay').style.display !== 'none') $('bPlay').click();
+  } else if (on && G.state === 'play' && !G.paused && !benchUp()) {
+    if (edge(0) || edge(6)) IN.dash = true; if (edge(2)) IN.reload = true; if ((edge(5) || edge(4)) && !NADE.hold) fragNow();
+  }
   padPrev = gp.buttons.map(b => b.pressed);
 }
+window.JSS_PAD = {
+  playing: () => G.showcase || G.bot || (G.state === 'play' && !G.paused && !benchUp()) || performance.now() < padGrace,
+  start: () => {}, // Start is handled in pollPad above
+  back: () => {
+    if ($('changes').classList.contains('on')) { $('changes').classList.remove('on'); return true }
+    if (G.paused) { $('pause').classList.contains('set') ? setPanel(false) : resume(); return true }
+    if (benchUp()) { $('bBack').click(); return true }
+    if ($('end').classList.contains('on')) { $('bMenu').click(); return true }
+    return false;
+  }
+};
 
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
