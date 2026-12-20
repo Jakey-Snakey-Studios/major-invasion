@@ -46,7 +46,7 @@
 <title>Major Invasion</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.35.1","./src/audio.js":"./src/audio.js?v=0.35.1","./src/cast.js":"./src/cast.js?v=0.35.1","./src/core.js":"./src/core.js?v=0.35.1","./src/fx.js":"./src/fx.js?v=0.35.1","./src/game.js":"./src/game.js?v=0.35.1","./src/horde.js":"./src/horde.js?v=0.35.1","./src/lineup.js":"./src/lineup.js?v=0.35.1","./src/missions.js":"./src/missions.js?v=0.35.1","./src/world.js":"./src/world.js?v=0.35.1"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./src/actors.js":"./src/actors.js?v=0.36.0","./src/audio.js":"./src/audio.js?v=0.36.0","./src/cast.js":"./src/cast.js?v=0.36.0","./src/core.js":"./src/core.js?v=0.36.0","./src/fx.js":"./src/fx.js?v=0.36.0","./src/game.js":"./src/game.js?v=0.36.0","./src/horde.js":"./src/horde.js?v=0.36.0","./src/lineup.js":"./src/lineup.js?v=0.36.0","./src/missions.js":"./src/missions.js?v=0.36.0","./src/world.js":"./src/world.js?v=0.36.0"}}</script>
 <style>
 /* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
    Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
@@ -143,13 +143,16 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
 @media (max-height:440px){#pause .logo{font-size:40px;margin-bottom:0}#pause .panel{gap:7px}#pause .btn{min-height:40px;padding:8px 20px;font-size:17px}#bPause{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}}
 #loadbar{width:220px;height:3px;background:#1d262c;margin:0 auto}
 #bench{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(6,9,14,.86)}#bench.on{display:grid}#bench .panel{max-width:min(560px,92vw);background:#121820;border:1px solid var(--edge);padding:22px 24px;text-align:left}#bench h3{font:900 30px BSS;margin:0 0 4px;text-align:center}#bench .sub{font:500 14px Plex;color:var(--khaki);text-align:center;margin-bottom:14px}#bench table{width:100%;border-collapse:collapse;font:500 15px Plex}#bench td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07)}#bench td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#bench .row{justify-content:center;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}#benchTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:59;font:800 15px BSS;letter-spacing:.06em;color:#14100a;background:var(--amber);padding:6px 14px;display:none}#benchTag.on{display:block}
+/* 0.36.0 PC first: key hints on the desktop gear plates, and a larger HUD on 1440p and up */
+html:not(.touch) #gear .plate::after{content:attr(data-k);margin-left:7px;padding:0 5px;border:1px solid var(--edge);font:600 11px Plex;opacity:.7}html.pad #gear .plate::after{content:attr(data-p)}
+@media (min-width:2200px) and (min-height:1200px){html:not(.touch) :is(#card,#gear,#objw,#boss,#bPause,.scr .panel,#bench .panel){zoom:1.3}}
 </style>
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
 <div id="hud">
   <div id="card" class="plate"><div id="por"></div><div id="hpw"><div class="nm">Brannigan<em>Resistance</em></div><div id="hpb"><i id="hpI"></i></div>
     <div id="ammo"><span id="aN">30</span><span id="aL">Rifle</span></div></div></div>
-  <div id="gear"><div class="plate">Frag <b id="gN">3</b></div><div class="plate">Dash <span id="dsh"></span></div></div>
+  <div id="gear"><div class="plate" data-k="G" data-p="RB">Frag <b id="gN">3</b></div><div class="plate" data-k="Space" data-p="A">Dash <span id="dsh"></span></div></div>
   <div id="objw" class="plate"><div id="obj">Wave 1 Of 4</div><small><span id="kN">0</span> Kills</small></div>
   <div id="boss" class="plate">The Marauder<div><i id="bossI"></i></div></div>
   <div id="msg"><b id="msgT"></b><span id="msgS"></span></div>
@@ -175,7 +178,7 @@ html.paused #msg,html.paused #arrows{visibility:hidden}
   <div class="hint">Esc Or P To Resume</div><div class="hint p">Start To Resume · B Back</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
 <script src="jss-pad.js?v=0.35.1"></script>
-<script type="module" src="src/game.js?v=0.35.1"></script>
+<script type="module" src="src/game.js?v=0.36.0"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

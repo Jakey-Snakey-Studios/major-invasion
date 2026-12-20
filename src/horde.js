@@ -17,7 +17,7 @@ const FPS = TOUCH ? 20 : 24;
 const CLIPS = [['run', 'Run', true, 9], ['walk', 'Walk', true, 9], ['attack', 'Zombie Scream', false, 1.2], ['hit', 'Hit Reaction', false, 0.6], ['die', 'Shot and Fall Forward', false, 9]];
 export const HKEYS = ['h_worker', 'h_officer', 'h_runner'];
 const FILES = { h_worker: ['worker', 1.78], h_officer: ['officer', 1.8], h_runner: ['runner', 1.72] };
-export const HMAX = TOUCH ? 240 : 360;   // instances per type (alive plus falling bodies)
+export const HMAX = TOUCH ? 240 : 480;  /* 0.36.0 PC first: was 360 on desktop */   // instances per type (alive plus falling bodies)
 const TYPES = {};
 
 export async function loadHorde() {

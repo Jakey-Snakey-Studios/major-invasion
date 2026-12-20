@@ -20,7 +20,8 @@ export const ARENA = 40;
 
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, 1.25); // one sharpness rule for every device
+// 0.36.0 PC first: desktop renders at the screen's own sharpness up to 2x (RTX target); touch keeps the 1.25 cap
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.25 : 2);
 const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,

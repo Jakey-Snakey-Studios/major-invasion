@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.35.1';
+export const VERSION = '0.36.0';
 export const CHANGES = [
+  ['0.36.0 PC First', 'Built for the PC now: sharper picture and shadows on desktop, a bigger horde (up to 440 on screen, measured smooth to 460 on the RTX), a steady 60 fps cap on fast screens, key hints on the Frag and Dash plates, and a larger HUD at 1440p. Touch play is unchanged.'],
   ['0.35.1 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.35.0 Controller Support', 'Play a whole mission on an Xbox or PlayStation controller: left stick moves, right stick aims (with the same auto-aim as the touch stick), the right trigger fires, A or the left trigger rolls, X reloads, RB or LB throws a frag and Start pauses',
     'Every screen works on the pad: the D-pad or left stick moves a glowing frame, A presses, B goes back. Start on the title opens the missions, and B on the results screen goes to the mission list',
@@ -167,8 +168,9 @@ function stepDirector(dt) {
 // before it arrives are for the weapon drop and the barrels. The horde cap adapts like CAP: it grows while 95% of frames
 // stay under 18 ms and drops fast past 24 ms; the device's last cap is saved. The total is twice the cap. No heavy weapon at the start: the first drops 25 s into the fight, then every 45 s
 // (a Minigun's piercing rounds down one street ground a 320-zombie horde in 50 s without a scratch in the bot test).
-const HC_MIN = TOUCH ? 80 : 140, HC_MAX = Math.min(HMAX - 20, TOUCH ? 220 : 320), HC_KEY = 'mi-hcap';
-let HCAP = (() => { try { const v = +localStorage.getItem(HC_KEY); return v ? clamp(v - 20, HC_MIN, HC_MAX) : TOUCH ? 120 : 200 } catch (e) { return TOUCH ? 120 : 200 } })();
+/* 0.36.0 PC first: desktop horde 180 to 440 (was 140 to 320), starting at 280; new key so old desktop caps don't hold it back */
+const HC_MIN = TOUCH ? 80 : 180, HC_MAX = Math.min(HMAX - 20, TOUCH ? 220 : 440), HC_KEY = TOUCH ? 'mi-hcap' : 'mi-hcap-pc';
+let HCAP = (() => { try { const v = +localStorage.getItem(HC_KEY); return v ? clamp(v - 20, HC_MIN, HC_MAX) : TOUCH ? 120 : 280 } catch (e) { return TOUCH ? 120 : 280 } })();
 const hFT = []; let hT = 0;
 function stepHCap(raw) {
   if (!(raw > 0 && raw < 0.25)) return; hFT.push(raw * 1000); hT += raw; if (hT < 2) return;
@@ -480,7 +482,7 @@ window.JSS_PAD = {
 };
 
 // ---------- the frame ----------
-let last = performance.now(), perfT = 0, perfN = 0;
+let last = performance.now(), perfT = 0, perfN = 0, fcapT = 0;
 function tick(rdt, doDraw = true) {
   CLOCK.f = (CLOCK.f || 0) + 1;
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
@@ -501,7 +503,9 @@ function tick(rdt, doDraw = true) {
   if (doDraw) draw();
 }
 // gameplay runs in steps of at most 1/30 s, so a slow frame never changes how the game plays; one render per frame
-function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) return; const raw = (now - last) / 1000; last = now; if (G.paused) return;
+function frame(now) { requestAnimationFrame(frame); pollPad(); if (G.manual) return;
+  /* 0.36.0 PC first: 60 fps cap on desktop (high-refresh screens skip frames); the benchmark and Horde Test stay uncapped */
+  if (!TOUCH && !BENCH.on) { if (now < fcapT - 2) return; fcapT = Math.max(fcapT + 1000 / 60, now) } const raw = (now - last) / 1000; last = now; if (G.paused) return;
   const n = Math.min(4, Math.max(1, Math.ceil(raw / (1 / 30) - 0.01))), st = Math.min(raw, 4 / 30) / n; for (let i = 0; i < n; i++) tick(st, i === n - 1);
   if (G.state === 'play' && !BENCH.on) { stepCap(raw); if (G.phase === 'horde') stepHCap(raw) }
   if (G.state === 'play') { perfT += raw; perfN++; if (perfT > 3) { if (perfT / perfN > 1 / 45) lowerRes(); perfT = perfN = 0 } } }
@@ -598,7 +602,7 @@ $('bBench').onclick = runBench;
 
 // ---------- horde test (0.24.0): how many zombies this device holds at 60 fps ----------
 // Steps the alive count up (12, 20, 30, 40, 50), topping the horde back up as the bot kills them, and times every frame at each step.
-const HORDE = TOUCH ? [60, 100, 140, 180, 220] : [100, 160, 220, 280, 340], H_WARM = 3000, H_LEN = 9000;  // 0.29.0: the instanced horde (was 12 to 50 full rigs)
+const HORDE = TOUCH ? [60, 100, 140, 180, 220] : [160, 240, 320, 400, 460], H_WARM = 3000, H_LEN = 9000;  // 0.29.0: the instanced horde (was 12 to 50 full rigs)
 function runHorde() {
   if (BENCH.on || G.state === 'load') return; BENCH.on = true;
   G.bot = true; $('bench').classList.remove('on'); start();

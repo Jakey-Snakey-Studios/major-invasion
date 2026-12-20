@@ -1,5 +1,14 @@
 # Major Invasion Changelog
 
+## 0.36.0 (Dec 20, 2026) PC First
+Jacob, Dec 20: every game but Scrap Dome is now built, tuned and signed off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller, 60 fps cap). The iPad mini is no longer the gate; touch play is unchanged.
+- **Desktop high tier.** Desktop renders at the screen's own sharpness up to 2x (was capped at 1.25x for every device) and the moon's shadow map is 2048 (touch keeps 1024 and 1.25x). The safety net that lowers resolution when frames slow is unchanged.
+- **Bigger horde on PC.** Horde Night's adaptive cap on desktop is 180 to 440 zombies at once, starting at 280 (was 140 to 320, starting at 200); 480 instances per type (was 360) and room for 600 blob shadows. The desktop cap is saved under a new key, so a lower cap saved by older builds doesn't hold it back. Horde Test on desktop now steps 160, 240, 320, 400, 460. Touch stays 80 to 220.
+- **60 fps cap.** Desktop play is held to 60 fps on high-refresh screens (frames are paced, not dropped on a 60 Hz screen). Benchmark and Horde Test stay uncapped so they still measure headroom.
+- **PC controls and layout.** The Frag and Dash plates show their keys (G, Space), or RB and A once a controller is in use. On 1440p and larger screens the HUD, menus and results panels are 30% larger. Touch buttons stay hidden on desktop; the title already lists the keyboard and controller maps.
+- **Backlog.** The iPad Benchmark and Horde Test gates are retired; device passes, pacing and look checks are now on the PC.
+- **RTX check (headless Edge, muted, 1920x1080, RTX 4060):** Horde Night with the bot held 60 fps (59.6 to 60.1 every 5 s) up to 186 horde zombies on screen, 127 draw calls, 514k triangles, no console errors. Horde Test (uncapped): 160 and 240 zombies 158 fps with 95% of frames under 6.2 ms, 320 at 147 fps (12.1 ms), 400 at 102 fps (18.0 ms), 460 at 114 fps (12.2 ms), 0 hitches: Smooth Up To 460. A first run taken while other tests shared the GPU was discarded. Touch tier (?tier=touch, 1180x820) loads with 1024 shadows, the 1.25x pixel-ratio cap and its three touch buttons.
+
 ## 0.35.1 (Dec 20, 2026) Hidden Pointer
 Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
 
