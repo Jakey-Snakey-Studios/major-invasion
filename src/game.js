@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.35.0';
+export const VERSION = '0.35.1';
 export const CHANGES = [
+  ['0.35.1 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.35.0 Controller Support', 'Play a whole mission on an Xbox or PlayStation controller: left stick moves, right stick aims (with the same auto-aim as the touch stick), the right trigger fires, A or the left trigger rolls, X reloads, RB or LB throws a frag and Start pauses',
     'Every screen works on the pad: the D-pad or left stick moves a glowing frame, A presses, B goes back. Start on the title opens the missions, and B on the results screen goes to the mission list',
     'The title screen and the pause menu show the controller buttons once you pick up the pad'],

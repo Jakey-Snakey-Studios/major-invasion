@@ -1,5 +1,8 @@
 # Major Invasion Changelog
 
+## 0.35.1 (Dec 20, 2026) Hidden Pointer
+Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
+
 ## 0.35.0 (Dec 20, 2026) Controller Support
 Jacob: "Confirm that all games have controller support and are fully mapped." Before this, a controller could only pause and work the pause menu; now a whole mission plays on an Xbox or PlayStation pad.
 - **Twin-stick play.** Left stick moves, right stick aims with the same auto-aim as the touch stick (let go and the aim follows the way you run). Right trigger fires, A or the left trigger rolls, X reloads, RB or LB throws a frag at the auto-aim target, Start pauses and resumes.
