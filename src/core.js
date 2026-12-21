@@ -21,7 +21,7 @@ export const ARENA = 40;
 // ---------- renderer ----------
 export const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !TOUCH, powerPreference: 'high-performance' });
 // 0.36.0 PC first: desktop renders at the screen's own sharpness up to 2x (RTX target); touch keeps the 1.25 cap
-export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.25 : 2);
+export let PR = +Q.get('pr') || Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5); /* 0.36.1 speed pass: desktop up to 1.5x (was 2x) */
 const PR_MIN = TOUCH ? 0.85 : 1.0;
 R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
 // One light stack on every device (Dead Man's Hand recipe): AgX tone mapping, exponential fog, PMREM environment,
@@ -31,7 +31,9 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; // one shadow
 export const S = new THREE.Scene();
 S.background = new THREE.Color(0x070b12); S.fog = new THREE.FogExp2(0x070b12, 0.0065); // 0.30.0: darker night, lit by the street lights
 export const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 1, 200);
-export const draw = () => R.render(S, cam);
+/* 0.36.1 speed pass: the moon's shadow is redrawn every other frame (Steel Badge's trick); still shadows stay exact, moving ones lag one frame */
+R.shadowMap.autoUpdate = false; let shF = 0;
+export const draw = () => { R.shadowMap.needsUpdate = !(shF++ & 1); R.render(S, cam) };
 export function fitView() {
   R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight;
   // keep about 34 m of street across the short axis whatever the screen shape

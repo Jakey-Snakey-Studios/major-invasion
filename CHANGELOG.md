@@ -1,5 +1,14 @@
 # Major Invasion Changelog
 
+## 0.36.1 (In Progress, Branch speed-pass) Speed Pass
+Jacob, Dec 21: every game should run as smoothly as Steel Badge and Dead Man's Hand, 100+ fps.
+- **No frame cap.** 0.36.0 held desktop to 60 fps; the game now runs at the screen's refresh rate.
+- **Sharpness tops out at 1.5x** on desktop (was 2x). Only high-DPI screens see a difference; a 1080p laptop at 100 to 125 % scaling renders exactly as before.
+- **Moon shadow every other frame** (Steel Badge's trick): still shadows unchanged, moving ones trail one frame. Same 2048 map.
+- Measured (headless Chrome on the RTX 4060, 1920x1080, Horde Night with the bot, 200 to 300 zombies alive, other sessions on the GPU): frame cost median 6.1 to 7.3 ms (0.36.0: 7.2 to 8.5), slowest 5 % 9.6 to 12.0 ms (0.36.0: 10.7 to 12.0). About 140 fps on average with dips to the high 80s; the two versions' slow frames overlap within the noise.
+- Where the time goes: at 640x360 a frame still costs 5.7 ms, so pixels are not the limit. The profile shows the wait for the GPU to finish the frame (about 16 % of the time), then `collide` in world.js (5 %: every enemy against every cover box), then three.js scene upkeep.
+- Tried and dropped: one blast light and one fire light on PC (as on touch). No measurable gain, so PC keeps two of each.
+
 ## 0.36.0 (Dec 20, 2026) PC First
 Jacob, Dec 20: every game but Scrap Dome is now built, tuned and signed off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller, 60 fps cap). The iPad mini is no longer the gate; touch play is unchanged.
 - **Desktop high tier.** Desktop renders at the screen's own sharpness up to 2x (was capped at 1.25x for every device) and the moon's shadow map is 2048 (touch keeps 1024 and 1.25x). The safety net that lowers resolution when frames slow is unchanged.
