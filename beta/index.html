@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script>
+(function () { /* JSS-FIT v3 (Jakey Snakey Studios, Dec 16 2026). Home Screen fit: iOS gives installed web apps a viewport
+     that stops short of the bottom of the screen (a black strip, bottom buttons cut off). When running from the Home Screen,
+     find the real screen height and stretch window.innerHeight, html/body and every full-screen layer to it.
+     v3: newer iOS reports 100lvh just as short, so fall back to the screen itself (Storm Talon fix, Dec 13, now in every game);
+     layers go back to normal when the gap goes away (turning the phone left them the old height, off the screen);
+     full-screen layers added inside the game (menus, overlays) are stretched too; re-checks after a turn settles. */
+  var sa = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches));
+  if (!sa) return;
+  /* (Dec 18) phones only: on the iPad the stretch pushed the bottom of the game off the screen and made the HUD jump (Crumple Zone 0.9.19 fix) */
+  if (Math.min(screen.width, screen.height) >= 600) return;
+  var de = document.documentElement, pr = document.createElement('div');
+  pr.style.cssText = 'position:absolute;left:-9px;top:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
+  de.appendChild(pr);
+  var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  var raw = function () { return d && d.get ? d.get.call(window) : de.clientHeight };
+  var H = 0, st = document.createElement('style'); de.appendChild(st);
+  function measure() { // cheap; the page is only touched when the answer actually changes
+    var sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+    var w = window.innerWidth, ih = raw(), p = pr.offsetHeight, cap = (w > ih ? sw : sh) + 2;
+    var h = (p > ih + 16 && p - ih < 160 && p <= cap) ? p : 0;
+    if (!h) { var s = cap - 2; if (s > ih + 16 && s - ih < 160) h = s } // 100lvh is short too: use the screen itself
+    if (h === H) return false; H = h; return true }
+  try { Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return H || raw() } }) } catch (e) {}
+  function fit(el) { var c; if (el.dataset.jssFit) { el.style.height = H ? H + 'px' : ''; el.style.bottom = H ? 'auto' : ''; return }
+    if (!H) return; c = getComputedStyle(el); if (c.position !== 'fixed' || c.top !== '0px' || c.bottom !== '0px') return;
+    el.dataset.jssFit = 1; el.style.height = H + 'px'; el.style.bottom = 'auto' }
+  function all() { st.textContent = H ? 'html,body{height:' + H + 'px!important;min-height:' + H + 'px}' : '';
+    if (!document.body) return; var a = document.body.querySelectorAll(H ? '*' : '[data-jss-fit]'); for (var i = 0; i < a.length; i++) fit(a[i]) }
+  var pend = [], raf = 0;
+  function added(ms) { if (!H) return; for (var i = 0; i < ms.length; i++) for (var n = ms[i].addedNodes, k = 0; k < n.length; k++) if (n[k].nodeType === 1) pend.push(n[k]);
+    if (pend.length && !raf) raf = requestAnimationFrame(function () { raf = 0; var p = pend; pend = [];
+      for (var i = 0; i < p.length; i++) if (p[i].isConnected) { fit(p[i]); var q = p[i].children.length ? p[i].querySelectorAll('*') : []; if (q.length < 400) for (var j = 0; j < q.length; j++) fit(q[j]) } }) }
+  function check() { if (measure()) all() }
+  function soon() { check(); setTimeout(check, 300); setTimeout(check, 900) }
+  measure();
+  addEventListener('DOMContentLoaded', function () { all(); try { new MutationObserver(added).observe(document.body, { childList: true, subtree: true }) } catch (e) {} });
+  addEventListener('load', function () { check(); all(); setTimeout(check, 400); setTimeout(check, 1200) });
+  addEventListener('resize', check); addEventListener('orientationchange', soon); addEventListener('pageshow', soon);
+  if (window.visualViewport) visualViewport.addEventListener('resize', check);
+})();
+</script>
+<title>Major Invasion</title>
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./beta/src/actors.js":"./beta/src/actors.js?v=0.36.1","./beta/src/audio.js":"./beta/src/audio.js?v=0.36.1","./beta/src/cast.js":"./beta/src/cast.js?v=0.36.1","./beta/src/core.js":"./beta/src/core.js?v=0.36.1","./beta/src/fx.js":"./beta/src/fx.js?v=0.36.1","./beta/src/game.js":"./beta/src/game.js?v=0.36.1","./beta/src/horde.js":"./beta/src/horde.js?v=0.36.1","./beta/src/lineup.js":"./beta/src/lineup.js?v=0.36.1","./beta/src/missions.js":"./beta/src/missions.js?v=0.36.1","./beta/src/world.js":"./beta/src/world.js?v=0.36.1"}}</script>
+<style>
+/* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
+   Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
+@font-face{font-family:'BSS';src:url(fonts/big-shoulders-stencil-display-latin-900-normal.woff2) format('woff2');font-weight:900}
+@font-face{font-family:'BSS';src:url(fonts/big-shoulders-stencil-display-latin-800-normal.woff2) format('woff2');font-weight:800}
+@font-face{font-family:'Plex';src:url(fonts/ibm-plex-sans-condensed-latin-500-normal.woff2) format('woff2');font-weight:500}
+@font-face{font-family:'Plex';src:url(fonts/ibm-plex-sans-condensed-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Plex';src:url(fonts/ibm-plex-sans-condensed-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{--ink:#0c1219;--steel:#1a232b;--edge:#3b4a52;--khaki:#d8cfb2;--dim:#93a0a6;--amber:#ffb066;--alien:#5dff9a;--blood:#ff5a40;--cy:#9fe8ff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--khaki);font-family:Plex,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .25s}
+html.shot #c{filter:saturate(.45) contrast(1.18) brightness(1.04)}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 68%,rgba(0,4,8,.35))}
+html.shot #vig{background:radial-gradient(ellipse at center,transparent 35%,rgba(0,20,8,.7))}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 60px rgba(255,40,24,.38)}#hurt.on{animation:hurt .28s ease-out}
+@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+.plate{background:linear-gradient(170deg,rgba(30,40,48,.9),rgba(12,18,24,.88));border:1px solid var(--edge);clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}#hud.on{display:block}
+/* squad card: portrait in a tag, health, ammo */
+#card{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;gap:10px;padding:8px 12px 8px 8px;align-items:stretch}
+#por{width:58px;height:58px;background:#0a0f14 center/cover;border:1px solid var(--edge);flex:none;filter:contrast(1.05)}
+#card .nm{font:800 17px/1 BSS;letter-spacing:.04em;color:var(--khaki)}#card .nm em{font:600 13px Plex;color:var(--dim);font-style:normal;margin-left:6px;letter-spacing:0}
+#hpb{width:170px;height:8px;background:#0b1015;margin:6px 0 6px;border:1px solid #2a363d}#hpb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c9e9a0,#e8f2c8);transition:width .15s}
+#hpw.low #hpb i{background:var(--blood)}
+#ammo{display:flex;align-items:baseline;gap:8px;white-space:nowrap}#aN{font:900 26px/0.9 BSS;color:var(--amber);min-width:34px;font-variant-numeric:tabular-nums}
+#aL{font:600 13px Plex;color:var(--dim)}#mags{display:inline-flex;gap:3px}#mags i{width:5px;height:13px;background:var(--amber)}#mags i.x{background:#2a343a}
+#gear{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 84px);display:flex;gap:6px}
+#gear div{padding:5px 10px;font:600 13px Plex;color:var(--dim);display:flex;align-items:center;gap:6px}#gear b{font:900 18px BSS;color:var(--khaki)}
+#dsh{display:inline-flex;gap:3px}#dsh i{width:12px;height:5px;background:var(--cy)}#dsh i.x{background:#2a343a}
+#objw{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));text-align:right;padding:8px 14px}
+#obj{font:800 19px BSS;letter-spacing:.03em}#objw small{display:block;font:600 13px Plex;color:var(--dim);margin-top:2px}
+#msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#msg.on{animation:msg 2.6s ease-out forwards}@keyframes msg{0%{opacity:0;transform:translate(-50%,8px)}10%{opacity:1;transform:translate(-50%,0)}75%{opacity:1}100%{opacity:0}}
+#msgT{display:block;font:900 clamp(34px,6vw,58px)/1 BSS;letter-spacing:.03em;color:var(--khaki)}#msgS{font:600 15px Plex;color:var(--dim)}
+#boss{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 4px);width:min(420px,46vw);display:none;text-align:center;font:800 16px BSS;letter-spacing:.06em;color:var(--alien);padding:6px 12px 8px}
+#boss.on{display:block}#boss div{height:7px;background:#0b1512;margin-top:4px;border:1px solid #234a36}#boss i{display:block;height:100%;width:100%;background:var(--alien)}
+.arrow{position:absolute;left:0;top:0;width:0;height:0;margin:-9px 0 0 -9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:17px solid var(--alien);filter:drop-shadow(0 0 5px rgba(93,255,154,.7));display:none}
+.arrow.lz{border-bottom-color:var(--cy);filter:drop-shadow(0 0 5px rgba(80,220,255,.7))}.arrow.boss{border-bottom-color:var(--alien)}.arrow.obj{border-bottom-color:#ffc04a;filter:drop-shadow(0 0 6px rgba(255,192,74,.8))}.arrow.zed{border-bottom-color:#ff4a3a;filter:drop-shadow(0 0 4px rgba(255,60,40,.6))}
+/* stratagem plates: left edge, under the card */
+.sb{position:fixed;z-index:4;left:max(12px,env(safe-area-inset-left));width:64px;height:60px;color:var(--khaki);font:800 13px BSS;letter-spacing:.05em;display:none;overflow:hidden;cursor:pointer;padding-top:4px}
+body.play .sb{display:block}.sb u{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.55);pointer-events:none;z-index:-1}.sb:not(.rdy){color:var(--dim)}.sb[data-cd]:not(.rdy)::after{content:attr(data-cd);position:absolute;left:6px;top:3px;font:600 12px Plex;color:var(--khaki)}html.touch .sb{width:72px;height:66px;padding-top:8px}html.touch #sSup{top:calc(max(10px,env(safe-area-inset-top)) + 212px)}
+.sb b{display:block;width:24px;height:24px;margin:2px auto 3px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.sb.rdy{border-color:currentColor;box-shadow:inset 0 0 14px -4px currentColor}.sb em{position:absolute;right:6px;top:3px;font:600 13px Plex;font-style:normal;opacity:.55}html.touch .sb em{display:none}
+#sAir{top:calc(max(10px,env(safe-area-inset-top)) + 128px);color:#ff8a60;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2 7 8 4v2l-8-2-1 5 3 2v2l-4-1-4 1v-2l3-2-1-5-8 2v-2l8-4z'/%3E%3C/svg%3E")}
+#sSup{top:calc(max(10px,env(safe-area-inset-top)) + 194px);color:#7cc6ff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l9 5v10l-9 5-9-5V7zm0 2.3L5.6 8 12 11.6 18.4 8zM5 9.7v6.1l6 3.4v-6.1zm14 0l-6 3.4v6.1l6-3.4z'/%3E%3C/svg%3E")}
+/* touch: floating sticks drawn as gun-sight reticles, action plates by the right thumb */
+.stk{position:fixed;left:0;top:0;width:128px;height:128px;margin:-64px 0 0 -64px;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s}
+.stk.on{opacity:1}.stk svg{position:absolute;inset:0}.stk i{position:absolute;left:44px;top:44px;width:40px;height:40px;border:2px solid var(--khaki);background:rgba(216,207,178,.14);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+#kR i{border-color:var(--amber);background:rgba(255,176,102,.18)}
+.tb{position:fixed;z-index:4;display:none;width:var(--tb);height:var(--tb);color:var(--khaki);font:800 14px BSS;letter-spacing:.05em;padding-top:4px;--tb:72px;--r:190px;--c:44px;right:calc(max(0px,env(safe-area-inset-right)) + var(--c) + var(--r) * var(--x) - var(--tb) / 2);bottom:calc(max(0px,env(safe-area-inset-bottom)) + var(--c) + var(--r) * var(--y) - var(--tb) / 2)}#bRel{--x:.978;--y:.208}#bFrag{--x:.682;--y:.731}#bDash{--x:.139;--y:.990}.tb i{position:absolute;right:6px;top:4px;font:900 15px BSS;font-style:normal;color:var(--khaki)}.tb.off{opacity:.4}.tb s{position:absolute;left:0;right:0;top:5px;display:flex;gap:3px;justify-content:center;text-decoration:none}.tb s i{position:static;width:10px;height:4px;background:currentColor}.tb s i.x{opacity:.25}#bDash b{margin-top:10px}
+html.touch body.play .tb{display:block}.tb b{display:block;width:22px;height:22px;margin:0 auto 2px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#bDash{color:var(--cy);--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 12l7-7v4h11v6H10v4z'/%3E%3C/svg%3E")}
+#bFrag{color:var(--amber);--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2h4v3h-4zM8 6h8l1 2a7 7 0 1 1-10 0z'/%3E%3C/svg%3E")}
+#bFrag.aim{box-shadow:inset 0 0 16px -3px var(--amber)}
+#bRel{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v3l5-4.5L12 1z'/%3E%3C/svg%3E")}
+/* screens */
+.scr{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(70% 70% at 50% 45%,rgba(8,14,20,.35),rgba(4,7,10,.9));z-index:6}.scr.on{display:grid}
+.panel{text-align:center;padding:20px}
+.logo{font:900 clamp(62px,12vw,120px)/.84 BSS;letter-spacing:.01em;color:var(--khaki);text-shadow:0 4px 30px rgba(0,0,0,.7)}
+.tag{font:600 15px Plex;color:var(--dim);margin:12px 0 22px}
+.btn{font:900 22px BSS;letter-spacing:.06em;color:#14100a;background:var(--amber);border:0;padding:13px 42px;cursor:pointer;min-height:50px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.btn:active{transform:translateY(1px);filter:brightness(1.1)}
+.btn.g{background:transparent;color:var(--khaki);border:1px solid var(--edge);font-size:17px;padding:10px 20px;min-height:46px;margin:0 4px}
+.keys{margin-top:18px;font:500 13px Plex;color:#7d8a90;line-height:1.7}html.touch .keys{display:none}html.pad .keys{display:none}html.pad .keys.p{display:block}.keys.p,#pause .hint.p{display:none}html.pad #pause .hint{display:none}html.pad #pause .hint.p{display:block}
+#ver{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font:600 13px Plex;color:#5d6a70;z-index:7}
+#title .row{margin-top:14px}
+#mis{z-index:7}#mis .panel{width:min(980px,96vw);max-height:100%;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
+#mList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;margin:12px 0}
+@media (max-height:440px){#mis .logo{font-size:34px!important}#mList{gap:7px;margin:8px 0}.mc{min-height:0;padding:8px 10px}.mc b{font-size:17px}.mc small{font-size:12.5px}}
+.mc{text-align:left;background:rgba(18,24,32,.88);border:1px solid var(--edge);padding:12px 14px;color:var(--khaki);cursor:pointer;min-height:96px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:start}
+.mc b{font:900 20px BSS;color:#f2ead8;letter-spacing:.03em}.mc small{grid-column:1/-1;font:500 14px/1.35 Plex;color:var(--khaki)}
+.mc:not(.lock):active{transform:translateY(1px)}.mc:focus-visible{outline:2px solid var(--amber)}.mc.lock{opacity:.5;cursor:default}
+.stars i{font-style:normal;font-size:20px;color:#3a4048;margin-left:2px}.stars i.on{color:var(--amber);text-shadow:0 0 10px rgba(255,180,60,.5)}
+#eStar .stars i{font-size:40px}#eStar .nb{font:900 18px BSS;color:var(--amber);letter-spacing:.08em;margin-top:2px}
+#eStar ul{list-style:none;padding:0;margin:8px 0 4px;font:500 15px/1.6 Plex;color:#7d8590}#eStar li::before{content:'✗ ';color:#7d3a30}#eStar li.ok{color:var(--khaki)}#eStar li.ok::before{content:'✓ ';color:var(--amber)}
+#end .btn{margin:6px 4px}
+#eS{display:flex;gap:22px;justify-content:center;margin:14px 0 24px}#eS span{font:600 13px Plex;color:var(--dim)}#eS b{display:block;font:900 34px BSS;color:var(--khaki)}
+#eK{font:800 18px BSS;color:var(--amber);letter-spacing:.06em}
+#changes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:84vh;overflow:auto;padding:20px 24px;z-index:9;display:none;text-align:left}#changes.on{display:block}
+#changes h3{font:900 28px BSS;margin-bottom:8px}#changes h4{font:800 17px BSS;color:var(--amber);margin:10px 0 6px}#changes li{font:500 14px/1.45 Plex;color:var(--khaki);margin:0 0 5px 18px}#changes .btn{margin-top:12px}
+html.sc .tb,html.sc .sb,html.sc #gear{display:none!important}html.touch #gear{display:none}
+@media (max-height:440px){#card{transform:scale(.82);transform-origin:0 0}#gear{top:calc(max(10px,env(safe-area-inset-top)) + 70px);transform:scale(.85);transform-origin:0 0}
+  #sAir{top:calc(max(10px,env(safe-area-inset-top)) + 106px)}#sSup{top:calc(max(10px,env(safe-area-inset-top)) + 170px)}.tb{--tb:62px;--r:140px;--c:36px;font-size:13px}html.touch .sb{height:62px;padding-top:6px}html.touch #sSup{top:calc(max(10px,env(safe-area-inset-top)) + 176px)}}
+/* pause (0.16.0): a plate button by the objective, Esc / P / the controller's Menu button, auto on background */
+#bPause{position:fixed;z-index:5;display:none;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 68px);width:52px;height:44px;cursor:pointer;color:var(--khaki)}
+body.play #bPause{display:block}#bPause b{display:block;width:18px;height:18px;margin:0 auto;background:linear-gradient(90deg,currentColor 0 34%,transparent 34% 66%,currentColor 66%)}
+#pause{z-index:8;background:rgba(4,7,10,.78)}#pause .panel{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:260px}
+#pause .logo{font-size:clamp(44px,8vw,70px);margin-bottom:8px}#pause .btn{width:260px}#pause .btn.g{margin:0}
+#pause .main{display:contents}#pause .sub{display:none}#pause.set .main{display:none}#pause.set .sub{display:flex;flex-direction:column;align-items:center;gap:10px}
+#pause .hint{font:500 13px Plex;color:#7d8a90;margin-top:6px}html.touch #pause .hint{display:none}
+html.paused #msg,html.paused #arrows{visibility:hidden}
+.btn:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+@media (max-height:440px){#pause .logo{font-size:40px;margin-bottom:0}#pause .panel{gap:7px}#pause .btn{min-height:40px;padding:8px 20px;font-size:17px}#bPause{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}}
+#loadbar{width:220px;height:3px;background:#1d262c;margin:0 auto}
+#bench{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(6,9,14,.86)}#bench.on{display:grid}#bench .panel{max-width:min(560px,92vw);background:#121820;border:1px solid var(--edge);padding:22px 24px;text-align:left}#bench h3{font:900 30px BSS;margin:0 0 4px;text-align:center}#bench .sub{font:500 14px Plex;color:var(--khaki);text-align:center;margin-bottom:14px}#bench table{width:100%;border-collapse:collapse;font:500 15px Plex}#bench td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07)}#bench td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#bench .row{justify-content:center;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}#benchTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:59;font:800 15px BSS;letter-spacing:.06em;color:#14100a;background:var(--amber);padding:6px 14px;display:none}#benchTag.on{display:block}
+/* 0.36.0 PC first: key hints on the desktop gear plates, and a larger HUD on 1440p and up */
+html:not(.touch) #gear .plate::after{content:attr(data-k);margin-left:7px;padding:0 5px;border:1px solid var(--edge);font:600 11px Plex;opacity:.7}html.pad #gear .plate::after{content:attr(data-p)}
+@media (min-width:2200px) and (min-height:1200px){html:not(.touch) :is(#card,#gear,#objw,#boss,#bPause,.scr .panel,#bench .panel){zoom:1.3}}
+</style>
+</head><body>
+<canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
+<div id="hud">
+  <div id="card" class="plate"><div id="por"></div><div id="hpw"><div class="nm">Brannigan<em>Resistance</em></div><div id="hpb"><i id="hpI"></i></div>
+    <div id="ammo"><span id="aN">30</span><span id="aL">Rifle</span></div></div></div>
+  <div id="gear"><div class="plate" data-k="G" data-p="RB">Frag <b id="gN">3</b></div><div class="plate" data-k="Space" data-p="A">Dash <span id="dsh"></span></div></div>
+  <div id="objw" class="plate"><div id="obj">Wave 1 Of 4</div><small><span id="kN">0</span> Kills</small></div>
+  <div id="boss" class="plate">The Marauder<div><i id="bossI"></i></div></div>
+  <div id="msg"><b id="msgT"></b><span id="msgS"></span></div>
+  <div id="arrows"></div>
+</div>
+
+<button id="bRel" class="tb plate"><b></b>Reload</button><button id="bFrag" class="tb plate"><i id="bFragN">3</i><b></b>Frag</button><button id="bDash" class="tb plate"><s id="bDashN"></s><b></b>Dash</button>
+<div id="kL" class="stk"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="58" fill="rgba(12,18,24,.35)" stroke="rgba(216,207,178,.45)" stroke-width="2" stroke-dasharray="6 7"/><path d="M64 2v14M64 112v14M2 64h14M112 64h14" stroke="rgba(216,207,178,.6)" stroke-width="2"/></svg><i></i></div>
+<div id="kR" class="stk"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="58" fill="rgba(12,18,24,.35)" stroke="rgba(255,176,102,.5)" stroke-width="2"/><circle cx="64" cy="64" r="44" fill="none" stroke="rgba(255,176,102,.25)" stroke-width="1"/><path d="M64 2v18M64 108v18M2 64h18M108 64h18" stroke="rgba(255,176,102,.75)" stroke-width="2"/></svg><i></i></div>
+<div id="title" class="scr on"><div class="panel"><div class="logo">Major<br>Invasion</div>
+  <div class="tag" id="ld">Loading 0%</div><button id="bPlay" class="btn primary" style="display:none">Deploy</button>
+  <div class="row"><button id="bNew" class="btn g">What's New</button><button id="bMotion" class="btn g">Motion: Full</button><button id="bBench" class="btn g">Benchmark</button><button id="bHorde" class="btn g">Horde Test</button></div>
+  <div class="keys">Move WASD · Aim And Shoot With The Mouse · Roll Space · Frag Right Click (At The Cursor) Or G (Auto Aim) · Reload R · Pause Esc</div>
+  <div class="keys p">Controller: Move Left Stick · Aim Right Stick · Shoot RT · Roll A Or LT · Reload X · Frag RB Or LB (Auto Aim) · Pause Start</div></div></div>
+<div id="benchTag"></div><div id="bench"><div class="panel"><h3>Benchmark Results</h3><div class="sub" id="bSub"></div><table id="bTab"></table><div class="row"><button class="btn" id="bCopy">Copy Results</button><button class="btn g" id="bBack">Back To Title</button></div></div></div>
+<div id="end" class="scr"><div class="panel"><div id="eK">Extracted</div><div class="logo" style="font-size:clamp(46px,8vw,76px)" id="eT">Hollis &amp; 9th Held</div>
+  <div id="eStar"></div><div id="eS"></div><button id="bAgain" class="btn primary">Retry</button><button id="bNext" class="btn g">Next Mission</button><button id="bMenu" class="btn g">Missions</button></div></div>
+<div id="mis" class="scr"><div class="panel"><div class="logo" style="font-size:clamp(40px,7vw,64px)">Missions</div><div class="tag">Stars <span id="mTot">0</span></div><div id="mList"></div><button id="mBack" class="btn g">Back</button></div></div>
+<button id="bPause" class="plate" aria-label="Pause"><b></b></button>
+<div id="pause" class="scr"><div class="panel"><div class="logo">Paused</div>
+  <div class="main"><button class="btn primary" id="pResume">Resume</button><button class="btn g" id="pRestart">Restart</button><button class="btn g" id="pSet">Settings</button><button class="btn g" id="pQuit">Quit To Title</button></div>
+  <div class="sub"><button class="btn g" id="pMotion">Motion: Full</button><button class="btn g" id="pSfx">Sound: 100%</button><button class="btn g" id="pMus">Music: On</button><button class="btn" id="pBack">Back</button></div>
+  <div class="hint">Esc Or P To Resume</div><div class="hint p">Start To Resume · B Back</div></div></div>
+<div id="changes" class="plate"></div><div id="ver"></div>
+<script src="jss-pad.js?v=0.35.1"></script>
+<script type="module" src="beta/src/game.js?v=0.36.1"></script>
+<script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
+<!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
+     1) Showcase chip: always top-right, title screen only, studio site only.
+     2) Turn card: shows the instant the phone is the wrong way round, stays up until the screen has finished
+        resizing (Safari's toolbars settle a moment after the turn), then fades. The game resizes under the card,
+        so the flicker from the bottom of the screen and the jumpy hand-off to the first menu are hidden.
+     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens.
+     (Dec 19) the turn card runs 160 px past the bottom and is left out of the Home Screen fit: a size read mid-turn
+     left it the old height on an iPhone Home Screen icon (cut off, the game showing under it). -->
+<script>
+(function () {
+  var C = window.JSS_CFG || {}, SC = /showcase/.test(location.hash), onSite = /github\.io$|^localhost$|^127\./.test(location.hostname);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--jss-c').trim() || '#3fd0ff';
+  var st = document.createElement('style');
+  st.textContent =
+    '#jssBack{position:fixed;z-index:2147483001;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 13px 0 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}' +
+    '#jssBack:active{background:rgba(63,208,255,.25)}' +
+    '#jssRot{position:fixed;top:0;left:0;right:0;bottom:-160px;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px 24px 184px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
+    '#jssRot.on{display:grid}#jssRot.fade{opacity:0;pointer-events:none}' +
+    '#jssRot .ph{width:70px;height:116px;border:4px solid #fff;border-radius:14px;margin:0 auto 26px;position:relative;box-shadow:0 0 24px ' + col + ';animation:jssTurnL 1.8s ease-in-out infinite}' +
+    '#jssRot.p .ph{animation-name:jssTurnP}' +
+    '#jssRot .ph::after{content:"";position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}' +
+    '@keyframes jssTurnL{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
+    '@keyframes jssTurnP{0%,25%{transform:rotate(-90deg)}55%,85%{transform:rotate(0)}100%{transform:rotate(-90deg)}}' +
+    '#jssRot h3{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 0 14px ' + col + '}' +
+    '#jssRot p{margin:8px 0 0;color:#aab6c8;font-size:14px}' +
+    '#jssRot .rb{display:inline-flex;align-items:center;gap:8px;margin-top:28px;height:44px;padding:0 20px 0 16px;box-sizing:border-box;font:700 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.7);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.3);text-decoration:none;-webkit-tap-highlight-color:transparent}' +
+    '#jssRot .rb:active{background:rgba(63,208,255,.25)}' +
+    '@media (prefers-reduced-motion:reduce){#jssRot .ph{animation:none;transform:rotate(-90deg)}#jssRot.p .ph{transform:none}#jssRot{transition:none}}' +
+    (C.hideOwnTurn ? C.hideOwnTurn + '{display:none!important}' : '');
+  document.head.appendChild(st);
+  function boot() {
+    // ---- 1) Showcase chip ----
+    if (onSite && !SC && C.slug) {
+      var a = document.createElement('a'); a.id = 'jssBack'; a.href = '../showcase/#' + C.slug; a.setAttribute('aria-label', 'Back to the showcase');
+      a.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Showcase</span>';
+      a.addEventListener('click', function () { ui() });
+      document.body.appendChild(a);
+      setInterval(function () { var e = C.title && document.querySelector(C.title); var on = !!(e && e.getClientRects().length && !e.closest('.hide') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0'); if (on) { a.style.pointerEvents = 'none'; a.style.display = 'flex'; var rr = a.getBoundingClientRect(), hh = document.elementFromPoint(rr.left + rr.width / 2, rr.top + rr.height / 2); a.style.pointerEvents = ''; if (hh && hh !== a && !a.contains(hh) && !e.contains(hh) && !/^(CANVAS|BODY|HTML)$/.test(hh.tagName)) on = false } /* hide under panels (Settings, How To Play) opened over the title */ a.style.display = on && !rot.classList.contains('on') ? 'flex' : 'none' }, 300);
+    }
+    // ---- 2) Turn card ----
+    var DEV = Math.min(screen.width, screen.height) >= 600 ? 'iPad' : 'Phone';
+    var want = C.orient || 'landscape', rot = document.createElement('div'); rot.id = 'jssRot'; if (want === 'portrait') rot.className = 'p';
+    rot.innerHTML = want === 'portrait' ? '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Upright</h3><p>The game plays in portrait</p></div>' : '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Sideways</h3><p>The game plays in landscape</p></div>';
+    // a way out from the turn card: straight back to the showcase (studio site only)
+    if (onSite && C.slug) { var rb = document.createElement('a'); rb.className = 'rb'; rb.href = '../showcase/#' + C.slug; rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back To Showcase</span>'; rb.addEventListener('click', function () { ui() }); rot.firstChild.appendChild(rb) }
+    if (SC || C.noTurn) { rot = document.createElement('div'); rot.id = 'jssRotOff' } else document.body.appendChild(rot);
+    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0, settling = false;
+    function size() { var v = window.visualViewport; return [Math.round(v ? v.width : innerWidth), Math.round(v ? v.height : innerHeight)] }
+    function wrong() { if (!(coarse && coarse.matches)) return false; var s = size(); return want === 'portrait' ? s[0] > s[1] * .9 : s[1] > s[0] }
+    function settle() { // wait for the size to stop changing for 350 ms, then fade the card off
+      if (settling) return; settling = true; cancelAnimationFrame(settleRaf); stableT = performance.now(); // already waiting: don't restart the wait
+      (function tick() {
+        if (wrong()) { settling = false; return chk() }
+        var s = size(); if (s[0] !== lastW || s[1] !== lastH) { lastW = s[0]; lastH = s[1]; stableT = performance.now() }
+        if (performance.now() - stableT < 350) { settleRaf = requestAnimationFrame(tick); return }
+        try { dispatchEvent(new Event('resize')) } catch (e) {} // one last resize at the final size, under the card
+        requestAnimationFrame(function () { rot.classList.add('fade'); settling = false; clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
+      })();
+    }
+    function chk() {
+      if (!rot.parentNode) return;
+      if (wrong()) { cancelAnimationFrame(settleRaf); settling = false; clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
+      else if (rot.classList.contains('on') && !rot.classList.contains('fade')) settle();
+    }
+    chk();
+    addEventListener('resize', chk);
+    if (window.visualViewport) visualViewport.addEventListener('resize', chk);
+    try { screen.orientation.addEventListener('change', chk) } catch (e) {}
+    addEventListener('orientationchange', function () { chk(); setTimeout(chk, 300); setTimeout(chk, 900) }); // iOS can report the old size at the turn: look again once it settles
+    addEventListener('pointerdown', function () { try { screen.orientation.lock(want).catch(function () {}) } catch (e) {} }, { once: true });
+    // ---- 3) Menu sounds ----
+    if (C.uiSfx) document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button,.btn,[role=button],a[href]'); if (!b || b.id === 'jssBack' || b.disabled) return;
+      var scr = b.closest(C.uiIn || '.scr'); if (!scr) return; ui();
+    }, true);
+  }
+  // a real recorded UI click (from the studio sound library), played through a small pool so quick taps overlap
+  var CLICK = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tgwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAHAAAIKgA/Pz8/Pz8/Pz8/Pz8/P2BgYGBgYGBgYGBgYGBggICAgICAgICAgICAgICfn5+fn5+fn5+fn5+fn5+/v7+/v7+/v7+/v7+/v+Dg4ODg4ODg4ODg4ODg//////////////////8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJAQZAAAAAAAACCo8LTz2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//tgxAAACMx/OPQTAAJgMy23MNACoMAAOWfMY3AoATGMbvf/8RF72iIjtERERBAmTu7u2IAMBk7uyadwQDEo7v5cP/BA5+cy4Pg+f+DgY//8uD4Pg+HwQ5cHw/qmlGYAwUQACDgcAAACqdDN/AVeSjt4fmF2KrGoTJ2Weoa0pb7KBhx7CDAAIDGAZxKDCD0CEIxTAoQxjzOTCgUCYOMFvj2GGHubqQeUwuY52KY9iOMLHqgmnNJTHoQB7kEpl4vF4Yxz+ugVvx7D6UB6yseqSRitq0Y9y1cnlMnuqdO///UnLUGdBv////9l37c9PHT878vTyoBkBJJECzKTZmQ7890dKhOZ//tixAiAD3FBTLmmgAHoJGx3GNAC2scguTXa70/+wUsCWDtMHgAyEKFwNzE143IgroAs6SXooj4RASZSSS/wpjw+BPjgc7S/4mqx2jMXS6XEtv/QGGEuEtLhsO00H1VX//SY2ScaUi6ik9Vf//5kWKiMCsWEv/+DKA0eArRcaVtFgjMgtFgrEYEAYDAAxwHx+weIFJYE80PdktuLim0SkSsngJig4VQAtBiAGIUSlvKBYE/C/ok8pFBn4BuAG4HAePjCDlDni8nr5cLxKRllwpsSZwljT+ymTL5fN0EzqaakP+XzpfLmXMwRTNEUzNTf/PH5fL589rPAOsQCAABqauwYkMiMAP/7YMQGAQ5stUqdh4AJw6BkYYSWiJj1V3RR/mwtNcF6nGn3BWsl9MmpfQjpE2wOYdWUN1muENJyTkV0NSZKysr1V4NULFeqGoa0f/JOTJrXWF0hy1utVyX1a9fa1rWqs1191XKyFeFBR3hQUFGwgp////0FcFHBQ3oKNxFEAhJyHo+5KVaE4CAEip9QhSTFQYCcXaopDEOwh+VHAIISBk7aPafcZmpNiCYr8itlQ2Nmz56YrBGU7kBipcuiIV2IwIEmDEO57sZSK/UlT5ulXOjnuztZKUS9bFoPYFpUokJitb4Gj6C1qdfc9NdmuqohAQAY/JXoOJKbgSofHaaIEgUl6Vgknv/7YMQLgA94zyENMNSB7Y8hxZeZkC04OIx4MJBAWRoCVesQRzNA7ImhgE4GavtJFpNXlJofQpVNSSVFZgFT7KgxkOSJdbFOrnb0SEovWlWCoaRyY2c3KzDt6PZ++bP3lXWwcBlBxgdHGg0vF+2p7s6bR/1hAd81dIeyAKtxeUjElTV4H1zqxByC3WbLBI/I9ILQyZKO798nl2qBNl2EKBh8tVjajZVWyNqEizDrzH+mlOoiOBQLkwWPAsDAOjXNC4da8GgMeQEhwiBUGQTcIWgqxy0mlhsVve0FUHQk9p4RKe13HP252rzteZ3aw1pWSuN1uWIk1UAAClQ3Qvf/DzYLG7ZBW//7YMQHgAqwUROgsGBKIDrcAaeJ+PkMtHKszfz24bEwoPAsl64SU75v/+5TfrwliIbpMaCq+KTBQSjG3GgoMGwiv1kpFzck0v/WadzjZs3/R//kd//z/67/8V/aZ4kkgS0NXeO+wURZ0Y0YCBqYqnr6uXypr96YARTyTH2dp4nYeMj3vv30j14dwsU/8hOv3z6SX/zPp5ycnj5ZpZnr18eXl80r3/vfNgIKCBxgQFBAWBAoMBBD/g/ggHgUGAgPwIeBQQIcH5oVvMZplZHWmFanQylYzo6pR6F7122lpRPwf//4NcZ/fqmW4oSYmWAhoRLOhoseLHQ7DTCwUBo9kSTTxY85Cv/7YsQQgAhgFv8ghEJxNJ1YSJCIuSruIu0q6IruWrdYezDTsJZ7rGFgMdLPrcy/EqrINaeihJYBLn5U4CR/h/J+T699W/0y/bgUEBRgX3v/SmAjcGC8eCHwKAgh4MBBDxgUYGD/6Qb/4FPxQud4o7X8Ku64CaG/81n9cb/Omm5DNghXHioUScmv+GQbz+YYjRfmhIXhJkI+FQo0LMPzs+N1ZVCiQwE4mGFbZj/YMalSDCgYNPEQ8hg0oFZV3vEpV0QiIkyIniKVGB3xEDQUPQ6WcaWVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+2DEQIPJlOqyIIRv4AcAQAGAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=', pool = [], pi = 0;
+  function ui() {
+    if (C.uiVol === 0) return;
+    try { if (!pool.length) for (var i = 0; i < 4; i++) { var au = new Audio(CLICK); au.preload = 'auto'; au.volume = C.uiVol || .55; pool.push(au) }
+      var s = pool[pi = (pi + 1) % pool.length]; s.currentTime = 0; var p = s.play(); if (p && p.catch) p.catch(function () {}) } catch (e) {}
+  }
+  window.jssUiClick = ui;
+  if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
+})();
+</script>
+<!-- /JSS-SHELL -->
+</body></html>
