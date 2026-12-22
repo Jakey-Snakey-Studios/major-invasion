@@ -226,5 +226,5 @@ export function explosion(x, z, size = 1, { loud = true, debris = true } = {}) {
 }
 // a telegraph ring on the ground (danger zone), drawn each frame while the threat winds up
 export function ring(x, z, r, k) { const c = new THREE.Color().setRGB(1, 0.18 + 0.3 * k, 0.1); FX.rings.add(x, z, r * 2, 0, 1, c) }
-export function laser(id, ax, ay, az, bx, by, bz, k) { return FX.lasers.add({ A: [ax, ay, az], B: [bx, by, bz], life: 0.034, w: 0.05 + k * 0.08, c: [1, 0.12, 0.08], a: 0.35 + 0.65 * k }) }
+export function laser(id, ax, ay, az, bx, by, bz, k) { return FX.lasers.add({ A: [ax, ay, az], B: [bx, by, bz], life: CLOCK.h, w: 0.05 + k * 0.08, c: [1, 0.12, 0.08], a: 0.35 + 0.65 * k }) }
 export const FXTIME = () => CLOCK.t;

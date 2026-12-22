@@ -10,8 +10,9 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.36.1';
+export const VERSION = '0.36.2';
 export const CHANGES = [
+  ['0.36.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate', 'Controller aim turns at the same speed at any frame rate'],
   ['0.36.1 Speed Pass', 'No more 60 fps limit on PC: the game runs at your screen\'s refresh rate, well over 100 fps in Horde Night on the RTX.', 'The moon\'s shadow is redrawn every other frame and the picture tops out at 1.5x sharpness on high-DPI screens (was 2x), so there is headroom for the horde.'],
   ['0.36.0 PC First', 'Built for the PC now: sharper picture and shadows on desktop, a bigger horde (up to 440 on screen, measured smooth to 460 on the RTX), a steady 60 fps cap on fast screens, key hints on the Frag and Dash plates, and a larger HUD at 1440p. Touch play is unchanged.'],
   ['0.35.1 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
@@ -208,10 +209,10 @@ function stepMission(dt) {
   const m = G.m, ms = G.ms, secs = CLOCK.t - G.t0; if (P.dead) return;
   ms.dropT -= dt; if (ms.dropT <= 0) { ms.dropT = m.drop; heavyDrop() }  // the weapon-swap rhythm: a heavy weapon on a timer
   if (m.type === 'hold') { const z = m.zone, inside = Math.hypot(P.x - z.x, P.z - z.z) < z.r; if (inside) ms.hold += dt; ms.inside = inside;
-    const c = inside ? [1, 0.82, 0.3] : [1, 0.45, 0.2]; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283 + CLOCK.t * 0.25; FX.glow.add({ x: z.x + Math.sin(a) * z.r, y: 0.15, z: z.z + Math.cos(a) * z.r, life: 0.034, s0: 0.55, c, a0: 0.7, a1: 0.7 }) }
+    const c = inside ? [1, 0.82, 0.3] : [1, 0.45, 0.2]; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283 + CLOCK.t * 0.25; FX.glow.add({ x: z.x + Math.sin(a) * z.r, y: 0.15, z: z.z + Math.cos(a) * z.r, life: CLOCK.h, s0: 0.55, c, a0: 0.7, a1: 0.7 }) }
     if (ms.hold >= m.hold) missionEnd(true) }
   else if (m.type === 'crates') { for (let i = CRATES.length - 1; i >= 0; i--) { const c = CRATES[i];
-      FX.lasers.add({ A: [c.x, 0, c.z], B: [c.x, 12, c.z], life: 0.034, w: 0.3, c: [0.35, 0.7, 1], a: 0.4 }); FX.glow.add({ x: c.x, y: 0.3, z: c.z, life: 0.034, s0: 2.4, c: [0.35, 0.7, 1], a0: 0.5, a1: 0.5 });
+      FX.lasers.add({ A: [c.x, 0, c.z], B: [c.x, 12, c.z], life: CLOCK.h, w: 0.3, c: [0.35, 0.7, 1], a: 0.4 }); FX.glow.add({ x: c.x, y: 0.3, z: c.z, life: CLOCK.h, s0: 2.4, c: [0.35, 0.7, 1], a0: 0.5, a1: 0.5 });
       if (Math.hypot(P.x - c.x, P.z - c.z) < 1.7) { S.remove(c.m); CRATES.splice(i, 1); ms.got++; snd('rack', { vol: 0.7 }); snd('ping', { vol: 0.7 }); P.spare = Math.min(P.maxSpare, P.spare + 1); banner('Crate ' + ms.got + ' Of ' + m.crates, ms.got < m.crates ? 'Keep Moving' : 'All Crates') } }
     if (ms.got >= m.crates) missionEnd(true); else if (secs > m.limit) missionEnd(false, 'Out Of Time') }
   else if (m.type === 'kills') { if (P.kills >= m.kills) missionEnd(true) }
@@ -247,12 +248,12 @@ const DROPS = [];
 function stepStrats(dt) {
   for (const k in G.strat) G.strat[k] = Math.max(0, G.strat[k] - dt);
   for (const b of BEAC) { b.t += dt; const blink = (Math.sin(b.t * 14) > 0 ? 1 : 0.5); const c = b.kind === 'air' ? [1, 0.3, 0.2] : [0.35, 0.7, 1];
-    FX.lasers.add({ A: [b.x, 0, b.z], B: [b.x, 14, b.z], life: 0.034, w: 0.3, c, a: 0.55 * blink }); FX.glow.add({ x: b.x, y: 0.3, z: b.z, life: 0.034, s0: 1.8, c, a0: 0.8 * blink, a1: 0.8 }) }
+    FX.lasers.add({ A: [b.x, 0, b.z], B: [b.x, 14, b.z], life: CLOCK.h, w: 0.3, c, a: 0.55 * blink }); FX.glow.add({ x: b.x, y: 0.3, z: b.z, life: CLOCK.h, s0: 1.8, c, a0: 0.8 * blink, a1: 0.8 }) }
   for (let i = JET.length - 1; i >= 0; i--) { const j = JET[i]; j.t += dt; j.x += j.dx * 60 * dt; j.z += j.dz * 60 * dt; j.m.position.set(j.x, 6.5, j.z); if (j.t > 2) { S.remove(j.m); JET.splice(i, 1) } }
   for (let i = DROPS.length - 1; i >= 0; i--) { const d = DROPS[i];
-    if (!d.landed) { d.y += d.v * dt; FX.lines.add({ A: [d.x, d.y + 6, d.z], B: [d.x, d.y + 1, d.z], life: 0.05, w: 0.4, c: [0.6, 0.75, 1] }); ring(d.x, d.z, 1.6, 1);
+    if (!d.landed) { d.y += d.v * dt; FX.lines.add({ A: [d.x, d.y + 6, d.z], B: [d.x, d.y + 1, d.z], life: CLOCK.h, w: 0.4, c: [0.6, 0.75, 1] }); ring(d.x, d.z, 1.6, 1);
       if (d.y <= 0) { d.y = 0; d.landed = true; explosion(d.x, d.z, 0.5, { loud: false, debris: false }); snd('crumble', { vol: 0.7 }); shake(0.3); blast(d.x, d.z, 1.6, 300); BEAC.splice(BEAC.indexOf(d.b), 1) } d.m.position.set(d.x, d.y, d.z) }
-    else { FX.glow.add({ x: d.x, y: 0.3, z: d.z, life: 0.034, s0: 3, c: [0.35, 0.7, 1], a0: 0.4, a1: 0.4 });
+    else { FX.glow.add({ x: d.x, y: 0.3, z: d.z, life: CLOCK.h, s0: 3, c: [0.35, 0.7, 1], a0: 0.4, a1: 0.4 });
       if (Math.hypot(P.x - d.x, P.z - d.z) < 1.9 && !P.dead) { P.spare = P.maxSpare; P.frags = Math.max(P.frags, 4); P.hp = Math.min(P.max, P.hp + 40); if (P.side) { P.side = false; P.mag = 30 } snd('rack', { vol: 0.8 }); snd('ping', { vol: 0.7 }); banner('Resupplied', ''); S.remove(d.m); DROPS.splice(i, 1) } } }
 }
 
@@ -261,7 +262,7 @@ function startExtract() { G.phase = 'extract'; G.lz = { x: 0, z: -24 }; G.hold =
 let SHIP = null;
 function stepExtract(dt) {
   const lz = G.lz, inside = Math.hypot(P.x - lz.x, P.z - lz.z) < 5;
-  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + CLOCK.t * 0.3; FX.glow.add({ x: lz.x + Math.sin(a) * 5, y: 0.15, z: lz.z + Math.cos(a) * 5, life: 0.034, s0: 0.5, c: [0.35, 0.95, 1], a0: 0.6, a1: 0.6 }) }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + CLOCK.t * 0.3; FX.glow.add({ x: lz.x + Math.sin(a) * 5, y: 0.15, z: lz.z + Math.cos(a) * 5, life: CLOCK.h, s0: 0.5, c: [0.35, 0.95, 1], a0: 0.6, a1: 0.6 }) }
   if (G.hold > 0) { if (inside) G.hold -= dt; if (G.hold <= 0) { G.hold = 0; banner('Dropship Inbound', 'Get In'); snd('ship', { vol: 0.9 }); if (CRAFT.ship) { SHIP = CRAFT.ship; SHIP.visible = true; S.add(SHIP); SHIP.position.set(lz.x, 30, lz.z - 20) } G.shipT = 0 } }
   else { G.shipT += dt; if (SHIP) { const k = Math.min(1, G.shipT / 4); SHIP.position.set(lz.x, 30 - 27 * (1 - (1 - k) ** 2), lz.z - 20 * (1 - k)) }
     if (G.shipT > 4 && inside) win() }
@@ -347,8 +348,8 @@ function stickAim(ax, az, al) {
   if (al > 0.05) { // auto-aim: the nearest enemy inside a 24 degree cone (input projected onto the target) wins
     const a0 = Math.atan2(ax, az); let best = null, bs = 1e9; for (const e of EN) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 24) continue; const da = Math.abs(angDiff(a0, Math.atan2(dx, dz))); if (da > 0.42) continue; const s = da * 8 + d * 0.15; if (s < bs) { bs = s; best = e } }
     let tx = ax, tz = az; if (best) { tx = best.x - P.x; tz = best.z - P.z; IN_AIMDIST.v = Math.hypot(tx, tz) } else IN_AIMDIST.v = 11;
-    const cur = Math.atan2(IN.ax, IN.az), want = Math.atan2(tx, tz), turn = clamp(angDiff(cur, want), -14 / 60, 14 / 60) + (best ? 0 : angDiff(cur, want) * 0.7); const na = cur + (best ? turn : angDiff(cur, want)); IN.ax = Math.sin(na); IN.az = Math.cos(na) }
-  else if (Math.hypot(IN.mx, IN.mz) > 0.3) { IN.ax += (IN.mx - IN.ax) * 0.2; IN.az += (IN.mz - IN.az) * 0.2 }
+    const cur = Math.atan2(IN.ax, IN.az), want = Math.atan2(tx, tz), turn = clamp(angDiff(cur, want), -14 / 60 * CLOCK.k, 14 / 60 * CLOCK.k) + (best ? 0 : angDiff(cur, want) * 0.7); const na = cur + (best ? turn : angDiff(cur, want)); IN.ax = Math.sin(na); IN.az = Math.cos(na) }
+  else if (Math.hypot(IN.mx, IN.mz) > 0.3) { const q = 1 - Math.pow(0.8, CLOCK.k); IN.ax += (IN.mx - IN.ax) * q; IN.az += (IN.mz - IN.az) * q }
 }
 function readInput() {
   if (G.testIn) return; // tests drive IN directly
@@ -485,7 +486,7 @@ window.JSS_PAD = {
 // ---------- the frame ----------
 let last = performance.now(), perfT = 0, perfN = 0;
 function tick(rdt, doDraw = true) {
-  CLOCK.f = (CLOCK.f || 0) + 1;
+  CLOCK.f = (CLOCK.f || 0) + 1; CLOCK.k = Math.min(1, rdt * 60); CLOCK.h = Math.min(0.034, rdt * 2.5);
   let dt = Math.min(0.05, rdt); if (CAM.stop > 0) { CAM.stop -= dt; dt *= 0.08 } const sdt = dt * timeScale();
   CLOCK.t += sdt; stepLater(); beginFX();
   if (G.state === 'play') {

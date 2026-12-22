@@ -1,5 +1,11 @@
 # Major Invasion Changelog
 
+## 0.36.2 (Dec 21, 2026) Steady Glow (Test Page Only)
+- **Glows.** Light bars, laser sights, markers and other steady glows were re-added every frame and piled up at high frame rates, about twice as bright at 165 fps. They now last two frames at any rate.
+- **Smoke and spray.** Rocket smoke and hydrant spray are timed by the clock, not the frame.
+- **Controller aim** turns at the same speed at any frame rate.
+- These fixes are in `beta/` only. Carry them into `src/` (branch `speed-pass`) before 0.36 goes live.
+
 ## 0.36.0 (Dec 20, 2026) PC First
 Jacob, Dec 20: every game but Scrap Dome is now built, tuned and signed off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller, 60 fps cap). The iPad mini is no longer the gate; touch play is unchanged.
 - **Desktop high tier.** Desktop renders at the screen's own sharpness up to 2x (was capped at 1.25x for every device) and the moon's shadow map is 2048 (touch keeps 1024 and 1.25x). The safety net that lowers resolution when frames slow is unchanged.
