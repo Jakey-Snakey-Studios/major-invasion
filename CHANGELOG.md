@@ -1,5 +1,9 @@
 # Major Invasion Changelog
 
+## Controller Feel — 2026-12-24 (test page only, /beta/)
+Jacob, 24 Dec: "Remap the controls and optimise. Trigger shoot, bumpers do whatever." The right trigger already shoots here, so this is feel only.
+- Moving and aiming use a round dead zone, so diagonal aim no longer sticks to up, down, left and right.
+
 ## 0.36.2 (Dec 21, 2026) Steady Glow (Test Page Only)
 - **Glows.** Light bars, laser sights, markers and other steady glows were re-added every frame and piled up at high frame rates, about twice as bright at 165 fps. They now last two frames at any rate.
 - **Smoke and spray.** Rocket smoke and hydrant spray are timed by the clock, not the frame.

@@ -355,11 +355,11 @@ function readInput() {
   if (G.testIn) return; // tests drive IN directly
   if (G.bot) return botInput();
   if (padOn && padGp) { // controller (0.35.0): twin sticks like touch; the pad wins while it was the last thing used
-    const gp = padGp, dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
-    let mx = dz(gp.axes[0] || 0), mz = dz(gp.axes[1] || 0); const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
+    const gp = padGp, st = i => { const x = gp.axes[i] || 0, y = gp.axes[i + 1] || 0, l = Math.hypot(x, y); if (l < 0.16) return [0, 0]; const k = Math.min(1, (l - 0.16) / 0.8) / l; return [x * k, y * k] }; /* round dead zone: aim no longer sticks to up, down, left and right */
+    let [mx, mz] = st(0); const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
     if (!mx && !mz) { mx = (KEY.KeyD || KEY.ArrowRight ? 1 : 0) - (KEY.KeyA || KEY.ArrowLeft ? 1 : 0); mz = (KEY.KeyS || KEY.ArrowDown ? 1 : 0) - (KEY.KeyW || KEY.ArrowUp ? 1 : 0) }
     IN.mx = mx; IN.mz = mz;
-    const ax = dz(gp.axes[2] || 0), az = dz(gp.axes[3] || 0), al = Math.min(1, Math.hypot(ax, az)), rt = gp.buttons[7] ? gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0) : 0;
+    const [ax, az] = st(2), al = Math.min(1, Math.hypot(ax, az)), rt = gp.buttons[7] ? gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0) : 0;
     IN.fire = rt > 0.25; stickAim(ax, az, al); return }
   if (TOUCH) { const [mx, mz] = stickVec(ST.L); IN.mx = mx; IN.mz = mz;
     const [ax, az, al] = stickVec(ST.R); IN.fire = al > 0.4; stickAim(ax, az, al) }
