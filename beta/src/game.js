@@ -10,7 +10,7 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.36.2';
+export const VERSION = '0.36.4';
 export const CHANGES = [
   ['0.36.2 Steady Glow', 'Lights, laser sights, smoke and spray look the same at any frame rate', 'Controller aim turns at the same speed at any frame rate'],
   ['0.36.1 Speed Pass', 'No more 60 fps limit on PC: the game runs at your screen\'s refresh rate, well over 100 fps in Horde Night on the RTX.', 'The moon\'s shadow is redrawn every other frame and the picture tops out at 1.5x sharpness on high-DPI screens (was 2x), so there is headroom for the horde.'],
@@ -328,7 +328,7 @@ function touchStart(e) { unlock(); if (G.state !== 'play' || G.paused) return;
 function touchMove(e) { if (G.paused) return; for (const t of e.changedTouches) for (const s of ['L', 'R']) { const st = ST[s]; if (st && st.id === t.identifier) { st.x = t.clientX; st.y = t.clientY;
   const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy), R0 = 58; if (l > R0 * 1.6) { st.x0 += dx / l * (l - R0 * 1.6); st.y0 += dy / l * (l - R0 * 1.6); stickEl('k' + s).style.transform = `translate(${st.x0}px,${st.y0}px)` }
   stickEl('k' + s).querySelector('i').style.transform = `translate(${clamp(dx, -R0, R0)}px,${clamp(dy, -R0, R0)}px)` } } e.preventDefault() }
-function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
+function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.style.transform = ''; k.querySelector('i').style.transform = '' } }
 addEventListener('touchstart', touchStart, { passive: false }); addEventListener('touchmove', touchMove, { passive: false }); addEventListener('touchend', touchEnd); addEventListener('touchcancel', touchEnd);
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); f() }) };
 // UI clicks (0.17.0): every menu and pause button answers with a recorded click
@@ -431,7 +431,7 @@ function portrait() {
 // ---------- pause (0.16.0): Esc / P, the on-screen button, the controller's Menu button; auto when the page goes to the background ----------
 export function pause() {
   if (G.state !== 'play' || G.paused || G.bot) return; G.paused = true; pauseAudio(true);
-  mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' }
+  mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.style.transform = ''; k.querySelector('i').style.transform = '' }
   cancelNade(); FD.on = false; $('bFrag').classList.remove('aim'); setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }

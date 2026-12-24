@@ -10,7 +10,7 @@ import { LINEUP } from './lineup.js';
 import { loadHorde, drawHorde, HMAX } from './horde.js';
 import { MISSIONS, MBY, bestStars, totalStars, unlocked, score, mmss, starRow } from './missions.js';
 
-export const VERSION = '0.36.0';
+export const VERSION = '0.36.3';
 export const CHANGES = [
   ['0.36.0 PC First', 'Built for the PC now: sharper picture and shadows on desktop, a bigger horde (up to 440 on screen, measured smooth to 460 on the RTX), a steady 60 fps cap on fast screens, key hints on the Frag and Dash plates, and a larger HUD at 1440p. Touch play is unchanged.'],
   ['0.35.1 Hidden Pointer', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
@@ -326,7 +326,7 @@ function touchStart(e) { unlock(); if (G.state !== 'play' || G.paused) return;
 function touchMove(e) { if (G.paused) return; for (const t of e.changedTouches) for (const s of ['L', 'R']) { const st = ST[s]; if (st && st.id === t.identifier) { st.x = t.clientX; st.y = t.clientY;
   const dx = st.x - st.x0, dy = st.y - st.y0, l = Math.hypot(dx, dy), R0 = 58; if (l > R0 * 1.6) { st.x0 += dx / l * (l - R0 * 1.6); st.y0 += dy / l * (l - R0 * 1.6); stickEl('k' + s).style.transform = `translate(${st.x0}px,${st.y0}px)` }
   stickEl('k' + s).querySelector('i').style.transform = `translate(${clamp(dx, -R0, R0)}px,${clamp(dy, -R0, R0)}px)` } } e.preventDefault() }
-function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' } }
+function touchEnd(e) { for (const t of e.changedTouches) for (const s of ['L', 'R']) if (ST[s] && ST[s].id === t.identifier) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.style.transform = ''; k.querySelector('i').style.transform = '' } }
 addEventListener('touchstart', touchStart, { passive: false }); addEventListener('touchmove', touchMove, { passive: false }); addEventListener('touchend', touchEnd); addEventListener('touchcancel', touchEnd);
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); unlock(); f() }) };
 // UI clicks (0.17.0): every menu and pause button answers with a recorded click
@@ -429,7 +429,7 @@ function portrait() {
 // ---------- pause (0.16.0): Esc / P, the on-screen button, the controller's Menu button; auto when the page goes to the background ----------
 export function pause() {
   if (G.state !== 'play' || G.paused || G.bot) return; G.paused = true; pauseAudio(true);
-  mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.querySelector('i').style.transform = '' }
+  mouse.down = false; IN.fire = false; for (const s of ['L', 'R']) if (ST[s]) { ST[s] = null; const k = stickEl('k' + s); k.classList.remove('on'); k.style.transform = ''; k.querySelector('i').style.transform = '' }
   cancelNade(); FD.on = false; $('bFrag').classList.remove('aim'); setPanel(false); $('pause').classList.add('on'); document.documentElement.classList.add('paused'); padFocus(0);
 }
 export function resume() { if (!G.paused) return; G.paused = false; $('pause').classList.remove('on', 'set'); document.documentElement.classList.remove('paused'); pauseAudio(false); last = performance.now(); unlock() }

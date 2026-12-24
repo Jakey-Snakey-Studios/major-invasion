@@ -46,7 +46,7 @@
 <title>Major Invasion</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Major Invasion"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./beta/src/actors.js":"./beta/src/actors.js?v=0.36.2","./beta/src/audio.js":"./beta/src/audio.js?v=0.36.2","./beta/src/cast.js":"./beta/src/cast.js?v=0.36.2","./beta/src/core.js":"./beta/src/core.js?v=0.36.2","./beta/src/fx.js":"./beta/src/fx.js?v=0.36.2","./beta/src/game.js":"./beta/src/game.js?v=0.36.2","./beta/src/horde.js":"./beta/src/horde.js?v=0.36.2","./beta/src/lineup.js":"./beta/src/lineup.js?v=0.36.2","./beta/src/missions.js":"./beta/src/missions.js?v=0.36.2","./beta/src/world.js":"./beta/src/world.js?v=0.36.2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/jsm/","./beta/src/actors.js":"./beta/src/actors.js?v=0.36.4","./beta/src/audio.js":"./beta/src/audio.js?v=0.36.4","./beta/src/cast.js":"./beta/src/cast.js?v=0.36.4","./beta/src/core.js":"./beta/src/core.js?v=0.36.4","./beta/src/fx.js":"./beta/src/fx.js?v=0.36.4","./beta/src/game.js":"./beta/src/game.js?v=0.36.4","./beta/src/horde.js":"./beta/src/horde.js?v=0.36.4","./beta/src/lineup.js":"./beta/src/lineup.js?v=0.36.4","./beta/src/missions.js":"./beta/src/missions.js?v=0.36.4","./beta/src/world.js":"./beta/src/world.js?v=0.36.4"}}</script>
 <style>
 /* Field dossier HUD: steel plates with stencil figures, khaki ink, sodium amber for your gear, alien green for threats.
    Fonts: Big Shoulders Stencil (display) + IBM Plex Sans Condensed (interface). Title Case, 13 px minimum. */
@@ -96,6 +96,8 @@ body.play .sb{display:block}.sb u{position:absolute;left:0;right:0;bottom:0;heig
 /* touch: floating sticks drawn as gun-sight reticles, action plates by the right thumb */
 .stk{position:fixed;left:0;top:0;width:128px;height:128px;margin:-64px 0 0 -64px;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s}
 .stk.on{opacity:1}.stk svg{position:absolute;inset:0}.stk i{position:absolute;left:44px;top:44px;width:40px;height:40px;border:2px solid var(--khaki);background:rgba(216,207,178,.14);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+/* 0.36.1: the sticks rest where the thumbs go and stay visible; a touch anywhere on that half moves the stick under the thumb */
+html.touch body.play .stk{opacity:.7}html.touch body.play .stk.on{opacity:1}#kL{transform:translate(calc(max(0px,env(safe-area-inset-left)) + 104px),calc(100vh - max(0px,env(safe-area-inset-bottom)) - 100px))}#kR{transform:translate(calc(100vw - max(0px,env(safe-area-inset-right)) - 88px),calc(100vh - max(0px,env(safe-area-inset-bottom)) - 84px))}
 #kR i{border-color:var(--amber);background:rgba(255,176,102,.18)}
 .tb{position:fixed;z-index:4;display:none;width:var(--tb);height:var(--tb);color:var(--khaki);font:800 14px BSS;letter-spacing:.05em;padding-top:4px;--tb:72px;--r:190px;--c:44px;right:calc(max(0px,env(safe-area-inset-right)) + var(--c) + var(--r) * var(--x) - var(--tb) / 2);bottom:calc(max(0px,env(safe-area-inset-bottom)) + var(--c) + var(--r) * var(--y) - var(--tb) / 2)}#bRel{--x:.978;--y:.208}#bFrag{--x:.682;--y:.731}#bDash{--x:.139;--y:.990}.tb i{position:absolute;right:6px;top:4px;font:900 15px BSS;font-style:normal;color:var(--khaki)}.tb.off{opacity:.4}.tb s{position:absolute;left:0;right:0;top:5px;display:flex;gap:3px;justify-content:center;text-decoration:none}.tb s i{position:static;width:10px;height:4px;background:currentColor}.tb s i.x{opacity:.25}#bDash b{margin-top:10px}
 html.touch body.play .tb{display:block}.tb b{display:block;width:22px;height:22px;margin:0 auto 2px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
@@ -178,7 +180,7 @@ html:not(.touch) #gear .plate::after{content:attr(data-k);margin-left:7px;paddin
   <div class="hint">Esc Or P To Resume</div><div class="hint p">Start To Resume · B Back</div></div></div>
 <div id="changes" class="plate"></div><div id="ver"></div>
 <script src="jss-pad.js?v=0.35.1"></script>
-<script type="module" src="beta/src/game.js?v=0.36.2"></script>
+<script type="module" src="beta/src/game.js?v=0.36.4"></script>
 <script>window.JSS_CFG={slug:'major-invasion',title:'#title.on',orient:'landscape',uiSfx:true}</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

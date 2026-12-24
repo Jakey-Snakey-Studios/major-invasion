@@ -1,5 +1,9 @@
 # Major Invasion Changelog
 
+## 0.36.3 — 2026-12-24 (live) and 0.36.4 (test page) · Visible Touch Sticks
+Jacob, 24 Dec: "make sure everything has the correct touch controls."
+- Both thumb sticks are always on screen on touch. They used to be invisible until a thumb was down.
+
 ## Controller Feel — 2026-12-24 (test page only, /beta/)
 Jacob, 24 Dec: "Remap the controls and optimise. Trigger shoot, bumpers do whatever." The right trigger already shoots here, so this is feel only.
 - Moving and aiming use a round dead zone, so diagonal aim no longer sticks to up, down, left and right.
